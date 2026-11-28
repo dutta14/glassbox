@@ -2,6 +2,9 @@
 
 A personal archive that answers in your own words. Ask it a question and it quotes the passage you wrote, names the note it came from, and shows exactly how it got there.
 
+Licensed under the [MIT License](LICENSE). See [Contributing](CONTRIBUTING.md)
+to get involved and [Security](SECURITY.md) to report a vulnerability privately.
+
 The value is in the depth of the archive, not the cleverness of the answer. The library this was built against runs to 566 notes going back to 2010, and the questions worth asking it are the ones you cannot answer from memory: what you thought about something years ago, and how often you have come back to it since.
 
 There is no LLM anywhere in this project. No API keys, no model weights, no network calls.
