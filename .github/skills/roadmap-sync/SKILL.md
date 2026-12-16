@@ -1,22 +1,24 @@
 ---
 name: roadmap-sync
-description: Keep the Glassbox roadmap in sync across the combined HTML, the 20 milestone specs in specs/roadmap/, the GitHub issues (#29-#48), and the Projects board. Use when the roadmap content, a milestone spec, or an issue changes, or when asked to "sync the roadmap", "update the roadmap everywhere", or "regenerate the roadmap issues".
+description: Keep the Glassbox roadmap in sync across the combined HTML, the 30 milestone specs in specs/roadmap/ (Notes, AI, Editor), the GitHub issues, and the Projects board. Use when the roadmap content, a milestone spec, or an issue changes, or when asked to "sync the roadmap", "update the roadmap everywhere", or "regenerate the roadmap issues".
 ---
 
 # Roadmap sync
 
-The 20 milestones (Notes 01-10, AI 01-10) exist in four places. They are generated from one source; never hand-edit the later ones, because the next sync overwrites them.
+The Notes (01-10) and AI (01-10) milestones exist in four places and are generated from one source; never hand-edit the later ones, because the next sync overwrites them.
+
+The **Editor and linking** lane (`editor-01..10`) is different: its Markdown specs are authored directly in `specs/roadmap/` through normal PRs and are the source of truth. `build` and `pr` never touch `editor-*` files; they only regenerate the README index around them. The combined HTML reads them from this repo (`GLASSBOX_REPO`, default `~/GitHub/glassbox`), so rebuild the HTML after editing them. `milestone-specs/` in the package stays at 20.
 
 ```
 roadmap package (source of truth)          ~/GitHub/glassbox-roadmap-specs
   brainstorming/*.html  ->  combined-roadmap/glassbox-combined-roadmap.html
                         ->  milestone-specs/*.md + images/
 specs/roadmap/ in this repo                (copy of milestone-specs/, via PR)
-GitHub issues #29-#48                      (bodies rendered from specs/roadmap/)
+GitHub issues #29-#48 + Editor issues      (bodies rendered from specs/roadmap/)
 Project board users/dutta14/projects/2     (Phase field: Crawl 1-3, Walk 4-7, Run 8-10 per lane)
 ```
 
-Script: `.github/skills/roadmap-sync/sync-github.py` (Python 3, needs `gh` with the `project` scope). Issue numbers are in `github-issues.json` beside it, keyed `notes-NN` / `ai-NN`. Set `GLASSBOX_ROADMAP_PKG` if the package is not at `~/GitHub/glassbox-roadmap-specs`.
+Script: `.github/skills/roadmap-sync/sync-github.py` (Python 3, needs `gh` with the `project` scope). Issue numbers are in `github-issues.json` beside it, keyed `notes-NN` / `ai-NN` / `editor-NN`. Set `GLASSBOX_ROADMAP_PKG` if the package is not at `~/GitHub/glassbox-roadmap-specs`.
 
 ## Workflow
 
@@ -29,8 +31,8 @@ Run from the repo root. Start with `python3 .github/skills/roadmap-sync/sync-git
    - If `check` fails on `npm audit`, merge the open Dependabot PR first.
    - A `storybook` failure from an apt/Playwright 403 is a runner flake; rerun it.
    - A one-off `unit` failure in `src/App.books.test.tsx` (`aria-current` on a new collection row) passed on rerun; it is flaky. Rerun with `gh run rerun <id> --failed`.
-5. **Issues**: `sync-github.py issues --dry-run` shows what would change; then `sync-github.py issues`. It refuses to run until the working tree matches `origin/main`, because issue bodies link to files and images on `main`. It edits changed issues in place, and creates any missing ones (labels `<lane>,<phase>,enhancement`, GitHub Milestone, board item with Phase) and records their numbers.
-6. **Verify**: `status` should report everything in sync and "20 already current". Spot-check one issue image loads.
+5. **Issues**: `sync-github.py issues --dry-run` shows what would change; then `sync-github.py issues`. It refuses to run until the working tree matches `origin/main`, because issue bodies link to files and images on `main`. It edits changed issues in place, and creates any missing ones (labels `<lane>,<phase>,enhancement`, GitHub Milestone, board item with Phase; for a new lane it also creates the label and Milestone) and records their numbers.
+6. **Verify**: `status` should report everything in sync and "30 already current". Spot-check one issue image loads.
 
 ## Pitfalls
 

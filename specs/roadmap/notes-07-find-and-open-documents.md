@@ -22,7 +22,7 @@ As a writer, I want a compact document list instead of scrolling a publication-l
 
 ## Value proposition and investment case
 
-A notes workspace needs retrieval and resumption as much as chronological reading. Reuse the same document identities and search pipeline rather than create a parallel notes database. The investment is navigational density with explicit scope and stable state. Avoiding section-tree invention keeps this useful without converting the app into a general project manager.
+A notes workspace needs retrieval and resumption as much as chronological reading. Reuse the same document identities and search pipeline rather than create a parallel notes database. The investment is navigational density with explicit scope and stable state. Avoiding section-tree invention keeps this useful without converting the app into a general project manager. The Editor and linking lane extends this quick open into a command palette (Editor 08) and adds outline navigation within a document (Editor 07); neither introduces a second switcher.
 
 ## Scope
 

@@ -1,6 +1,6 @@
 # Glassbox milestone specs
 
-Twenty proposed milestones, ten per lane (Notes and writing, AI), one Markdown file each, in Crawl, Walk, Run order. Each milestone is also tracked as a GitHub issue. Every milestone is **proposed**; none is implemented. Reading order is not a dependency: each is independently deliverable. All screens, names, and scenarios are synthetic.
+Thirty proposed milestones, ten per lane (Notes and writing, AI, Editor and linking), one Markdown file each, in Crawl, Walk, Run order. Each milestone is also tracked as a GitHub issue. Every milestone is **proposed**; none is implemented. Reading order is not a dependency: each is independently deliverable. All screens, names, and scenarios are synthetic.
 
 ## Notes and writing
 
@@ -43,3 +43,24 @@ Twenty proposed milestones, ten per lane (Notes and writing, AI), one Markdown f
 08. [Optional cited synthesis](ai-08-optional-cited-synthesis.md)
 09. [Cautious idea comparison](ai-09-cautious-idea-comparison.md)
 10. [Controlled rediscovery](ai-10-controlled-rediscovery.md)
+
+## Editor and linking
+
+**Crawl**
+
+01. [Set a measurable writing-quality bar](editor-01-quality-bar-and-benchmarks.md)
+02. [Move the editor onto a production engine](editor-02-editor-engine-foundation.md)
+03. [Build a rebuildable index of links and headings](editor-03-derived-document-index.md)
+
+**Walk**
+
+04. [Link notes with wikilinks](editor-04-wikilinks.md)
+05. [See backlinks and unlinked mentions](editor-05-backlinks-and-mentions.md)
+06. [Write in Live Preview](editor-06-live-preview.md)
+07. [Navigate by outline and headings](editor-07-outline-and-headings.md)
+
+**Run**
+
+08. [Drive writing from the keyboard](editor-08-command-palette-and-shortcuts.md)
+09. [Start from templates and daily notes](editor-09-templates-and-daily-notes.md)
+10. [Certify writing quality at scale](editor-10-writing-quality-gate.md)
