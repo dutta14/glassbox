@@ -2,6 +2,10 @@
 
 **Editor and linking lane · Crawl · Milestone 01 of 10 · Proposed**
 
+![Baseline report with a failing gate, Failed budget IDs P1 at 58 ms, P2 passing at 162 ms, P3 to P7 marked Not measured with reasons, seven input-method scenarios, checklist status, known limitations and a focused Copy command button.](images/editor-01.png)
+
+*Static UI proposal, synthetic content. Check that Not measured budgets are listed with reasons rather than shown as passes.*
+
 Prerequisites: none (measures the current textarea baseline)
 
 ## Roadmap position

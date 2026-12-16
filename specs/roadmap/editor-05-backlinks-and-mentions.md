@@ -2,6 +2,10 @@
 
 **Editor and linking lane · Walk · Milestone 05 of 10 · Proposed**
 
+![Morning pages document beside a Backlinks panel for Field notebook, headed 12 linked references in 9 documents, listing sources by path with Line numbers, then Unlinked mentions (3) each with a Link it button and an Undo notice.](images/editor-05.png)
+
+*Static UI proposal, synthetic content. Check the ordering by path, the single-line snippets with the link in bold and underline, and the explicit Link it action.*
+
 Prerequisites: [Editor Step 3](editor-03-derived-document-index.md), [Editor Step 4](editor-04-wikilinks.md)
 
 ## Roadmap position

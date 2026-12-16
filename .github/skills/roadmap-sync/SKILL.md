@@ -1,24 +1,24 @@
 ---
 name: roadmap-sync
-description: Keep the Glassbox roadmap in sync across the combined HTML, the 30 milestone specs in specs/roadmap/ (Notes, AI, Editor), the GitHub issues, and the Projects board. Use when the roadmap content, a milestone spec, or an issue changes, or when asked to "sync the roadmap", "update the roadmap everywhere", or "regenerate the roadmap issues".
+description: Keep the Glassbox roadmap in sync across the combined HTML, the 40 milestone specs in specs/roadmap/ (Notes, AI, Editor, Creative), the GitHub issues, and the Projects board. Use when the roadmap content, a milestone spec, or an issue changes, or when asked to "sync the roadmap", "update the roadmap everywhere", or "regenerate the roadmap issues".
 ---
 
 # Roadmap sync
 
 The Notes (01-10) and AI (01-10) milestones exist in four places and are generated from one source; never hand-edit the later ones, because the next sync overwrites them.
 
-The **Editor and linking** lane (`editor-01..10`) is different: its Markdown specs are authored directly in `specs/roadmap/` through normal PRs and are the source of truth. `build` and `pr` never touch `editor-*` files; they only regenerate the README index around them. The combined HTML reads them from this repo (`GLASSBOX_REPO`, default `~/GitHub/glassbox`), so rebuild the HTML after editing them. `milestone-specs/` in the package stays at 20.
+The **Editor and linking** (`editor-01..10`) and **Creative practice** (`creative-01..10`) lanes are different: their Markdown specs, and their UI proposal PNGs in `specs/roadmap/images/`, are authored directly in this repo through normal PRs and are the source of truth. `build` and `pr` never touch `editor-*` or `creative-*` files; they only regenerate the README index around them. The combined HTML reads them from this repo (`GLASSBOX_REPO`, default `~/GitHub/glassbox`), so rebuild the HTML after editing them. `milestone-specs/` in the package stays at 20.
 
 ```
 roadmap package (source of truth)          ~/GitHub/glassbox-roadmap-specs
   brainstorming/*.html  ->  combined-roadmap/glassbox-combined-roadmap.html
                         ->  milestone-specs/*.md + images/
 specs/roadmap/ in this repo                (copy of milestone-specs/, via PR)
-GitHub issues #29-#48 + Editor issues      (bodies rendered from specs/roadmap/)
+GitHub issues #29-#48 + Editor and Creative issues     (bodies rendered from specs/roadmap/)
 Project board users/dutta14/projects/2     (Phase field: Crawl 1-3, Walk 4-7, Run 8-10 per lane)
 ```
 
-Script: `.github/skills/roadmap-sync/sync-github.py` (Python 3, needs `gh` with the `project` scope). Issue numbers are in `github-issues.json` beside it, keyed `notes-NN` / `ai-NN` / `editor-NN`. Set `GLASSBOX_ROADMAP_PKG` if the package is not at `~/GitHub/glassbox-roadmap-specs`.
+Script: `.github/skills/roadmap-sync/sync-github.py` (Python 3, needs `gh` with the `project` scope). Issue numbers are in `github-issues.json` beside it, keyed `notes-NN` / `ai-NN` / `editor-NN` / `creative-NN`. Set `GLASSBOX_ROADMAP_PKG` if the package is not at `~/GitHub/glassbox-roadmap-specs`.
 
 ## Workflow
 

@@ -2,6 +2,10 @@
 
 **Editor and linking lane · Run · Milestone 08 of 10 · Proposed**
 
+![Command palette over a dimmed editor with a greater-than query, grouped command results with shortcuts and a results count, beside a Keyboard shortcuts panel with a recording row, a conflict notice offering Replace, Choose another and Cancel, and reserved-key guidance.](images/editor-08.png)
+
+*Static UI proposal, synthetic content. Check that conflicts never silently overwrite a binding and that every action has a visible text label.*
+
 Prerequisites: [Editor Step 2](editor-02-editor-engine-foundation.md), [Notes Step 7](notes-07-find-and-open-documents.md)
 
 ## Roadmap position

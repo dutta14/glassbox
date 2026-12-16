@@ -2,6 +2,10 @@
 
 **Editor and linking lane · Crawl · Milestone 02 of 10 · Proposed**
 
+![Write mode of Walking log, 2026 on the new engine, showing a large-document notice, Find in document with 3 of 12 matches, highlighted matches and save states, beside a decision record comparing three candidates and an editor load failure card.](images/editor-02.png)
+
+*Static UI proposal, synthetic content. Check that the engine swap changes no visible Notes 05 behaviour and that the load failure offers Try again and Open as plain text.*
+
 Prerequisites: [Editor Step 1](editor-01-quality-bar-and-benchmarks.md), [Notes Step 5](notes-05-write-in-one-editor.md)
 
 ## Roadmap position

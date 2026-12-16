@@ -36,8 +36,9 @@ PROJECT_NUMBER, PROJECT_OWNER = "2", "dutta14"
 MAP_FILE = HERE / "github-issues.json"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/specs/roadmap/images/"
 BLOB = f"https://github.com/{REPO}/blob/main/specs/roadmap/"
-MILESTONES = {"notes": "Notes and writing", "ai": "AI", "editor": "Editor and linking"}
-GENERATED_LANES = ("notes", "ai")  # built from the package; the editor lane is authored in this repo
+MILESTONES = {"notes": "Notes and writing", "ai": "AI", "editor": "Editor and linking", "creative": "Creative practice"}
+GENERATED_LANES = ("notes", "ai")  # built from the package; the other lanes are authored in this repo
+AUTHORED_LANES = tuple(k for k in MILESTONES if k not in GENERATED_LANES)
 LAST_IN_PHASE = (3, 7, 10)
 TRAILER = "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 
@@ -79,7 +80,7 @@ def render_issue(key, specs, numbers):
         return f"https://github.com/{REPO}/issues/{numbers[k]}" if k in numbers else f"{BLOB}{stem}.md"
 
     body = re.sub(r"\]\(images/([^)]+)\)", lambda m: f"]({RAW}{m.group(1)})", body)
-    body = re.sub(r"\]\(((?:notes|ai|editor)-\d\d-[a-z0-9-]+)\.md\)", lambda m: f"]({target(m.group(1))})", body)
+    body = re.sub(r"\]\(((?:notes|ai|editor|creative)-\d\d-[a-z0-9-]+)\.md\)", lambda m: f"]({target(m.group(1))})", body)
 
     lane, n = key.split("-")[0], int(key.split("-")[1])
     nav = []
@@ -120,30 +121,36 @@ def tree_diff(a, b):
 
 
 def compose_readme(dest):
-    """Append the authored lane(s) to the generated index and fix its milestone count."""
-    editors = sorted(dest.glob("editor-[0-9][0-9]-*.md"))
-    if not editors:
+    """Append the authored lanes to the generated index and fix its milestone count and lane list."""
+    lanes = [(k, sorted(dest.glob(f"{k}-[0-9][0-9]-*.md"))) for k in AUTHORED_LANES]
+    lanes = [(k, files) for k, files in lanes if files]
+    if not lanes:
         return
     readme = dest / "README.md"
     text = readme.read_text()
-    total = 20 + len(editors)
+    total = 20 + sum(len(files) for _, files in lanes)
     old = "Twenty proposed milestones, ten per lane (Notes and writing, AI)"
     if old not in text:
         sys.exit("README intro changed upstream; update compose_readme")
-    word = {20: "Twenty", 30: "Thirty"}.get(total, str(total))
-    text = text.replace(old, f"{word} proposed milestones, ten per lane (Notes and writing, AI, Editor and linking)")
-    out = ["", "## Editor and linking", ""]
-    last = None
-    for f in editors:
-        n = int(f.stem.split("-")[1])
-        ph = phase(n)
-        if ph != last:
-            out += [f"**{ph.capitalize()}**", ""]
-            last = ph
-        title = re.sub(r"^\[[^\]]*\]\s*", "", plain_title(re.match(r"# (.*)\n", f.read_text()).group(1)))
-        out.append(f"{n:02d}. [{title}]({f.name})")
-        if n in LAST_IN_PHASE:
-            out.append("")
+    word = {20: "Twenty", 30: "Thirty", 40: "Forty"}.get(total, str(total))
+    names = ", ".join(["Notes and writing", "AI"] + [MILESTONES[k] for k, _ in lanes])
+    text = text.replace(old, f"{word} proposed milestones, ten per lane ({names})")
+    out = []
+    for key, files in lanes:
+        while out and out[-1] == "":
+            out.pop()
+        out += ["", f"## {MILESTONES[key]}", ""]
+        last = None
+        for f in files:
+            n = int(f.stem.split("-")[1])
+            ph = phase(n)
+            if ph != last:
+                out += [f"**{ph.capitalize()}**", ""]
+                last = ph
+            title = re.sub(r"^\[[^\]]*\]\s*", "", plain_title(re.match(r"# (.*)\n", f.read_text()).group(1)))
+            out.append(f"{n:02d}. [{title}]({f.name})")
+            if n in LAST_IN_PHASE:
+                out.append("")
     readme.write_text(text.rstrip("\n") + "\n" + "\n".join(out).rstrip("\n") + "\n")
 
 

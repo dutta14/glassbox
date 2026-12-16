@@ -2,6 +2,10 @@
 
 **Editor and linking lane · Run · Milestone 10 of 10 · Proposed**
 
+![Writing quality gate report with a Gate Not met exit 1 status, summary metrics, corpus details, budgets P1 to P7 with P1 failing in combination, IME matrix, browser results, checklist counts, rollback rehearsal, omitted permitted claims and a reproduce command.](images/editor-10.png)
+
+*Static UI proposal, synthetic content. Check that every row is Met, Not met or Not evaluated and that unmet evidence omits its claim.*
+
 Prerequisites: [Editor Step 1](editor-01-quality-bar-and-benchmarks.md), [Editor Step 2](editor-02-editor-engine-foundation.md), [Editor Step 3](editor-03-derived-document-index.md), [Editor Step 4](editor-04-wikilinks.md), [Editor Step 5](editor-05-backlinks-and-mentions.md), [Editor Step 6](editor-06-live-preview.md), [Editor Step 7](editor-07-outline-and-headings.md), [Editor Step 8](editor-08-command-palette-and-shortcuts.md), [Editor Step 9](editor-09-templates-and-daily-notes.md)
 
 ## Roadmap position
