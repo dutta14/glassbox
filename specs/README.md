@@ -15,6 +15,7 @@ Where a document and the code disagree, the code wins and the document is histor
 | [`inline-reasoning-design.md`](./inline-reasoning-design.md) | Jordan | A delta on `design.md`, not a replacement. Same token caveat. |
 | [`a11y-audit.md`](./a11y-audit.md) | Sasha (A11y Auditor) | Historical. The full original finding list. Most items are fixed. |
 | [`a11y-reaudit.md`](./a11y-reaudit.md) | Sasha | Supersedes the audit above for regression status. Read this one first. |
+| [`roadmap/`](./roadmap/README.md) | Anindya | Proposed. Twenty milestone specs, ten for Notes and writing and ten for AI, each with a mockup and acceptance criteria. Tracked as GitHub issues. None is implemented yet. |
 
 ## The one rule worth knowing before you edit anything
 
