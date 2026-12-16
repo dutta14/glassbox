@@ -22,7 +22,7 @@ As a writer, I want one New document action and familiar Markdown tools. As a pe
 
 ## Value proposition and investment case
 
-A single good editor replaces competing prose/verse paths and makes source portability tangible. Invest in the save lifecycle and source fidelity before elaborate formatting. Syntax-aware source plus sanitized preview is deliberately simpler and safer than lossy WYSIWYG conversion. The tradeoff is that users see Markdown syntax; clear controls and an excellent reading view mitigate that cost.
+A single good editor replaces competing prose/verse paths and makes source portability tangible. Invest in the save lifecycle and source fidelity before elaborate formatting. Syntax-aware source plus sanitized preview is deliberately simpler and safer than lossy WYSIWYG conversion. The tradeoff is that users see Markdown syntax; clear controls and an excellent reading view mitigate that cost. This milestone is the foundation: Live Preview, wikilinks and the other writing features that approach a dedicated Markdown editor are proposed separately in the Editor and linking lane (Editor 06 Live Preview, Editor 02 editor engine) and must preserve every guarantee here.
 
 ## Scope
 
@@ -57,7 +57,7 @@ Use synthetic notes with CRLF/BOM/YAML comments, poems, input-method composition
 
 ## Delivery boundary
 
-Ship reliable source writing, not a claim of native-editor durability. [Notes Step 6: Make verse a presentation annotation, not a file type](notes-06-use-verse-as-a-tag.md) adds metadata-backed verse controls and [Notes Step 8: Coexist safely with external edits, renames, and assets](notes-08-handle-external-changes.md) deepens external coexistence. The AI lane consumes committed revisions and declared draft scope only; previewing or typing does not silently authorize retrieval over unsaved buffers or generated author text.
+Ship reliable source writing, not a claim of native-editor durability. Replacing the underlying editor engine and adding render-as-you-type belong to the Editor and linking lane (Editor 02 and Editor 06), which may not weaken the save, draft and conflict guarantees defined here. [Notes Step 6: Make verse a presentation annotation, not a file type](notes-06-use-verse-as-a-tag.md) adds metadata-backed verse controls and [Notes Step 8: Coexist safely with external edits, renames, and assets](notes-08-handle-external-changes.md) deepens external coexistence. The AI lane consumes committed revisions and declared draft scope only; previewing or typing does not silently authorize retrieval over unsaved buffers or generated author text.
 
 ---
 
