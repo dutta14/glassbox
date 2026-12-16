@@ -1,29 +1,50 @@
 # Glassbox
 
-A personal archive that answers in your own words. Ask it a question and it quotes the passage you wrote, names the note it came from, and shows exactly how it got there.
+A place to write, and an archive that answers in your own words. Write in a fast Markdown editor with live preview and wikilinks, then ask your notebook a question: it quotes the passage you wrote, names the note it came from, and shows exactly how it got there.
 
 Licensed under the [MIT License](LICENSE). See [Contributing](CONTRIBUTING.md)
 to get involved and [Security](SECURITY.md) to report a vulnerability privately.
 
 The value is in the depth of the archive, not the cleverness of the answer. The library this was built against runs to 566 notes going back to 2010, and the questions worth asking it are the ones you cannot answer from memory: what you thought about something years ago, and how often you have come back to it since.
 
-There is no LLM anywhere in this project. No API keys, no model weights, no network calls.
+Your notes are ordinary Markdown files in a folder you choose. Nothing is uploaded, nothing needs an account, and no model is involved unless you turn one on. There are no API keys and no remote inference.
 
-## Why no model
+## What you get
+
+- **Independent notebooks.** Every folder you open is its own glassbox, with its own name, tagline, notes, collections, search and conversations. Switching never mixes results or misplaces a write.
+- **A real writing environment.** A production editor engine, Live Preview, `[[wikilinks]]` with completion, backlinks and unlinked mentions, a document outline, a command palette with remappable shortcuts, and templates with daily notes.
+- **Ordinary Markdown.** Any `.md` file opens as a document, with or without frontmatter. Opening a file never rewrites it, and edits made in other editors are noticed and reconciled without silent overwrites.
+- **Ask, with receipts.** Retrieval that tells a relevant passage from an uncertain match from missing evidence, measured by a published evaluation, with every answer explained.
+- **Explore across time.** Compare what you wrote about a topic over the years, follow a thread with the carried context always visible, and revisit saved questions on your own schedule.
+- **Optional, local, consented AI.** On-device semantic retrieval and cited synthesis, each off by default, each behind its own consent, each running on your machine.
+- **Proof, not promises.** Performance budgets, portability and recovery drills, and a writing-quality gate run as part of delivery.
+
+## Why retrieval first
 
 For a personal note library, the answer to "what did I decide about the Postgres index?" already exists in something you wrote. It does not need to be generated. It needs to be found.
 
 That reframes the problem from generation to retrieval, which buys three things:
 
-- **It cannot hallucinate.** Every answer is a verbatim passage from a note, with attribution. There is no step where text is invented.
+- **It cannot hallucinate.** By default every answer is a verbatim passage from a note, with attribution. There is no step where text is invented.
 - **It is explainable.** Each answer carries its own reasoning: the terms it searched, how the query was classified, which passages ranked where, and why the top one won.
 - **It runs entirely offline.** Your notes never leave the machine.
 
-The tradeoff is real and worth stating plainly: Glassbox cannot summarise across notes, rephrase an answer, or reason about anything you never wrote down. When retrieval is not confident, it refuses and tells you why rather than guessing.
+The tradeoff is real and worth stating plainly: the default Ask cannot summarise across notes, rephrase an answer, or reason about anything you never wrote down. When retrieval is not confident, it refuses and tells you why rather than guessing.
+
+### Optional local models
+
+Two features go beyond lexical retrieval, and both are opt-in:
+
+- **Semantic retrieval** finds ideas you expressed in different words ("car" finding "automobile"). It is evaluated against the lexical baseline on your own archive, shown with explicit coverage and capability states, and never replaces lexical search.
+- **Cited synthesis** assembles a concise multi-note answer in which every claim links to the passage that supports it. Generated text is always labelled as generated, conflicting sources are shown rather than reconciled, and it abstains when evidence is thin.
+
+Each model runs locally after a separate, explicit consent. There is no cloud inference, no automatic download, no web lookup, no training on your writing, and no generated text is ever written into your notes.
 
 ## How retrieval works
 
-Notes are split into overlapping chunks, tokenised (stopwords removed, stemmed), and scored with TF-IDF cosine similarity against the query.
+Notes are split into overlapping chunks, tokenised (stopwords removed, stemmed), and scored with TF-IDF cosine similarity against the query. Indexing and search run off the main thread, update incrementally and rebuild from the files, so typing and reading stay responsive as the archive grows.
+
+Retrieval quality is measured, not asserted. A reproducible evaluation reports useful matches, wrong answers and missed answers, and every change to retrieval is judged against it.
 
 The interesting part is the gate. Cosine similarity alone is not sufficient to decide whether an answer is trustworthy. Measured on a real three-note corpus:
 
@@ -44,9 +65,37 @@ Coverage is the fraction of distinct query terms that matched. A passage must cl
 
 Note that TF-IDF cosine on short queries clusters in the 0.1–0.5 range and never approaches 1.0. Confidence tiers are calibrated to that real distribution, not to a theoretical 0–1 scale.
 
+## Writing and linking
+
+The editor is built to be a place you want to write in, not a form field.
+
+- **Live Preview.** Source, Live and Read modes over the same buffer. Markup renders as you type and reveals the source under your cursor. Switching modes never changes the bytes, selection, undo history or save state.
+- **Wikilinks.** Type `[[` to link notes by title, alias or heading, with completion. Links to headings use the heading text and stay readable in any other editor.
+- **Backlinks and unlinked mentions.** Every note shows what links to it and where its title appears unlinked, one click from becoming a link.
+- **Outline.** Navigate long documents by heading from the outline, jump to any section, and fold what you are not working on.
+- **Command palette.** `Ctrl/Cmd+P` opens documents, `Ctrl/Cmd+Shift+P` runs commands. Shortcuts are remappable, with conflict detection and a cheat sheet.
+- **Templates and daily notes.** Templates are ordinary Markdown files with `{{title}}`, `{{date}}` and `{{time}}`. "Open today's note" creates or opens the day's file.
+- **Keyboard and assistive technology.** Every action is reachable from the keyboard, IME composition is safe in every mode, and screen readers get real roles and announcements.
+
+Links, headings and tags are indexed into a derived index kept in the browser, scoped to the workspace. It is rebuildable from your files at any time and never an authority over them.
+
+Performance is a stated budget, verified against a fixture library by the writing-quality gate:
+
+| Budget | Target |
+|---|---|
+| Keystroke to paint in a 20,000-word note (p95) | 50 ms |
+| Open a 5,000-word note | 300 ms |
+| Usable 5,000-note workspace | 3 s (index complete in the background within 15 s) |
+| Incremental reindex after a save | 200 ms |
+| Palette keystroke to results | 100 ms |
+| Backlinks panel | 150 ms |
+| Editor bundle (gzip) | 300 KB |
+
+Deliberately out of scope: a plugin API, sync, mobile apps, a graph view, transclusion, block references and vim mode. Glassbox is for writing and finding, and leaves the rest to other tools.
+
 ## How notes are stored
 
-One Markdown file per note, in a folder you pick on disk.
+One Markdown file per note, in a folder you pick on disk. Each folder is an independent workspace. Glassbox reads any ordinary UTF-8 Markdown file, with or without frontmatter, and opening a file never changes a byte of it. Notes Glassbox creates look like this:
 
 ```
 ---
@@ -63,15 +112,18 @@ The composite index on (tenant_id, created_at) fixed the sequential scan...
 Design decisions behind this:
 
 - **One file per note, not one JSON blob.** If you sync the folder with Drive or Dropbox, per-file granularity means editing note A on one machine and note B on another merges cleanly. A single blob would produce a conflicted copy of the entire library and lose one machine's work.
-- **Plain Markdown with YAML frontmatter.** The frontmatter is verified to parse with a real YAML parser, so the folder opens directly in Obsidian or any editor. Your notes are not trapped in this app.
-- **`id` in the frontmatter is identity, never the filename.** Rename a file in Finder and the note keeps its identity instead of duplicating.
+- **Plain Markdown, optional YAML frontmatter.** The frontmatter is verified to parse with a real YAML parser, so the folder opens directly in Obsidian or any editor. Your notes are not trapped in this app, and a file without frontmatter is a first-class document: its title comes from the first heading, then the filename.
+- **Identity is never the filename.** For notes with frontmatter it is the `id`; for plain files it is kept in separate workspace state, so your source stays untouched. Rename a file in Finder and the note keeps its identity instead of duplicating.
+- **External edits are safe.** Changes, renames and moves made by other editors are detected and reconciled without silent overwrites. Local images resolve only inside the workspace, and remote images stay blocked until you allow each one.
+- **Portable and recoverable.** The workspace is the folder. Indexes are derived and rebuild from the files, and move, restore and interruption drills verify that a workspace can be copied, reopened and recovered without any browser's hidden state.
+- **Verse is a tag, not a file type.** The reserved `verse` tag applies line-preserving presentation to any note and can be removed without changing the text.
 - **Writes are per note and debounced.** A whole-library save on every keystroke would rewrite every file and thrash folder sync.
 
 Notes are last-write-wins on `updatedAt`, so a newer copy synced from another machine is preserved rather than clobbered.
 
 ### Browser support
 
-Folder storage uses the [File System Access API](https://developer.mozilla.org/en-US/docs/Web/API/File_System_Access_API), which is **Chromium only** (Chrome, Edge, Arc, Brave). Firefox and Safari implement only OPFS, with no directory picker.
+Folder storage uses the [File System Access API](https://developer.mozilla.org/en-US/docs/Web/API/File_System_Access_API), which is **Chromium only**. Chrome and Edge are the verified targets; other Chromium browsers (Arc, Brave) are expected to work but are not part of the release gate. Firefox and Safari implement only OPFS, with no directory picker.
 
 In those browsers Glassbox falls back to `localStorage` and stays fully functional, but notes live in the browser profile rather than on disk.
 
@@ -126,7 +178,7 @@ src/
 npm run test:run
 ```
 
-Coverage concentrates on the engine (tokenisation, stemming, scoring, routing) and the storage layer, including an in-memory fake of `FileSystemDirectoryHandle` that exercises the folder adapter without a browser: one file per note, updates in place, retitling without duplicating, external renames, and corrupt files being skipped rather than crashing a load.
+Retrieval is judged by a reproducible evaluation, and the writing experience by a quality gate covering performance budgets, accessibility, IME input and byte-fidelity round trips. Coverage concentrates on the engine (tokenisation, stemming, scoring, routing) and the storage layer, including an in-memory fake of `FileSystemDirectoryHandle` that exercises the folder adapter without a browser: one file per note, updates in place, retitling without duplicating, external renames, and corrupt files being skipped rather than crashing a load.
 
 The two data-loss regressions the code review caught (deleting a note while its write is still in flight, and reconnecting a folder without merging interim work) each have a test that was confirmed to fail when the fix is reverted.
 
@@ -171,7 +223,9 @@ Stories sit beside their component as `*.stories.tsx`. A story's `play` function
 
 ## Known limitations
 
-- No cross-note synthesis. It quotes one passage; it does not combine three.
-- No semantic matching. Lexical retrieval means "car" does not match "automobile".
-- Folder storage is Chromium only.
-- Stemming is a hand-rolled suffix stripper, not a full Porter implementation. It handles the common English families and is tuned against the sample corpus.
+- **Default Ask quotes one passage.** Cross-note synthesis exists only as the optional, consented local feature, and its answers are generated interpretation with claim-level citations, never verified truth.
+- **Semantic matching is optional.** Without it, retrieval is lexical, so "car" does not match "automobile". Semantic retrieval needs a capable device and a model you have chosen to download.
+- **Saved questions run when the app is open.** Rediscovery checks on app open at the cadence you chose. There are no notifications, no background jobs and no promise of execution while the browser is closed.
+- **Folder storage is Chromium only**, verified on Chrome and Edge.
+- **No sync, no mobile app, no plugin API.** Use Drive, Dropbox or Git on the folder for sync. Links are not rewritten when you rename a note, and there is no graph view, transclusion or block references.
+- **Stemming is a hand-rolled suffix stripper**, not a full Porter implementation. It handles the common English families and is tuned against the sample corpus.
