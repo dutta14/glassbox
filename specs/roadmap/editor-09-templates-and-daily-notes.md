@@ -2,6 +2,10 @@
 
 **Editor and linking lane · Run · Milestone 09 of 10 · Proposed**
 
+![Templates and daily notes settings with folder and format fields, a time-format error, today's path preview, a template picker with an unavailable entry, unrecognized-variable warning, template-to-note preview, and empty and frontmatter states.](images/editor-09.png)
+
+*Static UI proposal, synthetic content. Check that format errors are explained in text and that nothing is written until the user confirms.*
+
 Prerequisites: [Editor Step 2](editor-02-editor-engine-foundation.md), [Notes Step 5](notes-05-write-in-one-editor.md)
 
 ## Roadmap position

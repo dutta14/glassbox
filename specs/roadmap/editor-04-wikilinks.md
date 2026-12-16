@@ -2,6 +2,10 @@
 
 **Editor and linking lane · Walk · Milestone 04 of 10 · Proposed**
 
+![Write mode with a wikilink completion list open for Ma, listing people/Maya.md, places/Maya.md and A smaller map with the link each would write, beside Preview link states, the Choose a document and No document matches dialogs, and the Link style setting.](images/editor-04.png)
+
+*Static UI proposal, synthetic content. Check that resolved, multiple-match and unresolved links differ by text and shape, not colour alone.*
+
 Prerequisites: [Editor Step 2](editor-02-editor-engine-foundation.md), [Editor Step 3](editor-03-derived-document-index.md)
 
 ## Roadmap position

@@ -2,6 +2,10 @@
 
 **Editor and linking lane · Crawl · Milestone 03 of 10 · Proposed**
 
+![Workspace settings Index page showing a progress bar at Indexing 1,240 of 5,000 documents, a Rebuild index button with its confirmation and Cancel, other index states, files not indexed with reasons, and a labelled illustrative data model of one document.](images/editor-03.png)
+
+*Static UI proposal, synthetic content. Check that the visible surface is only progress and rebuild, and that the right-hand data model is illustrative, not a user screen.*
+
 Prerequisites: [Editor Step 1](editor-01-quality-bar-and-benchmarks.md), [Notes Step 4](notes-04-open-ordinary-markdown.md), [Notes Step 2](notes-02-switch-independent-workspaces.md)
 
 ## Roadmap position

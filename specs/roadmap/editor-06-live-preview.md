@@ -2,6 +2,10 @@
 
 **Editor and linking lane · Walk · Milestone 06 of 10 · Proposed**
 
+![Editor in Live mode with a Source, Live, Read switch, a focused table showing its Markdown source, task checkboxes, a code block, blocked and missing image placeholders, plus an editor menu and large-document and unclosed-fence states.](images/editor-06.png)
+
+*Static UI proposal, synthetic content. Check that the caret's block shows source while other blocks render, and that blocked images show text states.*
+
 Prerequisites: [Editor Step 2](editor-02-editor-engine-foundation.md) (and optionally [Editor Step 4](editor-04-wikilinks.md) for link rendering)
 
 ## Roadmap position

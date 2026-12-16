@@ -1,6 +1,6 @@
 # Glassbox milestone specs
 
-Thirty proposed milestones, ten per lane (Notes and writing, AI, Editor and linking), one Markdown file each, in Crawl, Walk, Run order. Each milestone is also tracked as a GitHub issue. Every milestone is **proposed**; none is implemented. Reading order is not a dependency: each is independently deliverable. All screens, names, and scenarios are synthetic.
+Forty proposed milestones, ten per lane (Notes and writing, AI, Editor and linking, Creative practice), one Markdown file each, in Crawl, Walk, Run order. Each milestone is also tracked as a GitHub issue. Every milestone is **proposed**; none is implemented. Reading order is not a dependency: each is independently deliverable. All screens, names, and scenarios are synthetic.
 
 ## Notes and writing
 
@@ -64,3 +64,24 @@ Thirty proposed milestones, ten per lane (Notes and writing, AI, Editor and link
 08. [Drive writing from the keyboard](editor-08-command-palette-and-shortcuts.md)
 09. [Start from templates and daily notes](editor-09-templates-and-daily-notes.md)
 10. [Certify writing quality at scale](editor-10-writing-quality-gate.md)
+
+## Creative practice
+
+**Crawl**
+
+01. [See how far each book has come](creative-01-book-map.md)
+02. [Leave a breadcrumb and resume from it](creative-02-breadcrumb-and-resume.md)
+03. [Start from a page that is already open](creative-03-start-screen.md)
+
+**Walk**
+
+04. [Begin from a passage you once wrote](creative-04-seeds-from-your-archive.md)
+05. [Warm up without committing to a piece](creative-05-warm-up-mode.md)
+06. [Set a small goal for this sitting](creative-06-sitting-goals.md)
+07. [Keep and compare drafts](creative-07-draft-snapshots.md)
+
+**Run**
+
+08. [Return after a quiet stretch](creative-08-stall-check-in.md)
+09. [Finish a book and take it with you](creative-09-finish-and-export.md)
+10. [Certify that the practice works](creative-10-practice-gate.md)

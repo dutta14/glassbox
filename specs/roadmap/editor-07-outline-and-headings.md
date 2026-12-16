@@ -2,6 +2,10 @@
 
 **Editor and linking lane · Walk · Milestone 07 of 10 · Proposed**
 
+![Source editor with fold chevrons and a folded section beside a Document outline panel listing four headings, the current section marked, a key legend, heading-link results with a not-found state, and empty, reading and rebuilding states.](images/editor-07.png)
+
+*Static UI proposal, synthetic content. Check that duplicate headings get distinct anchors and that fenced or frontmatter lines are not listed.*
+
 Prerequisites: [Editor Step 2](editor-02-editor-engine-foundation.md), [Editor Step 3](editor-03-derived-document-index.md)
 
 ## Roadmap position
