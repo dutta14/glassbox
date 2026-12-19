@@ -1,0 +1,196 @@
+# Notes 01 — workspace boundary and safe adoption (issue #29): architecture contract
+
+Source of truth: `specs/roadmap/notes-01-adopt-the-existing-archive.md` (12 acceptance criteria) and the UI
+proposal `specs/roadmap/images/notes-01.png`. This contract fixes the decisions the spec leaves open. Follow it exactly.
+
+## Today (verified in code)
+- `NotesStore` (`src/storage/fileSystemStore.ts`, `localStorageStore.ts`), `BookStore`, `ConversationStore` are chosen in
+  `src/hooks/useStorageBackend.ts`. Folder layout: `<root>/notes/*.md`, `<root>/books/*.json`, `<root>/chats/*.json`.
+  Browser data: localStorage `glassbox.notes.v1`, `glassbox.books.v1`, `glassbox.conversations.v1` (JSON arrays).
+- Problem to remove: `connectFolder`/`reconnectFolder` silently call `mergeStores(local, folder)`, `disconnectFolder`
+  merges the folder into the browser, and a disconnected/denied/needs-reconnect folder falls back to browser notes.
+  All three are exactly the implicit ownership this milestone forbids.
+- No save-status UI exists. Criterion 10 needs one.
+
+## Vocabulary
+- **Workspace**: one folder with `.glassbox/workspace.json`. **Browser-only workspace**: the legacy localStorage data,
+  used as a workspace only by explicit choice (and always when the browser has no folder support).
+- **Source**: a place unscoped data was discovered. `sourceId` is one of `"folder"`, `"browser-notes"`,
+  `"browser-collections"`, `"browser-conversations"`. Browser sources are always unscoped.
+
+## New module `src/workspace/` (pure TypeScript, no React, injected handles, no globals beyond localStorage/crypto)
+```
+src/workspace/
+  types.ts        shared types below
+  manifest.ts     read/validate/write .glassbox/workspace.json
+  discover.ts     read-only inventory of the folder and browser sources
+  plan.ts         AdoptionPlan model, conflict detection, validatePlan()
+  backup.ts       write + verify the recovery copy
+  journal.ts      .glassbox/adoption-journal.json read/write/update
+  adopt.ts        runAdoption(), resumeAdoption()
+  scope.ts        WorkspaceScope, guard, scoped store wrappers
+  checksum.ts     sha256Hex(string|ArrayBuffer) via crypto.subtle
+  *.test.ts       unit tests next to each file
+src/test/memoryFs.ts   shared in-memory FileSystemDirectoryHandle fake (extract/extend the one in fileSystemStore.test.ts;
+                       supports nested dirs, values(), removeEntry, getFile().text()/arrayBuffer(), createWritable,
+                       isSameEntry, failure injection: failNextWrite(error), quota error, permission denial)
+```
+
+### types.ts
+```ts
+export const WORKSPACE_SCHEMA = 1;
+export interface WorkspaceManifest { schema: 1; workspaceId: string; name: string; createdAt: string;
+  [unknown: string]: unknown }            // unknown keys retained on rewrite
+export type ManifestStatus =
+  | { kind: "ok"; manifest: WorkspaceManifest }
+  | { kind: "missing" }                              // folder not yet a workspace
+  | { kind: "malformed"; detail: string }
+  | { kind: "unsupported"; schema: unknown }         // schema newer/unknown
+  | { kind: "unreadable"; detail: string };          // permission / IO
+export type SourceId = "folder" | "browser-notes" | "browser-collections" | "browser-conversations";
+export interface ItemRef { sourceId: SourceId; kind: "note"|"collection"|"conversation"; id: string;
+  title: string; path: string; checksum: string; bytes: number;
+  provenance: string }                   // e.g. "notes/walks-footbridge.md" or "localStorage glassbox.notes.v1[2]"
+export interface CorruptRecord { sourceId: SourceId; path: string; reason: string }   // NAMED, never skipped silently
+export interface UnresolvedRelationship { sourceId: SourceId; fromKind: "collection"|"conversation"; fromId: string;
+  missingNoteId: string; where: string }   // collection chapterIds/unnumberedIds/stories.startsAt, conversation source noteId
+export interface SourceInventory { sourceId: SourceId; label: string; available: boolean;
+  items: ItemRef[]; corrupt: CorruptRecord[]; unresolved: UnresolvedRelationship[]; checksum: string; // checksum over sorted item checksums
+  rawPayloads: RawPayload[] }                // exact bytes/strings needed for backup (not serialised into the journal)
+export interface RawPayload { path: string; contents: string }  // folder files by relative path; browser: the three raw JSON strings
+export interface Conflict { id: string; noteId: string; between: SourceId[] }   // same note id in >1 unscoped source
+export type Decision = "adopt" | "export" | "leave";   // per browser source; the folder source is always "this workspace"
+export type ConflictResolution = "keep-existing" | "keep-both";  // keep-both: browser copy imported under a NEW id
+export interface AdoptionPlan { destinationWorkspaceId: string;
+  decisions: Partial<Record<Exclude<SourceId,"folder">, Decision>>;
+  conflictResolutions: Record<string /*conflict id*/, ConflictResolution> }
+export type PlanBlock = { code: "undecided-source"|"unresolved-conflict"|"corrupt-in-adopted-source"|"ambiguous-relationship"
+  |"no-backup"|"backup-unverified"; sourceId?: SourceId; message: string };
+```
+
+### manifest.ts
+`readManifest(root): Promise<ManifestStatus>`; `createManifest(root, name): Promise<WorkspaceManifest>` (new id via
+`crypto.randomUUID()`); `writeManifest` preserves unknown keys. Never creates anything while reading. A malformed,
+unsupported-schema or unreadable manifest must NEVER be replaced automatically; `createManifest` refuses (throws
+`ManifestExistsError`) when a file exists. Only `.glassbox/workspace.json` and `.glassbox/adoption-journal.json` may be
+written by this milestone outside `notes/ books/ chats/`.
+
+### discover.ts (read-only; criterion 1, 2, 7)
+`discoverFolder(root): Promise<SourceInventory>` reads raw bytes of `notes/*.md`, `books/*.json`, `chats/*.json` (not via the
+lossy stores). Notes parsed with `parseNote` from `src/storage/markdown.ts` for id/title; files that fail to parse are listed in
+`corrupt` with the file path. Books parse as collections (id, chapterIds, unnumberedIds, stories[].startsAt) → `unresolved` for
+any referenced note id absent from the same folder. `discoverBrowser(storage = localStorage)` returns THREE inventories
+(`browser-notes`, `browser-collections`, `browser-conversations`); record-level corruption names the array index; a wholly
+unparseable key is one `corrupt` entry for that key. Conversations: collect `answer.sources[].noteId` as relationships; ids
+missing from the browser notes are `unresolved` (not an error). **Discovery writes nothing, anywhere.** Test with a store that
+throws on any write.
+
+### plan.ts (criteria 2, 3, 6)
+- `detectConflicts(inventories)`: same note id in more than one of {folder, browser-notes} ⇒ Conflict. Matching title/filename never matches.
+- `validatePlan(inventories, plan, backupVerified)` → `PlanBlock[]`. Blocks: any browser source with data and no decision;
+  any conflict without a resolution (only when browser-notes decision is `adopt`); a corrupt record in a source decided `adopt`
+  (blocks only that source's plan; the writer can still `export`/`leave` it); a browser collection/conversation decided `adopt`
+  whose referenced note is missing from the adopted notes or is a `keep-both` re-id'd id (ambiguous ⇒ blocks that source only);
+  no verified backup. Empty array ⇒ confirmable. Sources with zero items need no decision.
+- `leave` = retained untouched; `export` = included in the backup copy only, nothing written to the workspace; `adopt` = written
+  into the workspace. The folder source needs no decision: folder membership is established by the manifest alone.
+
+### backup.ts (criterion 3, 8)
+`createBackup(destRoot: FileSystemDirectoryHandle, workspaceRoot, inventories): Promise<BackupResult>` writes
+`glassbox-backup-<ISO timestamp with : replaced>/` containing `manifest.json` ({createdAt, files:[{path, sha256, bytes}]}), every
+`rawPayload` under `folder/…` or `browser/…`. `verifyBackup(dir)` re-reads every file and compares sha256; returns per-file result.
+Rejections, each a typed `BackupError` with `code` ("same-location"|"denied"|"quota"|"write-failed"|"verify-failed") and a
+`message` ending in a recovery action: backup directory that is the workspace folder or inside it (use `isSameEntry` and
+`resolve`) is refused; any failure leaves originals untouched and throws BEFORE any mutation. `QuotaExceededError` ⇒ "quota".
+
+### journal.ts and adopt.ts (criteria 4, 7, 8, 9)
+Journal at `<root>/.glassbox/adoption-journal.json`:
+```ts
+interface AdoptionJournal { schema: 1; workspaceId: string; startedAt: string; updatedAt: string;
+  status: "in-progress"|"paused"|"complete";
+  plan: AdoptionPlan;
+  inventory: { sourceId: SourceId; itemCount: number; checksum: string }[];
+  backup: { name: string; verifiedAt: string; fileCount: number } | null;
+  operations: JournalOp[];
+  accounting: { adopted: number; deferred: number; blocked: number } }          // every item is exactly one of these
+interface JournalOp { id: string; sourceId: SourceId; itemId: string; kind: "manifest"|"note"|"collection"|"conversation";
+  targetPath: string; checksum: string; status: "pending"|"done"|"failed"; error?: string; reidFrom?: string }
+```
+`runAdoption({root, inventories, plan, backupDir})`: (1) recompute `validatePlan`; refuse if blocked; (2) verify the backup
+again; (3) write journal with all ops `pending` and status `in-progress` BEFORE touching anything; (4) write manifest op first,
+then each item op: write the file, read it back and compare checksum, mark `done` and persist the journal after EACH op;
+(5) on any failure mark that op `failed` with the error, status `paused`, stop, leave everything already written in place and
+**delete nothing anywhere (sources are never removed on success, failure, cancel or quota)**; (6) on success status `complete`.
+Adopted browser notes keep name, body, dates, tags, `format`, and **unknown fields** (the `Note` type is open on read: carry the
+raw record through; serialise via `serialiseNote` but append unknown scalar/array fields into frontmatter the same way the
+existing code does for known extras — check `markdown.ts`; if a field cannot be represented losslessly, mark that op
+`blocked-incompatibility` via the plan block `corrupt-in-adopted-source` rather than dropping it). `keep-both` copies get a new
+id (`createId`) and `reidFrom` set. Existing destination files are NEVER overwritten: if the target path exists with a different
+checksum, pick a free filename suffix `-2`, `-3`, and record it.
+`resumeAdoption({root, inventories})`: loads the journal; re-discovers sources; **if any source checksum differs from the
+journal inventory, returns `{kind:"sources-changed", changed: SourceId[]}` and writes nothing**; otherwise verifies each `done`
+op still exists with the recorded checksum (changed ⇒ reported, not rewritten), skips `done` ops, retries `pending`/`failed`
+(checks the target again so a write that actually landed is recorded, not duplicated), then finishes.
+Specific errors for: denied permission (NotAllowedError), `unsupported`/`malformed` manifest, unreadable files. None of them
+ever initialises an empty replacement workspace.
+
+### scope.ts (criteria 5, 10, 11)
+```ts
+export interface WorkspaceScope { readonly workspaceId: string; readonly generation: number }
+export interface WorkspaceGuard { current(): WorkspaceScope; advance(workspaceId: string): WorkspaceScope; isCurrent(s: WorkspaceScope): boolean }
+export class StaleWorkspaceError extends Error {}
+export const scopeNotesStore / scopeBookStore / scopeConversationStore = (store, scope, guard) => store
+```
+Wrappers delegate to the bound store (a write queued by workspace A still lands in A: the store was bound at creation), but
+(a) `list()` results are discarded (throw `StaleWorkspaceError`) when `!guard.isCurrent(scope)` at resolution; (b) `onBatch` is
+suppressed when stale; (c) each result is stamped so callers can assert provenance: add optional `scope` to returned lists
+(`ConversationListResult`/`BookListResult` get `scope?: WorkspaceScope`). Conversations written get an optional
+`workspaceId` field on the stored record (extend `Conversation` as `workspaceId?: string`); on `list`, a conversation whose
+`workspaceId` is set and differs from the scope is excluded and counted in `skipped`. `advance()` runs on every store swap.
+`useNotes`, `useBooks`, `useConversations` must drop async results that resolve for a non-current scope. The retrieval
+index/search/Ask path must be keyed by `workspaceId + generation` and cleared on advance (find where the index is built in
+`App.tsx`/hooks/engine; an Ask answer computed for a previous generation is never displayed). A test with two workspaces that
+hold the SAME note id proves no read, search hit, collection lookup, conversation, or Ask result crosses.
+
+## Integration (`useStorageBackend`, `App.tsx`, UI)
+States added to `FolderState` or alongside it: `"adoption-review"` (a folder was picked/reconnected and needs adoption),
+`"folder-unavailable"` replaces silent browser fallback for `needs-reconnect|denied|missing`.
+1. `connectFolder`: pick → permission → `readManifest`. `ok` + no unscoped browser data that is undecided ⇒ open workspace.
+   `missing` or undecided unscoped browser data ⇒ **do not switch stores and do not call mergeStores**; set `adoption` state
+   `{root, inventories, manifestStatus}` and render the review. `malformed|unsupported|unreadable` ⇒ specific error panel with recovery actions
+   (choose another folder, review details); never creates a manifest. Remove `mergeStores` from connect/reconnect/disconnect.
+   Keep `mergeStores.ts` (tests) unless it ends up unused; if unused delete it and its test as part of this change.
+2. Persist per-workspace decisions for `leave` browser sources in localStorage `glassbox.adoption-decisions.v1`
+   (`{[workspaceId]: {[sourceId]: {decision, checksum}}}`): a left source does not prompt again until its checksum changes.
+3. `needs-reconnect|denied|folder missing` ⇒ screen "Reconnect your folder" offering `Reconnect folder`, `Choose another folder`,
+   and `Open Browser-only workspace` (explicit). The browser workspace is never an implicit fallback. When the browser is
+   unsupported (no File System Access API) or the writer never connected a folder, the app opens the browser workspace as today.
+4. `disconnectFolder`: forget the handle; do not copy folder notes anywhere; land on the same chooser screen.
+5. The active workspace shows its identity in the existing storage control: folder name, or the exact label
+   **"Browser-only workspace"** (change `NotesStore.label` for kind "local" from "This browser" — grep all uses and tests).
+6. `AdoptionReview` component (`src/components/AdoptionReview.tsx` + `src/styles/AdoptionReview.css`, + `.stories.tsx` + tests)
+   matching `specs/roadmap/images/notes-01.png`. Modal-less full-main panel; heading "Set up this workspace";
+   text copy exactly as the spec's content contract: 'Set up this workspace', 'Review adoption', 'Create backup and adopt'
+   (never "sync"), success 'Workspace ready. Original sources were kept.', error 'Adoption paused. Your original sources have not been removed.',
+   buttons 'Resume adoption', 'Review backup', 'Choose backup location', 'Cancel'. Per-source table rows with counts, a segmented
+   decision control (radio group: This workspace / Export for later / Leave untouched), conflict list with a per-conflict radio,
+   unresolved relationships and corrupt records listed by name in a disclosure, a polite live region for progress, `role="alert"`
+   on failure. 'Create backup and adopt' is `aria-disabled` + explained (not `disabled`) while blocked and announces why.
+   Focus: on open, focus the heading (tabIndex -1); on failure, focus stays on the error summary; never steals focus during progress.
+   Light/dark tokens from `src/styles/tokens.css` only; 44 px targets; reflow at 320 px. Strings pass the existing ban on
+   cheerleading copy; no emoji.
+7. Save status (criterion 10) in `useNotes`: per-note state `"saved"|"unsaved"|"saving"|"failed"` derived from the existing debounce/running
+   machinery and acknowledged only after `store.put` resolves; surfaced in `NoteEditor` as a polite `role="status"` text:
+   'Unsaved changes', 'Saving…', 'Saved', 'Save failed'. A queued commit retains its originating store/workspace (closure over
+   the store at enqueue time; navigation or adoption cannot redirect it); a failed save is not auto-cleared by navigating away.
+
+## Non-negotiables
+- Opening/previewing writes zero bytes to notes or any source. Test by asserting no `createWritable`/`setItem`/`removeItem` call.
+- Never delete or overwrite a source or an existing destination file. No auto-merge. No title/filename/handle matching.
+- Every error message names what happened and the recovery action; no "Something went wrong".
+- Match existing style: erasable-syntax TS only (no constructor parameter properties, no enums), `npm run check` passes
+  (oxlint max 30 warnings, prettier), `npm run build`, existing tests stay green except where intentionally changed.
+- Comments only where intent is non-obvious. Tests: Vitest + Testing Library; stories for AdoptionReview states
+  (initial with unresolved decision, ready, in progress, paused, success, manifest error).
+- README "How notes are stored" and CONTRIBUTING need no change unless behavior described there is now false: update the
+  "Work done in localStorage while disconnected is merged into the folder on reconnect" bullet, which this milestone makes false.
