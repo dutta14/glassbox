@@ -1,10 +1,11 @@
 import type { Note } from "../types";
 
 const STORAGE_KEY = "glassbox.notes.v1";
+export const NOTES_KEY = STORAGE_KEY;
 
 /** The only module in the app permitted to touch localStorage. */
 
-const isNote = (value: unknown): value is Note => {
+export const isNote = (value: unknown): value is Note => {
   if (typeof value !== "object" || value === null) return false;
   const n = value as Record<string, unknown>;
   return (

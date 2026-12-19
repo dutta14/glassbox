@@ -13,7 +13,7 @@ export const bookFilename = (book: Book): string => `${book.id}.json`;
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string");
 
-const isBook = (value: unknown): value is Book => {
+export const isBook = (value: unknown): value is Book => {
   if (typeof value !== "object" || value === null) return false;
   const book = value as Record<string, unknown>;
   return (

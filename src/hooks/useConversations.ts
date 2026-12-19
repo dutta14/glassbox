@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Answer, ChatMessage, Conversation } from "../types";
 import type { ConversationStore } from "../storage/types";
 import { createId } from "../storage/notes";
+import { StaleWorkspaceError } from "../workspace/scope";
 
 /**
  * Many chat threads instead of one perpetual transcript.
@@ -68,9 +69,21 @@ export const useConversations = (
   const [skippedCount, setSkippedCount] = useState(0);
   const [loaded, setLoaded] = useState(false);
 
+  /* Another store is another workspace. Its threads are never shown in the
+     render before its own list arrives. */
+  const [seenStore, setSeenStore] = useState(store);
+  if (seenStore !== store) {
+    setSeenStore(store);
+    setConversations([]);
+    setActiveId(null);
+    setSkippedCount(0);
+    setLoaded(false);
+  }
+
   useEffect(() => {
     if (store === null) return;
     let cancelled = false;
+    let stale = false;
     void store
       .list()
       .then(({ conversations: loaded, skipped }) => {
@@ -81,7 +94,9 @@ export const useConversations = (
         setConversations([...loaded].sort(byNewestFirst));
         setSkippedCount(skipped);
       })
-      .catch(() => {
+      .catch((err: unknown) => {
+        // A list that resolved for another workspace is dropped, not shown.
+        if (err instanceof StaleWorkspaceError) stale = true;
         // A backend that cannot be read leaves the user in an empty draft
         // rather than a broken panel. Individual malformed records are already
         // dropped inside the store.
@@ -90,7 +105,7 @@ export const useConversations = (
         // Marked loaded on success and on failure alike. A store that threw is
         // still "done loading"; a chat route pointing into it should resolve to
         // not-found, not hang on a spinner for ever.
-        if (!cancelled) setLoaded(true);
+        if (!cancelled && !stale) setLoaded(true);
       });
     return () => {
       cancelled = true;

@@ -1,10 +1,12 @@
 import type { Note } from "../types";
 import type { NotesStore } from "./types";
 import { loadNotes, saveNotes } from "./notes";
+import { BROWSER_ONLY_LABEL } from "../workspace/identity";
 
 /**
- * localStorage-backed NotesStore. This is the default and the fallback when
- * the browser has no File System Access API. Behaviour is identical to what
+ * localStorage-backed NotesStore. This is the Browser-only workspace: the
+ * only one when the browser has no File System Access API, otherwise opened
+ * only by the writer's choice, never as a silent fallback. Behaviour is identical to what
  * shipped before this refactor: a single JSON blob under
  * `glassbox.notes.v1`, rewritten on every put or remove.
  *
@@ -34,7 +36,7 @@ export const createLocalStorageStore = (): NotesStore => {
 
   return {
     kind: "local",
-    label: "This browser",
+    label: BROWSER_ONLY_LABEL,
     isAvailable: isStorageAvailable,
 
     // Reads from memory in one go, so there is no progress to report. The

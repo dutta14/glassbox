@@ -37,10 +37,10 @@ describe("StorageControl", () => {
     expect(screen.getByText("glassbox-notes")).toBeInTheDocument();
   });
 
-  it("says notes are in the browser when no folder is connected", () => {
+  it("names the Browser-only workspace when no folder is connected", () => {
     setup("disconnected");
 
-    expect(screen.getByText("This browser")).toBeInTheDocument();
+    expect(screen.getByText("Browser-only workspace")).toBeInTheDocument();
   });
 
   it("offers changing and disconnecting once a folder is connected", () => {

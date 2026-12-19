@@ -1,4 +1,5 @@
 import type { Book, Conversation, Note } from "../types";
+import type { WorkspaceScope } from "../workspace/scope";
 
 /**
  * NotesStore abstracts how notes are persisted. The engine and UI never see a
@@ -15,7 +16,7 @@ import type { Book, Conversation, Note } from "../types";
 export interface NotesStore {
   /** Which concrete backend this instance is. */
   readonly kind: "local" | "folder";
-  /** Human label shown in the UI, e.g. the folder name or "This browser". */
+  /** Human label shown in the UI, e.g. the folder name or "Browser-only workspace". */
   readonly label: string;
 
   /** Whether this backend can be used at all in the current environment. */
@@ -77,6 +78,8 @@ export interface NotesStore {
 export interface ConversationListResult {
   conversations: Conversation[];
   skipped: number;
+  /** Set by a scoped store: the workspace and generation this load was for. */
+  scope?: WorkspaceScope;
 }
 
 export interface ConversationStore {
@@ -102,6 +105,8 @@ export interface ConversationStore {
 export interface BookListResult {
   books: Book[];
   skipped: number;
+  /** Set by a scoped store: the workspace and generation this load was for. */
+  scope?: WorkspaceScope;
 }
 
 /**

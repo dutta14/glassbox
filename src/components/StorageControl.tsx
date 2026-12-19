@@ -1,4 +1,5 @@
 import type { FolderState } from "../hooks/useStorageBackend";
+import { BROWSER_ONLY_LABEL } from "../workspace/identity";
 import "../styles/StorageControl.css";
 
 interface StorageControlProps {
@@ -56,12 +57,8 @@ const label = (state: FolderState, folderName: string | null): string => {
       return folderName ? `Reconnect ${folderName}` : "Reconnect folder";
     case "denied":
       return "Folder access denied";
-    case "disconnected":
-      return "This browser";
-    case "unsupported":
-      return "This browser";
     default:
-      return "This browser";
+      return BROWSER_ONLY_LABEL;
   }
 };
 
@@ -79,15 +76,15 @@ export const StorageControl = ({
   const description = ((): string => {
     switch (folderState) {
       case "connected":
-        return `Your notes save to ${folderName}. Sync it with Google Drive if you want them on another machine.`;
+        return `Your notes save to ${folderName}. Put the folder in Google Drive if you want the files on another machine.`;
       case "needs-reconnect":
-        return "Chrome needs a click to reopen the folder after a reload. Notes are saving to this browser until you reconnect.";
+        return "This is the Browser-only workspace. Your folder is not open, so its notes are not shown. Reconnect to open it; nothing is copied between the two.";
       case "denied":
-        return "Folder access was denied for this session. Notes are saving to this browser.";
+        return "Folder access was denied. This is the Browser-only workspace; your folder is not open. Choose a folder to open a workspace there.";
       case "disconnected":
-        return "Notes are saving to this browser. Choose a folder to save them as Markdown files on disk.";
+        return "Notes are saved in this browser only. Choose a folder to keep a workspace as Markdown files on disk. You review what moves before anything does.";
       case "unsupported":
-        return "Folder sync is only available in Chrome or Edge. Your notes stay in this browser.";
+        return "Folders are only available in Chrome or Edge. Your notes stay in this browser.";
       default:
         return "";
     }

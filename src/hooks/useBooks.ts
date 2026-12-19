@@ -3,6 +3,7 @@ import type { Book, StoryMark } from "../types";
 import { isFrontMatterTitle } from "../utils/chapterNumbering";
 import type { BookStore } from "../storage/types";
 import { createId } from "../storage/notes";
+import { StaleWorkspaceError } from "../workspace/scope";
 
 /**
  * Books are ordered sequences of existing notes. This hook owns the list and
@@ -93,6 +94,15 @@ export const useBooks = (store: BookStore | null): UseBooksResult => {
   const [books, setBooks] = useState<Book[]>([]);
   const [loaded, setLoaded] = useState(false);
 
+  /* Another store is another workspace. Its books are never shown, or edited,
+     in the render before its own list arrives. */
+  const [seenStore, setSeenStore] = useState(store);
+  if (seenStore !== store) {
+    setSeenStore(store);
+    setBooks([]);
+    setLoaded(false);
+  }
+
   /* Read through the ref rather than closing over the store, so callback
      identity is stable for the whole session. Closing over `store` would give
      every mutation a new identity on each render, and anything downstream that
@@ -105,6 +115,7 @@ export const useBooks = (store: BookStore | null): UseBooksResult => {
   useEffect(() => {
     if (store === null) return;
     let cancelled = false;
+    let stale = false;
     void store
       .list()
       .then(({ books: loadedBooks }) => {
@@ -114,13 +125,15 @@ export const useBooks = (store: BookStore | null): UseBooksResult => {
         // store is behind it or what someone hand-edited on disk.
         setBooks([...loadedBooks].sort(byNewestFirst));
       })
-      .catch(() => {
+      .catch((err: unknown) => {
+        // A list that resolved for another workspace is dropped, not shown.
+        if (err instanceof StaleWorkspaceError) stale = true;
         // A backend that cannot be read leaves an empty list rather than a
         // broken panel. Individual malformed records are already dropped
         // inside the store.
       })
       .finally(() => {
-        if (!cancelled) setLoaded(true);
+        if (!cancelled && !stale) setLoaded(true);
       });
     return () => {
       cancelled = true;

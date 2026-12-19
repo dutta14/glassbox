@@ -1,3 +1,4 @@
+// Contract: specs/roadmap-architecture/notes-01-workspace-adoption.md
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   BookStore,
@@ -16,124 +17,281 @@ import { createLocalStorageStore } from "../storage/localStorageStore";
 import {
   createFileSystemStore,
   isFolderStoreSupported,
-  NOTES_DIR,
 } from "../storage/fileSystemStore";
 import {
   clearDirectoryHandle,
   loadDirectoryHandle,
   saveDirectoryHandle,
 } from "../storage/handleStore";
-import { mergeStores } from "../storage/mergeStores";
+import { inspectFolder, type FolderProblem } from "../workspace/flow";
+import { BROWSER_ONLY_WORKSPACE_ID } from "../workspace/identity";
+import type { AdoptionJournal } from "../workspace/journal";
+import {
+  createWorkspaceGuard,
+  scopeBookStore,
+  scopeConversationStore,
+  scopeNotesStore,
+  type WorkspaceGuard,
+  type WorkspaceScope,
+} from "../workspace/scope";
+import {
+  errorName,
+  isNotFound,
+  type SourceInventory,
+} from "../workspace/types";
 
 /**
- * State of the folder-sync feature.
+ * State of the folder feature.
  *
- * - unsupported: browser has no File System Access API. localStorage is the
- *   only option. UI must say so plainly, not just disable a button.
- * - disconnected: browser supports it but no folder is chosen. User can
- *   connect one.
- * - connected: folder chosen, permission granted, reads and writes work.
- * - needs-reconnect: folder chosen on a previous session but permission is
- *   in 'prompt' state after reload. Chrome requires a user gesture to
- *   re-grant. We MUST NOT call requestPermission automatically. The UI
- *   surfaces a "Reconnect" button that calls it from a click handler.
- * - denied: folder chosen previously but permission is denied. Same as
- *   disconnected from the app's point of view.
+ * - unsupported: browser has no File System Access API. The Browser-only
+ *   workspace is the only option. UI must say so plainly.
+ * - disconnected: browser supports it but no folder is open. User can connect
+ *   one.
+ * - connected: a folder workspace is open and reads and writes work.
+ * - needs-reconnect: a folder was chosen on a previous session, or is gone.
+ *   Chrome requires a user gesture to re-grant, so this never calls
+ *   requestPermission by itself.
+ * - denied: the folder was chosen previously but permission is denied.
+ *
+ * None of these states opens the Browser-only workspace on its own. That is
+ * always an explicit choice, or the only workspace there is.
  */
 export type FolderState =
   "unsupported" | "disconnected" | "connected" | "needs-reconnect" | "denied";
 
+export type UnavailableReason =
+  "needs-reconnect" | "denied" | "missing" | "disconnected" | "cancelled";
+
+/** A screen that stands in front of the app until the writer decides. */
+export type WorkspaceGate =
+  | {
+      kind: "adoption";
+      root: FileSystemDirectoryHandle;
+      folderName: string;
+      /** The manifest's id, or a fresh one for a folder that has none. */
+      workspaceId: string;
+      hasManifest: boolean;
+      inventories: SourceInventory[];
+      /** Set when adoption was started earlier and did not finish. */
+      journal: AdoptionJournal | null;
+    }
+  | {
+      kind: "folder-problem";
+      root: FileSystemDirectoryHandle;
+      problem: FolderProblem;
+    }
+  | {
+      kind: "unavailable";
+      reason: UnavailableReason;
+      folderName: string | null;
+    };
+
 export interface UseStorageBackendResult {
+  /** The open workspace's notes, or null while none is open. */
   store: NotesStore | null;
-  /** Always points at the same folder as `store`. Derived, never set. */
+  /** Always the same workspace as `store`. Built together, never set apart. */
   conversationStore: ConversationStore | null;
-  /** Always points at the same folder as `store`. Derived, never set. */
+  /** Always the same workspace as `store`. Built together, never set apart. */
   bookStore: BookStore | null;
+  /** Identifies the open workspace and the swap that opened it. */
+  scope: WorkspaceScope | null;
+  guard: WorkspaceGuard;
+  /** Present whenever a decision stands between the writer and the app. */
+  gate: WorkspaceGate | null;
   folderState: FolderState;
   folderName: string | null;
   connectError: string | null;
-  /** Why the app dropped a saved folder on its own. Dismissable. */
-  folderNotice: string | null;
-  dismissFolderNotice: () => void;
   connectFolder: () => Promise<void>;
   reconnectFolder: () => Promise<void>;
   disconnectFolder: () => Promise<void>;
+  /** Looks at the folder in the gate again, for example after a repair. */
+  retryGate: () => Promise<void>;
+  /** The writer's explicit choice. Never a fallback. */
+  openBrowserOnly: () => void;
+  /** Leaves the gate: back to the open workspace, or to the chooser. */
+  cancelGate: () => void;
+  /** Opens the folder that the adoption gate was about. */
+  openAdoptedWorkspace: (workspaceId: string) => Promise<void>;
 }
-
-const buildFolderStore = (handle: FileSystemDirectoryHandle) =>
-  createFileSystemStore(handle);
 
 /* Permission can still read "granted" for a folder that was deleted or moved
    after it was chosen, so the permission query cannot be trusted to say the
-   folder exists. Asking for the notes directory is the same call the store
-   makes first, so it fails here exactly where it would have failed on load.
-   Only "not found" counts as gone. Any other error (permission revoked, a
-   transient I/O problem) leaves the folder in place for the existing paths to
-   handle, rather than forgetting a folder that is merely unavailable. */
+   folder exists. Listing one entry is a read; it fails where the first real
+   read would. Only "not found" counts as gone. Any other error (permission
+   revoked, a transient I/O problem) is left to the inspection, which reports
+   it as unreadable or denied. */
 const folderIsGone = async (
   handle: FileSystemDirectoryHandle,
 ): Promise<boolean> => {
   try {
-    await handle.getDirectoryHandle(NOTES_DIR, { create: true });
+    await handle.values().next();
     return false;
   } catch (err) {
-    return (
-      typeof err === "object" &&
-      err !== null &&
-      (err as { name?: unknown }).name === "NotFoundError"
-    );
+    return isNotFound(err);
   }
 };
 
+interface ActiveWorkspace {
+  store: NotesStore;
+  conversationStore: ConversationStore;
+  bookStore: BookStore;
+  scope: WorkspaceScope;
+}
+
+const buildBrowserWorkspace = (
+  scope: WorkspaceScope,
+  guard: WorkspaceGuard,
+): ActiveWorkspace => {
+  const conversations = createLocalConversationStore();
+  const scoped = scopeConversationStore(conversations, scope, guard);
+  return {
+    store: scopeNotesStore(createLocalStorageStore(), scope, guard),
+    bookStore: scopeBookStore(createLocalBookStore(), scope, guard),
+    // The browser copy stays unstamped: a conversation stamped
+    // "browser-only" would later read as claimed by another workspace and
+    // block its own adoption.
+    conversationStore: { ...scoped, put: conversations.put },
+    scope,
+  };
+};
+
+const buildFolderWorkspace = (
+  handle: FileSystemDirectoryHandle,
+  scope: WorkspaceScope,
+  guard: WorkspaceGuard,
+): ActiveWorkspace => ({
+  store: scopeNotesStore(createFileSystemStore(handle), scope, guard),
+  bookStore: scopeBookStore(createFolderBookStore(handle), scope, guard),
+  conversationStore: scopeConversationStore(
+    createFolderConversationStore(handle),
+    scope,
+    guard,
+  ),
+  scope,
+});
+
 export const useStorageBackend = (): UseStorageBackendResult => {
-  const [store, setStore] = useState<NotesStore | null>(null);
+  const [active, setActive] = useState<ActiveWorkspace | null>(null);
+  const [gate, setGate] = useState<WorkspaceGate | null>(null);
   const [folderState, setFolderState] = useState<FolderState>("disconnected");
   const [folderName, setFolderName] = useState<string | null>(null);
   const [connectError, setConnectError] = useState<string | null>(null);
-  const [folderNotice, setFolderNotice] = useState<string | null>(null);
-
-  const handleRef = useRef<FileSystemDirectoryHandle | null>(null);
-  const localStoreRef = useRef<NotesStore | null>(null);
-
-  const getLocalStore = useCallback((): NotesStore => {
-    if (!localStoreRef.current) {
-      localStoreRef.current = createLocalStorageStore();
-    }
-    return localStoreRef.current;
-  }, []);
-
-  /* Forget a folder that no longer exists and carry on from this browser's
-     copy. Without this the handle stays in IndexedDB, every launch builds a
-     store over a folder that is not there, and the app never gets past the
-     load error. */
-  const dropMissingFolder = useCallback(
-    async (name: string): Promise<void> => {
-      try {
-        await clearDirectoryHandle();
-      } catch {
-        // The session still carries on from local storage if this fails.
-      }
-      handleRef.current = null;
-      setFolderName(null);
-      setFolderState("disconnected");
-      setStore(getLocalStore());
-      setFolderNotice(
-        `The folder "${name}" was moved or deleted, so Glassbox is showing the notes saved in this browser. Choose a folder to connect again.`,
-      );
-    },
-    [getLocalStore],
+  const [guard] = useState(() =>
+    createWorkspaceGuard(BROWSER_ONLY_WORKSPACE_ID),
   );
 
-  const dismissFolderNotice = useCallback(() => setFolderNotice(null), []);
+  // The folder the writer chose, open or not. Reconnect asks it again.
+  const handleRef = useRef<FileSystemDirectoryHandle | null>(null);
 
-  // Bootstrap on mount: figure out which store to use without calling any
-  // permission APIs that need a user gesture.
+  /* Notes, books and conversations are built together here and swapped in one
+     state update, so they can never point at different workspaces. The guard
+     advances first: any list still in flight for the previous workspace now
+     resolves as stale and is dropped. */
+  const activate = useCallback(
+    (workspaceId: string, handle: FileSystemDirectoryHandle | null): void => {
+      const scope = guard.advance(workspaceId);
+      setActive(
+        handle === null
+          ? buildBrowserWorkspace(scope, guard)
+          : buildFolderWorkspace(handle, scope, guard),
+      );
+      setGate(null);
+    },
+    [guard],
+  );
+
+  const openFolderWorkspace = useCallback(
+    async (
+      handle: FileSystemDirectoryHandle,
+      workspaceId: string,
+    ): Promise<void> => {
+      try {
+        await saveDirectoryHandle(handle);
+      } catch {
+        // Persisting the handle is best-effort. The store still works this session.
+      }
+      handleRef.current = handle;
+      setFolderName(handle.name);
+      setFolderState("connected");
+      activate(workspaceId, handle);
+    },
+    [activate],
+  );
+
+  /* Turns what a folder holds into the next screen. It reads and decides;
+     the only way into the workspace is a manifest that is already valid. */
+  const present = useCallback(
+    async (handle: FileSystemDirectoryHandle): Promise<void> => {
+      const result = await inspectFolder(handle);
+      switch (result.kind) {
+        case "open":
+          await openFolderWorkspace(handle, result.manifest.workspaceId);
+          return;
+        case "review":
+          setGate({
+            kind: "adoption",
+            root: handle,
+            folderName: handle.name,
+            workspaceId:
+              result.manifest.kind === "ok"
+                ? result.manifest.manifest.workspaceId
+                : crypto.randomUUID(),
+            hasManifest: result.manifest.kind === "ok",
+            inventories: result.inventories,
+            journal: null,
+          });
+          return;
+        case "resume":
+          setGate({
+            kind: "adoption",
+            root: handle,
+            folderName: handle.name,
+            workspaceId: result.journal.workspaceId,
+            hasManifest: result.manifest.kind === "ok",
+            inventories: [],
+            journal: result.journal,
+          });
+          return;
+        case "problem":
+          setGate({
+            kind: "folder-problem",
+            root: handle,
+            problem: result.problem,
+          });
+          return;
+      }
+    },
+    [openFolderWorkspace],
+  );
+
+  const showUnavailable = useCallback(
+    (reason: UnavailableReason, name: string | null): void => {
+      setGate({ kind: "unavailable", reason, folderName: name });
+    },
+    [],
+  );
+
+  const openIfPresent = useCallback(
+    async (handle: FileSystemDirectoryHandle): Promise<void> => {
+      handleRef.current = handle;
+      setFolderName(handle.name);
+      if (await folderIsGone(handle)) {
+        setFolderState("needs-reconnect");
+        showUnavailable("missing", handle.name);
+        return;
+      }
+      await present(handle);
+    },
+    [present, showUnavailable],
+  );
+
+  // Bootstrap on mount, without calling any permission API that needs a gesture.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       if (!isFolderStoreSupported()) {
         if (!cancelled) {
-          setStore(getLocalStore());
+          activate(BROWSER_ONLY_WORKSPACE_ID, null);
           setFolderState("unsupported");
         }
         return;
@@ -143,7 +301,7 @@ export const useStorageBackend = (): UseStorageBackendResult => {
       if (cancelled) return;
 
       if (!stored) {
-        setStore(getLocalStore());
+        activate(BROWSER_ONLY_WORKSPACE_ID, null);
         setFolderState("disconnected");
         return;
       }
@@ -161,33 +319,25 @@ export const useStorageBackend = (): UseStorageBackendResult => {
       if (cancelled) return;
 
       if (permission === "granted") {
-        if (await folderIsGone(stored)) {
-          if (!cancelled) await dropMissingFolder(stored.name);
-          return;
-        }
-        if (cancelled) return;
-        setStore(buildFolderStore(stored));
-        setFolderState("connected");
+        await openIfPresent(stored);
       } else if (permission === "denied") {
-        setStore(getLocalStore());
         setFolderState("denied");
+        showUnavailable("denied", stored.name);
       } else {
-        // 'prompt' — do NOT call requestPermission here. Fall back to
-        // localStorage so the app is functional, and surface a Reconnect
-        // affordance in the UI.
-        setStore(getLocalStore());
+        // 'prompt': do NOT call requestPermission here.
         setFolderState("needs-reconnect");
+        showUnavailable("needs-reconnect", stored.name);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [getLocalStore, dropMissingFolder]);
+  }, [activate, openIfPresent, showUnavailable]);
 
   const connectFolder = useCallback(async (): Promise<void> => {
     setConnectError(null);
     if (!isFolderStoreSupported() || !window.showDirectoryPicker) {
-      setConnectError("Folder sync is only available in Chrome or Edge.");
+      setConnectError("Folders are only available in Chrome or Edge.");
       return;
     }
 
@@ -196,7 +346,7 @@ export const useStorageBackend = (): UseStorageBackendResult => {
       picked = await window.showDirectoryPicker({ mode: "readwrite" });
     } catch (err) {
       // AbortError when the user dismisses the picker. Not an error worth showing.
-      if (err instanceof Error && err.name === "AbortError") return;
+      if (errorName(err) === "AbortError") return;
       setConnectError(
         err instanceof Error
           ? err.message
@@ -220,46 +370,28 @@ export const useStorageBackend = (): UseStorageBackendResult => {
       return;
     }
     if (permission !== "granted") {
-      setConnectError("Write access to the folder was not granted.");
-      return;
-    }
-
-    const folder = buildFolderStore(picked);
-
-    // Migrate localStorage notes into the folder. mergeStores unions by id
-    // and only writes when the source copy is newer, so an existing folder
-    // library is never blindly overwritten.
-    try {
-      const local = getLocalStore();
-      await mergeStores(local, folder);
-    } catch (err) {
       setConnectError(
-        err instanceof Error
-          ? `Could not migrate notes into the folder: ${err.message}`
-          : "Could not migrate notes into the folder.",
+        "Write access to the folder was not granted. Choose the folder again and allow access.",
       );
       return;
     }
 
-    try {
-      await saveDirectoryHandle(picked);
-    } catch {
-      // Persisting the handle is best-effort. The store still works this session.
-    }
-
-    handleRef.current = picked;
-    setFolderName(picked.name);
-    setFolderState("connected");
-    setStore(folder);
-  }, [getLocalStore]);
+    /* Nothing is saved or swapped here. The handle is remembered and the
+       workspace opened only once the folder has a valid manifest and the
+       writer has decided about the browser data. */
+    await present(picked);
+  }, [present]);
 
   const reconnectFolder = useCallback(async (): Promise<void> => {
     setConnectError(null);
     const stored = handleRef.current ?? (await loadDirectoryHandle());
     if (!stored) {
       setFolderState("disconnected");
+      showUnavailable("disconnected", null);
       return;
     }
+    handleRef.current = stored;
+    setFolderName(stored.name);
 
     let permission: PermissionState;
     try {
@@ -268,117 +400,99 @@ export const useStorageBackend = (): UseStorageBackendResult => {
       setConnectError(
         err instanceof Error
           ? err.message
-          : "Could not reconnect to the folder.",
+          : "Could not reconnect to the folder. Choose Reconnect folder to try again.",
       );
       return;
     }
 
     if (permission === "granted") {
-      if (await folderIsGone(stored)) {
-        await dropMissingFolder(stored.name);
-        return;
-      }
-      const folder = buildFolderStore(stored);
-
-      // While the folder was disconnected, the user may have created or
-      // edited notes against localStorage. Merge those into the folder
-      // BEFORE swapping stores, or the swap loses their interim work.
-      // mergeStores is last-write-wins on updatedAt, so a newer folder copy
-      // (e.g. edited on another machine and synced by Drive) still wins.
-      try {
-        await mergeStores(getLocalStore(), folder);
-      } catch (err) {
-        setConnectError(
-          err instanceof Error
-            ? `Could not merge browser notes into the folder: ${err.message}`
-            : "Could not merge browser notes into the folder.",
-        );
-        return;
-      }
-
-      handleRef.current = stored;
-      setFolderName(stored.name);
-      setFolderState("connected");
-      setStore(folder);
+      await openIfPresent(stored);
     } else if (permission === "denied") {
       setFolderState("denied");
+      showUnavailable("denied", stored.name);
     } else {
       setFolderState("needs-reconnect");
+      showUnavailable("needs-reconnect", stored.name);
     }
-  }, [getLocalStore, dropMissingFolder]);
+  }, [openIfPresent, showUnavailable]);
 
   const disconnectFolder = useCallback(async (): Promise<void> => {
     setConnectError(null);
-    const active = store;
-    const local = getLocalStore();
-    // Best-effort backfill: copy anything newer from the folder into
-    // localStorage before disconnecting, so the user does not lose recent
-    // work when they come back offline.
-    if (active && active.kind === "folder") {
-      try {
-        await mergeStores(active, local);
-      } catch {
-        // ignore, disconnect proceeds
-      }
+    try {
+      await clearDirectoryHandle();
+    } catch {
+      // The handle is forgotten for this session either way.
     }
-    await clearDirectoryHandle();
     handleRef.current = null;
+    // Nothing is copied out of the folder. Whatever was in flight for it is dropped.
+    guard.advance("no-workspace");
+    setActive(null);
     setFolderName(null);
     setFolderState("disconnected");
-    setStore(local);
-  }, [getLocalStore, store]);
+    showUnavailable("disconnected", null);
+  }, [guard, showUnavailable]);
 
-  /* Derived from `store` rather than set alongside it. There are eight places
-     that call setStore, and a parallel setConversationStore at each one is
-     eight chances to miss one and leave chats pointing at the previous folder
-     while notes point at the new one. handleRef is assigned immediately before
-     setStore at every folder site, so reading it here is in step by
-     construction. */
-  const conversationStore = useMemo<ConversationStore | null>(() => {
-    if (store === null) return null;
-    const handle = handleRef.current;
-    return store.kind === "folder" && handle !== null
-      ? createFolderConversationStore(handle)
-      : createLocalConversationStore();
-  }, [store]);
+  const retryGate = useCallback(async (): Promise<void> => {
+    if (gate === null || gate.kind === "unavailable") return;
+    setConnectError(null);
+    await openIfPresent(gate.root);
+  }, [gate, openIfPresent]);
 
-  /* Derived from `store` for the same reason as conversationStore: books,
-     chats, and notes must always read the same folder, and deriving here means
-     there is no parallel setState to forget at one of the eight store sites. */
-  const bookStore = useMemo<BookStore | null>(() => {
-    if (store === null) return null;
-    const handle = handleRef.current;
-    return store.kind === "folder" && handle !== null
-      ? createFolderBookStore(handle)
-      : createLocalBookStore();
-  }, [store]);
+  const openBrowserOnly = useCallback((): void => {
+    setConnectError(null);
+    activate(BROWSER_ONLY_WORKSPACE_ID, null);
+  }, [activate]);
+
+  const cancelGate = useCallback((): void => {
+    setConnectError(null);
+    if (active !== null) {
+      setGate(null);
+      return;
+    }
+    showUnavailable("cancelled", handleRef.current?.name ?? null);
+  }, [active, showUnavailable]);
+
+  const openAdoptedWorkspace = useCallback(
+    async (workspaceId: string): Promise<void> => {
+      if (gate === null || gate.kind !== "adoption") return;
+      await openFolderWorkspace(gate.root, workspaceId);
+    },
+    [gate, openFolderWorkspace],
+  );
 
   return useMemo<UseStorageBackendResult>(
     () => ({
-      store,
-      conversationStore,
-      bookStore,
+      store: active?.store ?? null,
+      conversationStore: active?.conversationStore ?? null,
+      bookStore: active?.bookStore ?? null,
+      scope: active?.scope ?? null,
+      guard,
+      gate,
       folderState,
       folderName,
       connectError,
-      folderNotice,
-      dismissFolderNotice,
       connectFolder,
       reconnectFolder,
       disconnectFolder,
+      retryGate,
+      openBrowserOnly,
+      cancelGate,
+      openAdoptedWorkspace,
     }),
     [
-      store,
-      conversationStore,
-      bookStore,
+      active,
+      guard,
+      gate,
       folderState,
       folderName,
       connectError,
-      folderNotice,
-      dismissFolderNotice,
       connectFolder,
       reconnectFolder,
       disconnectFolder,
+      retryGate,
+      openBrowserOnly,
+      cancelGate,
+      openAdoptedWorkspace,
     ],
   );
 };

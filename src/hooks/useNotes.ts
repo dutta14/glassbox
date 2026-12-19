@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Note, NoteFormat } from "../types";
 import type { NotesStore } from "../storage/types";
 import { newNote, parseTags } from "../storage/notes";
+import { StaleWorkspaceError } from "../workspace/scope";
 
 const AUTOSAVE_MS = 500;
 
@@ -87,6 +88,13 @@ const sortByCreated = (notes: Note[]): Note[] =>
 
 export type NotesStatus = "loading" | "ready" | "error";
 
+/**
+ * Where a note's latest edit stands. `saved` is only ever set after the
+ * store's put resolved, never when the write was merely handed over. A note
+ * with no entry has not been edited since it was opened.
+ */
+export type SaveStatus = "saved" | "unsaved" | "saving" | "failed";
+
 export interface ExternalConflict {
   id: string;
   title: string;
@@ -121,6 +129,10 @@ export interface UseNotesResult {
   dismissConflict: (id: string) => void;
   /** Writes every edit still waiting on its autosave timer, now. */
   flushPending: () => Promise<void>;
+  /** Null for a note that has not been edited since it was opened. */
+  saveStatusFor: (id: string) => SaveStatus | null;
+  /** Writes the note's current text again after a failed save. */
+  retrySave: (id: string) => void;
 }
 
 /**
@@ -130,9 +142,17 @@ export interface UseNotesResult {
  * file; it is harmless but consistent for the localStorage store.
  */
 interface NoteWriteState {
+  id: string;
+  /**
+   * The store this note's writes belong to, fixed when the edit was queued.
+   * A swap to another workspace cannot redirect them.
+   */
+  store: NotesStore;
   timer: number | null;
   pending: Note | null;
   running: Promise<void> | null;
+  /** The last write was refused. The text is only on screen until it lands. */
+  failed: boolean;
 }
 
 export const useNotes = (store: NotesStore): UseNotesResult => {
@@ -143,7 +163,26 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
     ExternalConflict[]
   >([]);
 
+  const [saveStatuses, setSaveStatuses] = useState<
+    Readonly<Record<string, SaveStatus>>
+  >({});
+
+  /* A new store is a new workspace: nothing from the previous one may be on
+     screen, even for the render before its list arrives. */
+  const [seenStore, setSeenStore] = useState(store);
+  if (seenStore !== store) {
+    setSeenStore(store);
+    setNotes([]);
+    setStatus("loading");
+    setError(null);
+    setExternalConflicts([]);
+    setSaveStatuses({});
+  }
+
   const writeStates = useRef<Map<string, NoteWriteState>>(new Map());
+  /* Writes still in flight for a workspace that is no longer open. They finish
+     against their own store. */
+  const detachedStates = useRef<NoteWriteState[]>([]);
   const pendingDeletions = useRef<Set<string>>(new Set());
   /* Drafts not yet written. They are on screen but not on disk, so a
      reconcile must not read their absence there as an outside delete. */
@@ -167,61 +206,122 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
     const state = writeStates.current.get(id);
     if (!state) return false;
     return (
-      state.pending !== null || state.running !== null || state.timer !== null
+      state.pending !== null ||
+      state.running !== null ||
+      state.timer !== null ||
+      state.failed
     );
   }, []);
 
-  const flushNote = useCallback(async (id: string): Promise<void> => {
-    const state = writeStates.current.get(id);
-    if (!state) return;
-    if (state.running) {
-      await state.running;
-    }
-    while (state.pending) {
-      const note = state.pending;
-      state.pending = null;
-      state.running = storeRef.current.put(note).catch((err) => {
-        console.error("Failed to save note", err);
+  const markSave = useCallback(
+    (state: NoteWriteState, status: SaveStatus | null): void => {
+      // Outcomes for another workspace's writes are not this screen's business.
+      if (state.store !== storeRef.current) return;
+      setSaveStatuses((prev) => {
+        if (status === null) {
+          if (!(state.id in prev)) return prev;
+          const { [state.id]: _removed, ...rest } = prev;
+          return rest;
+        }
+        return prev[state.id] === status
+          ? prev
+          : { ...prev, [state.id]: status };
       });
-      await state.running;
-      state.running = null;
-    }
-  }, []);
+    },
+    [],
+  );
+
+  const flushState = useCallback(
+    async (state: NoteWriteState): Promise<void> => {
+      if (state.running) {
+        await state.running;
+      }
+      while (state.pending) {
+        const note = state.pending;
+        state.pending = null;
+        /* This write carries the edit the timer was waiting for. Left
+           running, the timer would make a fully saved note read as unsaved. */
+        if (state.timer !== null) {
+          window.clearTimeout(state.timer);
+          state.timer = null;
+        }
+        markSave(state, "saving");
+        let failed = false;
+        state.running = state.store.put(note).catch((err: unknown) => {
+          failed = true;
+          console.error("Failed to save note", err);
+        });
+        await state.running;
+        state.running = null;
+        state.failed = failed;
+        if (failed) markSave(state, "failed");
+        else if (state.pending === null && state.timer === null)
+          markSave(state, "saved");
+        else markSave(state, "unsaved");
+      }
+    },
+    [markSave],
+  );
 
   const scheduleWrite = useCallback(
     (note: Note): void => {
       let state = writeStates.current.get(note.id);
       if (!state) {
-        state = { timer: null, pending: null, running: null };
+        state = {
+          id: note.id,
+          store: storeRef.current,
+          timer: null,
+          pending: null,
+          running: null,
+          failed: false,
+        };
         writeStates.current.set(note.id, state);
       }
       draftIds.current.delete(note.id);
       state.pending = note;
+      state.failed = false;
+      markSave(state, "unsaved");
       if (state.timer !== null) window.clearTimeout(state.timer);
+      const scheduled = state;
+      // Bound to the state, not looked up by id: the state may have been
+      // detached by a workspace change, and must still reach its own store.
       state.timer = window.setTimeout(() => {
-        if (state) state.timer = null;
-        void flushNote(note.id);
+        scheduled.timer = null;
+        void flushState(scheduled);
       }, AUTOSAVE_MS);
     },
-    [flushNote],
+    [flushState, markSave],
   );
 
   const flushAllPending = useCallback(async (): Promise<void> => {
-    const ids = [...writeStates.current.keys()];
-    for (const id of ids) {
-      const state = writeStates.current.get(id);
-      if (state?.timer !== null && state?.timer !== undefined) {
+    const states = [...detachedStates.current, ...writeStates.current.values()];
+    for (const state of states) {
+      if (state.timer !== null) {
         window.clearTimeout(state.timer);
         state.timer = null;
       }
-      await flushNote(id);
+      await flushState(state);
     }
-  }, [flushNote]);
+  }, [flushState]);
 
   useEffect(() => {
     let cancelled = false;
     setStatus("loading");
     setError(null);
+    detachedStates.current = detachedStates.current.filter(
+      (state) =>
+        state.pending !== null || state.running !== null || state.failed,
+    );
+    for (const state of writeStates.current.values()) {
+      if (state.store !== store) detachedStates.current.push(state);
+    }
+    writeStates.current = new Map(
+      [...writeStates.current].filter(([, state]) => state.store === store),
+    );
+    if (detachedStates.current.length > 0) {
+      draftIds.current.clear();
+      pendingDeletions.current.clear();
+    }
     (async () => {
       try {
         let shown = 0;
@@ -243,7 +343,7 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
         setNotes(sortByCreated(existing));
         setStatus("ready");
       } catch (e) {
-        if (cancelled) return;
+        if (cancelled || e instanceof StaleWorkspaceError) return;
         setStatus("error");
         setError(e instanceof Error ? e.message : "Failed to load notes");
       }
@@ -447,7 +547,7 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
    *
    *   1. Cancel the pending debounce timer so no NEW write starts.
    *   2. Null out `pending` so if a write IS in flight, it will not chain a
-   *      follow-up put when the current one resolves (see flushNote's
+   *      follow-up put when the current one resolves (see flushState's
    *      while-loop).
    *   3. Await `running` if there is one. That guarantees the on-disk state
    *      has stabilised BEFORE we call store.remove, which matters for the
@@ -461,34 +561,41 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
    * Any focus-driven reconcile that lands during step 3 must not resurrect
    * the note from disk, hence pendingDeletions in reconcile.
    */
-  const retireWriteState = useCallback(async (id: string): Promise<void> => {
-    const state = writeStates.current.get(id);
-    if (!state) return;
-    if (state.timer !== null) {
-      window.clearTimeout(state.timer);
-      state.timer = null;
-    }
-    state.pending = null;
-    if (state.running) {
-      try {
-        await state.running;
-      } catch {
-        // The put may fail; that is fine for deletion. Errors were already
-        // logged by flushNote's catch.
+  const retireWriteState = useCallback(
+    async (id: string): Promise<void> => {
+      const state = writeStates.current.get(id);
+      if (!state) return;
+      if (state.timer !== null) {
+        window.clearTimeout(state.timer);
+        state.timer = null;
       }
-    }
-    writeStates.current.delete(id);
-  }, []);
+      state.pending = null;
+      state.failed = false;
+      markSave(state, null);
+      if (state.running) {
+        try {
+          await state.running;
+        } catch {
+          // The put may fail; that is fine for deletion. Errors were already
+          // logged by flushState's catch.
+        }
+      }
+      writeStates.current.delete(id);
+    },
+    [markSave],
+  );
 
   const deleteNote = useCallback(
     (id: string) => {
       draftIds.current.delete(id);
       setNotes((prev) => prev.filter((n) => n.id !== id));
       pendingDeletions.current.add(id);
+      // The deletion belongs to the workspace the writer deleted it in.
+      const bound = storeRef.current;
       void (async () => {
         try {
           await retireWriteState(id);
-          await storeRef.current.remove(id);
+          await bound.remove(id);
         } catch (err) {
           console.error("Failed to delete note", err);
         } finally {
@@ -511,6 +618,28 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
     [deleteNote],
   );
 
+  const saveStatusFor = useCallback(
+    (id: string): SaveStatus | null => saveStatuses[id] ?? null,
+    [saveStatuses],
+  );
+
+  const retrySave = useCallback(
+    (id: string): void => {
+      const note = notesRef.current.find((n) => n.id === id);
+      if (!note) return;
+      scheduleWrite(note);
+      // A retry is the writer asking for the write now, not after a pause.
+      const state = writeStates.current.get(id);
+      if (!state) return;
+      if (state.timer !== null) {
+        window.clearTimeout(state.timer);
+        state.timer = null;
+      }
+      void flushState(state);
+    },
+    [scheduleWrite, flushState],
+  );
+
   return {
     notes,
     status,
@@ -527,5 +656,7 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
     externalConflicts,
     dismissConflict,
     flushPending: flushAllPending,
+    saveStatusFor,
+    retrySave,
   };
 };

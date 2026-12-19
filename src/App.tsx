@@ -9,11 +9,14 @@ import {
   useParams,
 } from "react-router-dom";
 import type { Answer, Book, Note, NoteFormat, StoryMark } from "./types";
-import { useNotes } from "./hooks/useNotes";
+import { useNotes, type SaveStatus } from "./hooks/useNotes";
 import { useConversations } from "./hooks/useConversations";
 import { useBooks } from "./hooks/useBooks";
 import { useReadingPosition } from "./hooks/useReadingPosition";
-import { useStorageBackend } from "./hooks/useStorageBackend";
+import {
+  useStorageBackend,
+  type WorkspaceGate,
+} from "./hooks/useStorageBackend";
 import { useTheme } from "./hooks/useTheme";
 import { createIndex, route } from "./engine/router";
 import type { TfIdfIndex } from "./engine/tfidf";
@@ -38,6 +41,16 @@ import { searchNotes } from "./utils/searchNotes";
 import { NoteEditor } from "./components/NoteEditor";
 import { NoteFeed, type ScrollRequest } from "./components/NoteFeed";
 import { ChatPanel } from "./components/ChatPanel";
+import { AdoptionGate } from "./components/AdoptionGate";
+import { FolderProblemPanel } from "./components/FolderProblemPanel";
+import { FolderUnavailable } from "./components/FolderUnavailable";
+import { isFolderStoreSupported } from "./storage/fileSystemStore";
+import { workspaceKey } from "./workspace/identity";
+import {
+  scopeKey,
+  type WorkspaceGuard,
+  type WorkspaceScope,
+} from "./workspace/scope";
 import { NotFound } from "./components/NotFound";
 import "./styles/App.css";
 
@@ -55,22 +68,123 @@ const isEmptyNote = (note: Note): boolean =>
    accepts is the visible hash: /chat/<id> is really /#/chat/<id> in the address
    bar, and likewise /#/note/<id>. */
 
+interface GateScreenProps {
+  gate: WorkspaceGate;
+  hasWorkspace: boolean;
+  connectError: string | null;
+  onConnect: () => void;
+  onReconnect: () => void;
+  onRetry: () => void;
+  onOpenBrowserOnly: () => void;
+  onCancel: () => void;
+  onOpenAdopted: (workspaceId: string) => void;
+}
+
+/* Everything that stands between the writer and the app until they decide:
+   adoption review, a folder that cannot be used, a folder that is not
+   available. None of them opens a workspace by itself. */
+const GateScreen = ({
+  gate,
+  hasWorkspace,
+  connectError,
+  onConnect,
+  onReconnect,
+  onRetry,
+  onOpenBrowserOnly,
+  onCancel,
+  onOpenAdopted,
+}: GateScreenProps) => {
+  const canChooseFolder = isFolderStoreSupported();
+  switch (gate.kind) {
+    case "adoption":
+      return (
+        // Keyed by the journal too, so a gate re-inspected after a discard starts clean.
+        <AdoptionGate
+          key={`${gate.folderName}:${gate.workspaceId}:${gate.journal?.startedAt ?? "review"}`}
+          gate={gate}
+          onOpen={onOpenAdopted}
+          onCancel={onCancel}
+          onRediscover={onRetry}
+        />
+      );
+    case "folder-problem":
+      return (
+        <FolderProblemPanel
+          problem={gate.problem}
+          canChooseFolder={canChooseFolder}
+          onKeepCurrent={hasWorkspace ? onCancel : null}
+          onTryAgain={onRetry}
+          onChooseAnother={onConnect}
+          onOpenBrowserOnly={hasWorkspace ? null : onOpenBrowserOnly}
+        />
+      );
+    case "unavailable":
+      return (
+        <FolderUnavailable
+          reason={gate.reason}
+          folderName={gate.folderName}
+          canChooseFolder={canChooseFolder}
+          error={connectError}
+          onReconnect={onReconnect}
+          onChooseAnother={onConnect}
+          onOpenBrowserOnly={onOpenBrowserOnly}
+        />
+      );
+  }
+};
+
 const App = () => {
   const {
     store,
     conversationStore,
     bookStore,
+    scope,
+    guard,
+    gate,
     folderState,
     folderName,
     connectError,
-    folderNotice,
-    dismissFolderNotice,
     connectFolder,
     reconnectFolder,
     disconnectFolder,
+    retryGate,
+    openBrowserOnly,
+    cancelGate,
+    openAdoptedWorkspace,
   } = useStorageBackend();
+  const navigate = useNavigate();
 
-  if (!store) {
+  /* A route such as /note/<id> names a note in the workspace that was open.
+     Another workspace can hold the same id, so a swap starts from the front
+     door instead of reinterpreting the old address. The first workspace opened
+     in a session keeps its URL, so a deep link survives a reload. */
+  const openedKey = useRef<string | null>(null);
+  const currentKey = scope ? scopeKey(scope) : null;
+  useEffect(() => {
+    if (currentKey === null) return;
+    if (openedKey.current !== null && openedKey.current !== currentKey) {
+      navigate("/", { replace: true });
+    }
+    openedKey.current = currentKey;
+  }, [currentKey, navigate]);
+
+  if (gate) {
+    return (
+      <GateScreen
+        gate={gate}
+        hasWorkspace={store !== null}
+        connectError={connectError}
+        onConnect={connectFolder}
+        onReconnect={reconnectFolder}
+        onRetry={retryGate}
+        onOpenBrowserOnly={openBrowserOnly}
+        onCancel={cancelGate}
+        onOpenAdopted={openAdoptedWorkspace}
+      />
+    );
+  }
+
+  if (!store || !scope) {
     return (
       <main className="app app--booting" aria-label="Glassbox">
         <h1 className="sr-only">Glassbox</h1>
@@ -81,28 +195,24 @@ const App = () => {
     );
   }
 
+  /* Keyed by workspace and generation: a swap discards every piece of state
+     built for the previous workspace, including its search index, rather than
+     trusting each one to reset itself. */
   return (
-    <>
-      <AppReady
-        store={store}
-        conversationStore={conversationStore}
-        bookStore={bookStore}
-        folderState={folderState}
-        folderName={folderName}
-        connectError={connectError}
-        onConnect={connectFolder}
-        onReconnect={reconnectFolder}
-        onDisconnect={disconnectFolder}
-      />
-      {folderNotice && (
-        <div className="app__notice" role="status">
-          <p>{folderNotice}</p>
-          <button type="button" onClick={dismissFolderNotice}>
-            Dismiss
-          </button>
-        </div>
-      )}
-    </>
+    <AppReady
+      key={scopeKey(scope)}
+      store={store}
+      conversationStore={conversationStore}
+      bookStore={bookStore}
+      scope={scope}
+      guard={guard}
+      folderState={folderState}
+      folderName={folderName}
+      connectError={connectError}
+      onConnect={connectFolder}
+      onReconnect={reconnectFolder}
+      onDisconnect={disconnectFolder}
+    />
   );
 };
 
@@ -116,17 +226,19 @@ const ASK_PANE_ID = "ask-pane";
 
 const LAST_NOTE_KEY = "glassbox.lastNote.v1";
 
-export const rememberLastNote = (id: string): void => {
+/* Note ids repeat across workspaces, so a folder workspace remembers its last
+   note under its own key. The Browser-only workspace keeps the original key. */
+export const rememberLastNote = (id: string, workspaceId?: string): void => {
   try {
-    localStorage.setItem(LAST_NOTE_KEY, id);
+    localStorage.setItem(workspaceKey(LAST_NOTE_KEY, workspaceId), id);
   } catch {
     /* A full or blocked store costs the resume, nothing more. */
   }
 };
 
-const readLastNote = (): string | null => {
+const readLastNote = (workspaceId?: string): string | null => {
   try {
-    return localStorage.getItem(LAST_NOTE_KEY);
+    return localStorage.getItem(workspaceKey(LAST_NOTE_KEY, workspaceId));
   } catch {
     return null;
   }
@@ -135,6 +247,7 @@ const readLastNote = (): string | null => {
 interface HomeRouteProps {
   /** The posts in reading order. Notes inside a collection are not among them. */
   posts: Note[];
+  workspaceId?: string;
   readAsset: (path: string) => Promise<Blob | null>;
 }
 
@@ -143,7 +256,7 @@ interface HomeRouteProps {
    checked against the posts because a note deleted on another machine, or
    since moved into a collection, would otherwise send every load somewhere
    that is not in the feed. */
-const HomeRoute = ({ posts, readAsset }: HomeRouteProps) => {
+const HomeRoute = ({ posts, readAsset, workspaceId }: HomeRouteProps) => {
   if (posts.length === 0) {
     return (
       <NoteFeed
@@ -157,7 +270,7 @@ const HomeRoute = ({ posts, readAsset }: HomeRouteProps) => {
       />
     );
   }
-  const remembered = readLastNote();
+  const remembered = readLastNote(workspaceId);
   const target =
     remembered !== null && posts.some((n) => n.id === remembered)
       ? remembered
@@ -177,6 +290,8 @@ interface NoteStageProps {
   bookByNoteId: Map<string, Book>;
   /** Follows the collection line to the collection's page at this note. */
   onOpenCollection: (bookId: string, noteId: string) => void;
+  saveStatusFor: (id: string) => SaveStatus | null;
+  onRetrySave: (id: string) => void;
 }
 
 interface NoteStageEditorProps extends NoteStageProps {
@@ -200,6 +315,8 @@ const NoteStage = ({
   readAsset,
   bookByNoteId,
   onOpenCollection,
+  saveStatusFor,
+  onRetrySave,
   isNew,
   onDone,
 }: NoteStageEditorProps) => {
@@ -229,6 +346,8 @@ const NoteStage = ({
       onOpenCollection={onOpenCollection}
       isNew={isNew}
       onDone={onDone}
+      saveStatus={saveStatusFor(note.id)}
+      onRetrySave={() => onRetrySave(note.id)}
     />
   );
 };
@@ -396,6 +515,9 @@ interface AppReadyProps {
   store: NonNullable<ReturnType<typeof useStorageBackend>["store"]>;
   conversationStore: ReturnType<typeof useStorageBackend>["conversationStore"];
   bookStore: ReturnType<typeof useStorageBackend>["bookStore"];
+  /** Absent in tests that render one workspace and never swap it. */
+  scope?: WorkspaceScope;
+  guard?: WorkspaceGuard;
   folderState: ReturnType<typeof useStorageBackend>["folderState"];
   folderName: string | null;
   connectError: string | null;
@@ -408,6 +530,8 @@ export const AppReady = ({
   store,
   conversationStore,
   bookStore,
+  scope,
+  guard,
   folderState,
   folderName,
   connectError,
@@ -436,8 +560,10 @@ export const AppReady = ({
      often quit than closed politely, and a tab that dies still leaves the
      reader where they were. */
   useEffect(() => {
-    if (selectedNoteId !== null) rememberLastNote(selectedNoteId);
-  }, [selectedNoteId]);
+    if (selectedNoteId !== null) {
+      rememberLastNote(selectedNoteId, scope?.workspaceId);
+    }
+  }, [selectedNoteId, scope?.workspaceId]);
   const selectedBookId = bookMatch?.params.id ?? null;
 
   const {
@@ -454,6 +580,8 @@ export const AppReady = ({
     externalConflicts,
     dismissConflict,
     flushPending,
+    saveStatusFor,
+    retrySave,
   } = useNotes(store);
 
   const storageAvailable = storeKind === "local" ? store.isAvailable() : true;
@@ -501,7 +629,7 @@ export const AppReady = ({
     positionFor: readingPositionFor,
     remember: rememberReadingPosition,
     forget: forgetReadingPosition,
-  } = useReadingPosition();
+  } = useReadingPosition(scope?.workspaceId);
 
   /* Reduced to a name per note, because that is all a rail row shows. */
   const bookNameByNoteId = useMemo(() => {
@@ -665,13 +793,28 @@ export const AppReady = ({
      hash. Identity is exactly the right test here: useNotes replaces the array
      on any change and keeps it otherwise, so this rebuilds when the corpus
      moves and holds across repeated questions. */
-  const indexCache = useRef<{ source: Note[]; index: TfIdfIndex } | null>(null);
+  const indexCache = useRef<{
+    scope: string | null;
+    source: Note[];
+    index: TfIdfIndex;
+  } | null>(null);
+  const scopeId = scope ? scopeKey(scope) : null;
   const getIndex = useCallback((): TfIdfIndex => {
-    if (indexCache.current?.source !== notes) {
-      indexCache.current = { source: notes, index: createIndex(notes) };
+    /* Also keyed by workspace and generation, so an index built over one
+       workspace's notes cannot answer for another's even if the two arrays
+       were ever the same object. */
+    if (
+      indexCache.current?.source !== notes ||
+      indexCache.current.scope !== scopeId
+    ) {
+      indexCache.current = {
+        scope: scopeId,
+        source: notes,
+        index: createIndex(notes),
+      };
     }
     return indexCache.current.index;
-  }, [notes]);
+  }, [notes, scopeId]);
 
   /* The tab title is the browser's own record of where you are. Back-button
      menus and a wall of tabs are unreadable when every one says "Glassbox", so
@@ -1025,6 +1168,9 @@ export const AppReady = ({
 
   const handleSubmit = useCallback(
     (text: string) => {
+      /* An answer is computed for the workspace the question was asked in.
+         If another has been opened since, it is dropped, not shown. */
+      if (scope && guard && !guard.isCurrent(scope)) return;
       const answer: Answer = route(text, notes, getIndex());
       /* A draft mints a new conversation, anything else extends the open one.
          This used to need two refs to survive the gap between append setting
@@ -1034,7 +1180,7 @@ export const AppReady = ({
       const wasDraft = activeConversationId === null;
       append(text, answer, wasDraft ? null : undefined);
     },
-    [activeConversationId, append, getIndex, notes],
+    [activeConversationId, append, getIndex, notes, scope, guard],
   );
 
   const handleExamplePrompt = useCallback(
@@ -1075,13 +1221,19 @@ export const AppReady = ({
               drawn in this state. Without a way out here, a folder that fails
               to load would fail the same way on every launch. */}
           {folderState === "connected" && (
-            <button
-              type="button"
-              className="app__error-action"
-              onClick={() => void onDisconnect()}
-            >
-              Use the notes saved in this browser
-            </button>
+            <>
+              <p>
+                Nothing in the folder was changed. Disconnect it to choose
+                another folder or the Browser-only workspace.
+              </p>
+              <button
+                type="button"
+                className="app__error-action"
+                onClick={() => void onDisconnect()}
+              >
+                Disconnect this folder
+              </button>
+            </>
           )}
         </div>
       )}
@@ -1202,7 +1354,13 @@ export const AppReady = ({
                 <Routes>
                   <Route
                     path="/"
-                    element={<HomeRoute posts={posts} readAsset={readAsset} />}
+                    element={
+                      <HomeRoute
+                        posts={posts}
+                        readAsset={readAsset}
+                        workspaceId={scope?.workspaceId}
+                      />
+                    }
                   />
                   {/* Conversations used to be places you could link to. They are
                     not any more: Ask opens beside whatever you are reading
@@ -1231,6 +1389,8 @@ export const AppReady = ({
                         onCurrentChange={handleFeedCurrentChange}
                         readAsset={readAsset}
                         bookByNoteId={bookByNoteId}
+                        saveStatusFor={saveStatusFor}
+                        onRetrySave={retrySave}
                       />
                     }
                   />

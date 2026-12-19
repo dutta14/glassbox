@@ -1,4 +1,5 @@
 import { useCallback, useRef } from "react";
+import { workspaceKey } from "../workspace/identity";
 
 const READING_POSITION_KEY = "glassbox.reading.v1";
 
@@ -22,9 +23,9 @@ const isReadingPositions = (value: unknown): value is ReadingPositions => {
   );
 };
 
-const readPositions = (): ReadingPositions => {
+const readPositions = (key: string): ReadingPositions => {
   try {
-    const raw = localStorage.getItem(READING_POSITION_KEY);
+    const raw = localStorage.getItem(key);
     if (raw === null) return {};
     const parsed: unknown = JSON.parse(raw);
     return isReadingPositions(parsed) ? parsed : {};
@@ -33,24 +34,40 @@ const readPositions = (): ReadingPositions => {
   }
 };
 
-const writePositions = (positions: ReadingPositions): void => {
+const writePositions = (key: string, positions: ReadingPositions): void => {
   try {
-    localStorage.setItem(READING_POSITION_KEY, JSON.stringify(positions));
+    localStorage.setItem(key, JSON.stringify(positions));
   } catch {
     // Non-fatal. Losing a scroll restore point is better than failing to open the reader.
   }
 };
 
-export const useReadingPosition = (): ReadingPositionApi => {
+/**
+ * Book ids repeat across workspaces, so a folder workspace keeps its positions
+ * under its own key. The Browser-only workspace keeps the original key, so
+ * nothing already saved is lost.
+ */
+export const useReadingPosition = (
+  workspaceId?: string,
+): ReadingPositionApi => {
+  const storageKey = workspaceKey(READING_POSITION_KEY, workspaceId);
   /* Reading position is per-device UI state, not user content. It deliberately
      stays in localStorage and never enters the File System Access folder where
      the user's notes and books live. */
-  const positionsRef = useRef<ReadingPositions | null>(null);
+  const positionsRef = useRef<{
+    key: string;
+    data: ReadingPositions;
+  } | null>(null);
 
   const positions = useCallback((): ReadingPositions => {
-    if (positionsRef.current === null) positionsRef.current = readPositions();
-    return positionsRef.current;
-  }, []);
+    if (positionsRef.current?.key !== storageKey) {
+      positionsRef.current = {
+        key: storageKey,
+        data: readPositions(storageKey),
+      };
+    }
+    return positionsRef.current.data;
+  }, [storageKey]);
 
   const positionFor = useCallback(
     (bookId: string): string | null => positions()[bookId] ?? null,
@@ -63,10 +80,10 @@ export const useReadingPosition = (): ReadingPositionApi => {
          the map in a ref preserves callback stability and avoids re-rendering
          the reading column for every chapter boundary crossed. */
       const next = { ...positions(), [bookId]: chapterId };
-      positionsRef.current = next;
-      writePositions(next);
+      positionsRef.current = { key: storageKey, data: next };
+      writePositions(storageKey, next);
     },
-    [positions],
+    [positions, storageKey],
   );
 
   const forget = useCallback(
@@ -74,10 +91,10 @@ export const useReadingPosition = (): ReadingPositionApi => {
       const current = positions();
       const next = { ...current };
       delete next[bookId];
-      positionsRef.current = next;
-      writePositions(next);
+      positionsRef.current = { key: storageKey, data: next };
+      writePositions(storageKey, next);
     },
-    [positions],
+    [positions, storageKey],
   );
 
   return { positionFor, remember, forget };
