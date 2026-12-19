@@ -78,12 +78,12 @@ describe("the load error screen", () => {
     expect(screen.getByText(MESSAGE)).toBeTruthy();
   });
 
-  it("offers a way back to this browser's notes when a folder is connected, and disconnects on click", async () => {
+  it("offers to disconnect the folder when one is connected, and disconnects on click", async () => {
     const onDisconnect = renderBroken("connected");
 
     await userEvent.click(
       await screen.findByRole("button", {
-        name: "Use the notes saved in this browser",
+        name: "Disconnect this folder",
       }),
     );
 
@@ -96,7 +96,7 @@ describe("the load error screen", () => {
 
     expect(
       screen.queryByRole("button", {
-        name: "Use the notes saved in this browser",
+        name: "Disconnect this folder",
       }),
     ).toBeNull();
   });

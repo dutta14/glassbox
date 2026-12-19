@@ -229,3 +229,40 @@ Written with the core library (`src/workspace/*`, `src/test/memoryFs.ts`). Where
 **Test fake**
 - `createMemoryFs(name?)` records every mutation (`mkdir`, `create-file`, `write`, `remove`) and supports `failNextWrite`, `failWrites`, `failQuota`, `failReads`, `denyPermission("all" | "writes")` and `restorePermission`. Like the real API, `getFileHandle(create)` makes an empty file before any write. `fileSystemStore.test.ts` keeps its own `FakeDir`.
 - Synthetic fixtures are in `src/test/workspaceFixtures.ts`.
+
+## Build notes (integration)
+
+Written with the integration and UI (`useStorageBackend`, `App.tsx`, `AdoptionReview`). Where the code differs from the text above, the code is what these notes describe.
+
+**Files**
+- New: `src/workspace/identity.ts`, `src/workspace/flow.ts`, `src/hooks/useAdoptionSession.ts`, `src/components/AdoptionReview.tsx`, `AdoptionGate.tsx`, `FolderUnavailable.tsx`, `FolderProblemPanel.tsx`, `src/styles/AdoptionReview.css`, `src/styles/WorkspaceGate.css`, `src/test/adoptionFixtures.ts`, stories `AdoptionReview.stories.tsx` and `FolderGate.stories.tsx`, and their tests (`AdoptionReview`, `FolderGate`, `useAdoptionSession`, `useNotes.saveStatus`, `identity`, `flow`, `App.workspaceScope`).
+- Changed: `useStorageBackend`, `App.tsx`, `useNotes`, `useBooks`, `useConversations`, `useReadingPosition`, `NoteEditor` (+ CSS), `StorageControl`, `localStorageStore`, `README.md`.
+- Deleted: `src/storage/mergeStores.ts` and its test. Nothing imported it once connect, reconnect and disconnect stopped merging.
+
+**Behaviour**
+- `connectFolder` no longer saves the handle or swaps stores. The handle is saved only when a workspace actually opens (`openFolderWorkspace`), after the manifest is valid and any adoption the user chose has completed or been skipped.
+- A missing manifest always goes through the review and backup flow, even when neither side holds notes. The core always emits `backup: none` only when nothing is written, so the UI cannot skip it for an empty folder.
+- Open-only mode: when the manifest is valid and every source is set to leave untouched, nothing is backed up or run, and "Open workspace" is the primary action.
+- "Leave untouched" decisions are persisted in `glassbox.adoption-decisions.v1`, keyed by inventory checksum. Decisions are stored for all decided sources on completion or open-only, not only for `leave`; a changed checksum invalidates them, so the review is shown again when the browser data changes.
+- "Open Browser-only workspace" is session-only. The handle is kept and `folderState` stays `needs-reconnect` or `denied`, so the next launch shows the reconnect screen again. Browser-only conversations are unstamped.
+- The core has no progress callback, so the live region reports coarse steps (verifying backup, adopting, paused, complete), not per-item counts. The core has no abandon-journal API, so an unfinished journal can be resumed or cancelled, not discarded.
+- A chosen backup location counts as verified for UI gating; the core re-verifies before writing, and a failure surfaces its message in the review. The workspace folder itself is rejected by `createBackup`, and its message is shown.
+- The missing-folder probe is a non-writing `handle.values().next()`; `NotFoundError` means the folder is gone. The old probe used `create: true`, which could recreate a deleted folder.
+- Every store swap advances the `WorkspaceGuard`. `AppReady` is keyed by `scopeKey(scope)` so a swap remounts the app, and `useNotes`, `useBooks` and `useConversations` also reset on store change and drop `StaleWorkspaceError` results, so a late list cannot land in the new workspace. The retrieval index cache is keyed by `scopeKey` and the notes identity, and `handleSubmit` ignores a question whose scope is no longer current.
+- Last-note and reading-position storage keys are scoped by workspace id (`workspaceKey`). The Browser-only workspace keeps the original keys.
+- Writes keep their originating store. `useNotes` binds each debounce timer to its write state, so a state detached by a workspace change still flushes to its own store.
+- Save status is `saved | unsaved | saving | failed` per note, set to `saved` only after `store.put` resolves. A failed save survives navigation. I added `retrySave` and a "Try saving again" button, which flushes immediately instead of waiting for the debounce. The status line is a `role="status"` region in `NoteEditor`.
+- The load-error screen no longer offers "Use the notes saved in this browser" (a silent fallback). It offers "Disconnect this folder", with text saying nothing in the folder changed.
+- The `folderNotice` toast and `.app__notice` CSS were removed; a missing folder now shows the `FolderUnavailable` screen instead.
+- The local `NotesStore` label is now exactly "Browser-only workspace".
+
+**Existing tests changed because the behaviour changed intentionally**
+- `useStorageBackend.test.ts`: rewritten. The reconnect-merge, folder-gone silent fallback (`folderNotice`) and disconnect-merge tests encoded removed behaviour.
+- `App.loadError.test.tsx`: button renamed to "Disconnect this folder".
+- `StorageControl.test.tsx`, `localStorageStore.test.ts`: label is "Browser-only workspace".
+- `mergeStores.test.ts`: deleted with its module.
+
+**Not verified**
+- Real File System Access behaviour (permission prompts, a really deleted folder through `values().next()`, `showDirectoryPicker` rejection by the browser) is exercised only against `createMemoryFs` and stubs in jsdom.
+- 320px reflow is not covered by a viewport story, and real-browser focus order was not checked by hand. Stories run in Chromium with the a11y addon set to `error`.
+

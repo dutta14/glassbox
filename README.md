@@ -125,12 +125,14 @@ Notes are last-write-wins on `updatedAt`, so a newer copy synced from another ma
 
 Folder storage uses the [File System Access API](https://developer.mozilla.org/en-US/docs/Web/API/File_System_Access_API), which is **Chromium only**. Chrome and Edge are the verified targets; other Chromium browsers (Arc, Brave) are expected to work but are not part of the release gate. Firefox and Safari implement only OPFS, with no directory picker.
 
-In those browsers Glassbox falls back to `localStorage` and stays fully functional, but notes live in the browser profile rather than on disk.
+In those browsers Glassbox opens the **Browser-only workspace**, which stays fully functional but keeps notes in the browser profile rather than on disk. If a Chromium browser cannot open your folder (permission denied, or the folder was moved or deleted), Glassbox says so and offers to reconnect, choose another folder, or open the Browser-only workspace. It never switches to the Browser-only workspace on its own.
 
 Two things to know about the API even in Chrome:
 
 - Folder permission is **not** automatically restored on reload. The app detects this and shows a "Reconnect folder" button, because the browser requires a user gesture to re-grant.
-- Work done in `localStorage` while disconnected is merged into the folder on reconnect, not discarded.
+- Notes saved in the browser are **never merged into a folder automatically**. When you open a folder, Glassbox shows what the folder and the browser each hold, and nothing moves until you decide per source. Before it writes anything into a folder, it asks you to choose a backup location outside that folder and verifies the copy. Sources you leave untouched stay as they are, and the choice is remembered until that data changes.
+- Adoption is resumable. If it is interrupted, the folder offers "Resume adoption" the next time you open it.
+- A folder whose `.glassbox/workspace.json` is malformed, from a newer version, or unreadable is not opened and not modified. Glassbox names the file and what to do next.
 
 ## Running it
 
@@ -162,7 +164,7 @@ npm run dev
 ```
 src/
   engine/      retrieval: tokenize, tfidf, router, copy
-  storage/     NotesStore interface + localStorage, folder, and merge adapters
+  storage/     NotesStore interface + localStorage and folder adapters
   hooks/       useNotes, useChat, useStorageBackend
   components/  UI
   styles/      one CSS file per component, tokens in tokens.css
@@ -180,7 +182,7 @@ npm run test:run
 
 Retrieval is judged by a reproducible evaluation, and the writing experience by a quality gate covering performance budgets, accessibility, IME input and byte-fidelity round trips. Coverage concentrates on the engine (tokenisation, stemming, scoring, routing) and the storage layer, including an in-memory fake of `FileSystemDirectoryHandle` that exercises the folder adapter without a browser: one file per note, updates in place, retitling without duplicating, external renames, and corrupt files being skipped rather than crashing a load.
 
-The two data-loss regressions the code review caught (deleting a note while its write is still in flight, and reconnecting a folder without merging interim work) each have a test that was confirmed to fail when the fix is reverted.
+The data-loss regression the code review caught (deleting a note while its write is still in flight) has a test that was confirmed to fail when the fix is reverted.
 
 ## Quality gates and delivery
 

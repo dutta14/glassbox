@@ -16,7 +16,7 @@ import type { WorkspaceScope } from "../workspace/scope";
 export interface NotesStore {
   /** Which concrete backend this instance is. */
   readonly kind: "local" | "folder";
-  /** Human label shown in the UI, e.g. the folder name or "This browser". */
+  /** Human label shown in the UI, e.g. the folder name or "Browser-only workspace". */
   readonly label: string;
 
   /** Whether this backend can be used at all in the current environment. */

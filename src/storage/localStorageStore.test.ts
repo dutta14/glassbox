@@ -18,10 +18,10 @@ beforeEach(() => {
 });
 
 describe("createLocalStorageStore", () => {
-  it('declares itself as the "local" backend with the "This browser" label', () => {
+  it('declares itself as the "local" backend with the "Browser-only workspace" label', () => {
     const store = createLocalStorageStore();
     expect(store.kind).toBe("local");
-    expect(store.label).toBe("This browser");
+    expect(store.label).toBe("Browser-only workspace");
     expect(store.isAvailable()).toBe(true);
   });
 

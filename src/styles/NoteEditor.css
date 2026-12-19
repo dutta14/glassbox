@@ -63,6 +63,22 @@
   color: var(--color-text-muted);
 }
 
+.editor__save {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-height: 1.5em;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.editor__save-text--failed {
+  color: var(--color-text);
+  font-weight: var(--fw-semibold);
+}
+
 .editor__done {
   padding: 4px 0;
   background: none;

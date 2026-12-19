@@ -1,396 +1,489 @@
-import { describe, expect, it, beforeEach, vi } from "vitest";
+// Contract: specs/roadmap-architecture/notes-01-workspace-adoption.md (Integration, item 1)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useStorageBackend } from "./useStorageBackend";
 import * as handleStore from "../storage/handleStore";
 import * as fileSystemStore from "../storage/fileSystemStore";
-import { createLocalStorageStore } from "../storage/localStorageStore";
-import type { NotesStore } from "../storage/types";
-import type { Note } from "../types";
+import { NOTES_KEY } from "../storage/notes";
+import { createMemoryFs, domError, type MemoryFs } from "../test/memoryFs";
+import {
+  note,
+  setBrowserNotes,
+  seedFolderNote,
+} from "../test/workspaceFixtures";
+import { createManifest, MANIFEST_PATH } from "../workspace/manifest";
+import { JOURNAL_PATH } from "../workspace/journal";
+import { BROWSER_ONLY_WORKSPACE_ID } from "../workspace/identity";
 
-interface FakeHandleOptions {
-  initialPermission?: PermissionState;
-  requestResult?: PermissionState;
-  requestThrows?: Error;
-  /** Thrown when the notes directory is asked for, as it is for a folder that
-   *  was deleted or moved after being chosen. */
-  directoryError?: Error;
-}
+/* The folder is a real in-memory directory, so what these tests assert about
+   "nothing was written" is measured on the folder itself. Only the browser
+   APIs the hook cannot reach in jsdom are stubbed. */
 
-/**
- * Minimal FileSystemDirectoryHandle stand-in. Tracks permission-related calls
- * so tests can assert about how the hook interacted with the browser.
- */
-class FakeDirHandle {
-  kind = "directory" as const;
-  name = "test-folder";
-  queryCalls = 0;
-  requestCalls = 0;
-  #current: PermissionState;
-  #requestResult: PermissionState;
-  #requestThrows?: Error;
-  #directoryError?: Error;
+type PermissionHandle = {
+  queryPermission: (o?: unknown) => Promise<PermissionState>;
+  requestPermission: (o?: unknown) => Promise<PermissionState>;
+};
 
-  constructor(opts: FakeHandleOptions = {}) {
-    this.#current = opts.initialPermission ?? "prompt";
-    this.#requestResult = opts.requestResult ?? "granted";
-    this.#requestThrows = opts.requestThrows;
-    this.#directoryError = opts.directoryError;
-  }
+const withPermission = (
+  fs: MemoryFs,
+  initial: PermissionState,
+  onRequest: PermissionState = "granted",
+): { requests: () => number } => {
+  let current = initial;
+  let requests = 0;
+  const handle = fs.root as unknown as PermissionHandle;
+  handle.queryPermission = async () => current;
+  handle.requestPermission = async () => {
+    requests += 1;
+    current = onRequest;
+    return onRequest;
+  };
+  return { requests: () => requests };
+};
 
-  async getDirectoryHandle(): Promise<FakeDirHandle> {
-    if (this.#directoryError) throw this.#directoryError;
-    return this;
-  }
-
-  async queryPermission(): Promise<PermissionState> {
-    this.queryCalls += 1;
-    return this.#current;
-  }
-
-  async requestPermission(): Promise<PermissionState> {
-    this.requestCalls += 1;
-    if (this.#requestThrows) throw this.#requestThrows;
-    this.#current = this.#requestResult;
-    return this.#requestResult;
-  }
-}
-
-/**
- * A NotesStore stub that stands in for a real folder store. All methods just
- * write to an in-memory Map so we can observe what merged where.
- */
-class InMemoryStore implements NotesStore {
-  readonly kind = "folder" as const;
-  readonly label = "fake-folder";
-  disk = new Map<string, Note>();
-  putCalls: Note[] = [];
-  removeCalls: string[] = [];
-  isAvailable(): boolean {
-    return true;
-  }
-  async list(): Promise<Note[]> {
-    return [...this.disk.values()];
-  }
-  async put(note: Note): Promise<void> {
-    this.putCalls.push(note);
-    this.disk.set(note.id, note);
-  }
-  async remove(id: string): Promise<void> {
-    this.removeCalls.push(id);
-    this.disk.delete(id);
-  }
-}
-
-const mk = (id: string, updatedAt: string, body = "body"): Note => ({
-  id,
-  title: `Title ${id}`,
-  body,
-  tags: [],
-  createdAt: updatedAt,
-  updatedAt,
-});
-
-const setupHandle = (handle: FakeDirHandle | null): void => {
+const storeHandle = (fs: MemoryFs | null): void => {
   vi.spyOn(handleStore, "loadDirectoryHandle").mockResolvedValue(
-    handle as unknown as FileSystemDirectoryHandle | null,
+    fs ? fs.root : null,
   );
   vi.spyOn(handleStore, "saveDirectoryHandle").mockResolvedValue(undefined);
   vi.spyOn(handleStore, "clearDirectoryHandle").mockResolvedValue(undefined);
 };
 
-describe("useStorageBackend.reconnectFolder — bug 2 regression (merge skipped on reconnect)", () => {
+const withManifest = async (fs: MemoryFs): Promise<string> => {
+  const manifest = await createManifest(fs.root, "Archive", {
+    workspaceId: "ws-folder",
+  });
+  fs.clearMutations();
+  return manifest.workspaceId;
+};
+
+const browserNotes = () => localStorage.getItem(NOTES_KEY);
+
+describe("useStorageBackend", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.restoreAllMocks();
     vi.spyOn(fileSystemStore, "isFolderStoreSupported").mockReturnValue(true);
   });
 
-  it("migrates notes created against localStorage while disconnected into the folder store on reconnect", async () => {
-    const handle = new FakeDirHandle({
-      initialPermission: "prompt",
-      requestResult: "granted",
-    });
-    setupHandle(handle);
+  afterEach(() => {
+    delete (window as { showDirectoryPicker?: unknown }).showDirectoryPicker;
+  });
 
-    // Folder store is initially empty. The user was writing to localStorage
-    // while the folder was in the 'needs-reconnect' state.
-    const folder = new InMemoryStore();
-    const createFolder = vi
-      .spyOn(fileSystemStore, "createFileSystemStore")
-      .mockReturnValue(folder);
+  describe("without a folder", () => {
+    it("opens the Browser-only workspace when no folder was ever chosen", async () => {
+      storeHandle(null);
+      const { result } = renderHook(() => useStorageBackend());
 
-    // Seed localStorage with a note the user made while disconnected. This
-    // uses the same key as the real localStorage store, so getLocalStore()
-    // will find it via list().
-    const disconnectedNote = mk(
-      "local-1",
-      "2026-05-01T00:00:00.000Z",
-      "written while offline",
-    );
-    const local = createLocalStorageStore();
-    await local.put(disconnectedNote);
+      await waitFor(() => expect(result.current.store).not.toBeNull());
 
-    const { result } = renderHook(() => useStorageBackend());
-    await waitFor(() =>
-      expect(result.current.folderState).toBe("needs-reconnect"),
-    );
-
-    await act(async () => {
-      await result.current.reconnectFolder();
+      expect(result.current.store?.label).toBe("Browser-only workspace");
+      expect(result.current.scope?.workspaceId).toBe(BROWSER_ONLY_WORKSPACE_ID);
+      expect(result.current.folderState).toBe("disconnected");
+      expect(result.current.gate).toBeNull();
     });
 
-    expect(result.current.folderState).toBe("connected");
-    // The folder store instance the hook is now using was our fake, and the
-    // merge must have copied the disconnected note into it.
-    expect(folder.disk.get("local-1")).toEqual(disconnectedNote);
-    // Assert absence of any surprise: this was the only note migrated.
-    expect(folder.putCalls.map((n) => n.id)).toEqual(["local-1"]);
-    // And the store the hook exposes is the folder store, not localStorage.
-    expect(result.current.store).toBe(folder);
-    createFolder.mockRestore();
-  });
+    it("opens the Browser-only workspace when the browser has no folder support", async () => {
+      vi.spyOn(fileSystemStore, "isFolderStoreSupported").mockReturnValue(
+        false,
+      );
+      storeHandle(null);
+      const { result } = renderHook(() => useStorageBackend());
 
-  it("does not clobber a newer folder copy with an older local copy on reconnect (last-write-wins on updatedAt)", async () => {
-    const handle = new FakeDirHandle({
-      initialPermission: "prompt",
-      requestResult: "granted",
-    });
-    setupHandle(handle);
+      await waitFor(() => expect(result.current.store).not.toBeNull());
 
-    // Folder already has a newer copy (simulating a Drive sync from another
-    // machine while this browser was disconnected).
-    const folder = new InMemoryStore();
-    const folderCopy = mk(
-      "shared-1",
-      "2026-06-01T00:00:00.000Z",
-      "newer from another machine",
-    );
-    folder.disk.set(folderCopy.id, folderCopy);
-    vi.spyOn(fileSystemStore, "createFileSystemStore").mockReturnValue(folder);
-
-    // localStorage has an older copy of the same id.
-    const olderLocal = mk(
-      "shared-1",
-      "2026-05-01T00:00:00.000Z",
-      "older, written before Drive sync",
-    );
-    const local = createLocalStorageStore();
-    await local.put(olderLocal);
-
-    const { result } = renderHook(() => useStorageBackend());
-    await waitFor(() =>
-      expect(result.current.folderState).toBe("needs-reconnect"),
-    );
-
-    await act(async () => {
-      await result.current.reconnectFolder();
+      expect(result.current.folderState).toBe("unsupported");
     });
 
-    expect(result.current.folderState).toBe("connected");
-    // Folder copy must be preserved.
-    expect(folder.disk.get("shared-1")).toEqual(folderCopy);
-    // Assert absence of clobber: the older local copy must NOT have been put
-    // into the folder store during the merge.
-    expect(
-      folder.putCalls.find(
-        (n) => n.id === "shared-1" && n.updatedAt === olderLocal.updatedAt,
-      ),
-    ).toBeUndefined();
+    it("gives notes, books and conversations the same backend", async () => {
+      storeHandle(null);
+      const { result } = renderHook(() => useStorageBackend());
+      await waitFor(() => expect(result.current.store).not.toBeNull());
+
+      expect(result.current.conversationStore?.kind).toBe("local");
+      expect(result.current.bookStore?.kind).toBe("local");
+    });
   });
 
-  it("leaves the folder disconnected and performs no merge or store swap when permission is denied on reconnect", async () => {
-    const handle = new FakeDirHandle({
-      initialPermission: "prompt",
-      requestResult: "denied",
-    });
-    setupHandle(handle);
+  describe("a remembered folder", () => {
+    it("opens a folder that has a valid manifest and nothing to adopt, writing nothing", async () => {
+      const fs = createMemoryFs("Archive");
+      const id = await withManifest(fs);
+      withPermission(fs, "granted");
+      storeHandle(fs);
+      const { result } = renderHook(() => useStorageBackend());
 
-    const folder = new InMemoryStore();
-    const createFolder = vi
-      .spyOn(fileSystemStore, "createFileSystemStore")
-      .mockReturnValue(folder);
+      await waitFor(() => expect(result.current.store).not.toBeNull());
 
-    const localNote = mk("local-only", "2026-05-01T00:00:00.000Z");
-    const local = createLocalStorageStore();
-    await local.put(localNote);
-
-    const { result } = renderHook(() => useStorageBackend());
-    await waitFor(() =>
-      expect(result.current.folderState).toBe("needs-reconnect"),
-    );
-
-    const storeBefore = result.current.store;
-
-    await act(async () => {
-      await result.current.reconnectFolder();
+      expect(result.current.folderState).toBe("connected");
+      expect(result.current.scope?.workspaceId).toBe(id);
+      expect(result.current.store?.kind).toBe("folder");
+      expect(result.current.conversationStore?.kind).toBe("folder");
+      expect(result.current.bookStore?.kind).toBe("folder");
+      expect(fs.mutations).toEqual([]);
     });
 
-    expect(result.current.folderState).toBe("denied");
-    // No merge occurred.
-    expect(folder.putCalls).toEqual([]);
-    expect(folder.disk.size).toBe(0);
-    // Store was not swapped to the folder.
-    expect(result.current.store).toBe(storeBefore);
-    // createFileSystemStore was never called on the denied path.
-    expect(createFolder).not.toHaveBeenCalled();
-  });
-});
+    it("shows the adoption review for a folder without a manifest and creates none", async () => {
+      const fs = createMemoryFs("Archive");
+      seedFolderNote(fs, note("n1", "Already here"));
+      withPermission(fs, "granted");
+      storeHandle(fs);
+      const { result } = renderHook(() => useStorageBackend());
 
-/**
- * Notes and chats must always point at the same folder. The hook has eight
- * setStore call sites, so a parallel setConversationStore would be eight
- * chances to miss one and leave chats reading the previous folder while notes
- * read the new one. The conversation store is derived from `store` instead,
- * and these tests hold that relationship rather than the implementation.
- */
-describe("useStorageBackend — the conversation store follows the notes store", () => {
-  beforeEach(() => {
-    localStorage.clear();
-    vi.restoreAllMocks();
-    vi.spyOn(fileSystemStore, "isFolderStoreSupported").mockReturnValue(true);
-  });
+      await waitFor(() => expect(result.current.gate).not.toBeNull());
 
-  it("gives a local conversation store when no folder is connected", async () => {
-    setupHandle(null);
-    const { result } = renderHook(() => useStorageBackend());
-
-    await waitFor(() => expect(result.current.store).not.toBeNull());
-
-    expect(result.current.store?.kind).toBe("local");
-    expect(result.current.conversationStore?.kind).toBe("local");
-    expect(result.current.bookStore?.kind).toBe("local");
-  });
-
-  it("gives a folder conversation store once a folder is connected", async () => {
-    const handle = new FakeDirHandle({ initialPermission: "granted" });
-    setupHandle(handle);
-    vi.spyOn(fileSystemStore, "createFileSystemStore").mockReturnValue(
-      new InMemoryStore(),
-    );
-    const { result } = renderHook(() => useStorageBackend());
-
-    await waitFor(() => expect(result.current.store?.kind).toBe("folder"));
-
-    expect(result.current.conversationStore?.kind).toBe("folder");
-    expect(result.current.bookStore?.kind).toBe("folder");
-  });
-
-  it("never leaves the two stores on different backends", async () => {
-    const handle = new FakeDirHandle({ initialPermission: "granted" });
-    setupHandle(handle);
-    vi.spyOn(fileSystemStore, "createFileSystemStore").mockReturnValue(
-      new InMemoryStore(),
-    );
-    const { result } = renderHook(() => useStorageBackend());
-
-    await waitFor(() => expect(result.current.store).not.toBeNull());
-    expect(result.current.conversationStore?.kind).toBe(
-      result.current.store?.kind,
-    );
-    expect(result.current.bookStore?.kind).toBe(result.current.store?.kind);
-
-    await act(async () => {
-      await result.current.disconnectFolder();
+      expect(result.current.gate).toMatchObject({
+        kind: "adoption",
+        hasManifest: false,
+        folderName: "Archive",
+      });
+      expect(result.current.store).toBeNull();
+      expect(fs.exists(MANIFEST_PATH)).toBe(false);
+      expect(fs.mutations).toEqual([]);
     });
 
-    expect(result.current.store?.kind).toBe("local");
-    expect(result.current.conversationStore?.kind).toBe(
-      result.current.store?.kind,
-    );
-    expect(result.current.bookStore?.kind).toBe(result.current.store?.kind);
-  });
-});
+    it("shows the review, and copies nothing, when the browser holds notes the writer has not decided about", async () => {
+      const fs = createMemoryFs("Archive");
+      await withManifest(fs);
+      setBrowserNotes([note("b1", "Browser note")]);
+      const before = browserNotes();
+      withPermission(fs, "granted");
+      storeHandle(fs);
+      const { result } = renderHook(() => useStorageBackend());
 
-const notFound = () =>
-  Object.assign(
-    new Error(
-      "A requested file or directory could not be found at the time an operation was processed.",
-    ),
-    { name: "NotFoundError" },
-  );
+      await waitFor(() => expect(result.current.gate).not.toBeNull());
 
-describe("useStorageBackend — a saved folder that no longer exists", () => {
-  beforeEach(() => {
-    localStorage.clear();
-    vi.restoreAllMocks();
-    vi.spyOn(fileSystemStore, "isFolderStoreSupported").mockReturnValue(true);
-  });
-
-  it("falls back to this browser, forgets the folder and says why when the folder was deleted before launch", async () => {
-    const handle = new FakeDirHandle({
-      initialPermission: "granted",
-      directoryError: notFound(),
+      expect(result.current.gate).toMatchObject({
+        kind: "adoption",
+        hasManifest: true,
+      });
+      expect(result.current.store).toBeNull();
+      expect(fs.paths().filter((p) => p.startsWith("notes/"))).toEqual([]);
+      expect(browserNotes()).toBe(before);
     });
-    setupHandle(handle);
-    const build = vi.spyOn(fileSystemStore, "createFileSystemStore");
-    const { result } = renderHook(() => useStorageBackend());
 
-    await waitFor(() => expect(result.current.store).not.toBeNull());
-
-    expect(result.current.store?.kind).toBe("local");
-    expect(result.current.folderState).toBe("disconnected");
-    expect(result.current.folderName).toBeNull();
-    expect(result.current.folderNotice).toContain("test-folder");
-    expect(handleStore.clearDirectoryHandle).toHaveBeenCalledOnce();
-    expect(build).not.toHaveBeenCalled();
-  });
-
-  it("lets the notice be dismissed", async () => {
-    setupHandle(
-      new FakeDirHandle({
-        initialPermission: "granted",
-        directoryError: notFound(),
-      }),
-    );
-    const { result } = renderHook(() => useStorageBackend());
-    await waitFor(() => expect(result.current.folderNotice).not.toBeNull());
-
-    act(() => result.current.dismissFolderNotice());
-
-    expect(result.current.folderNotice).toBeNull();
-  });
-
-  it("keeps the folder when the failure is anything other than not found", async () => {
-    setupHandle(
-      new FakeDirHandle({
-        initialPermission: "granted",
-        directoryError: Object.assign(new Error("denied"), {
-          name: "NotAllowedError",
+    it("offers to resume when an adoption journal was left paused", async () => {
+      const fs = createMemoryFs("Archive");
+      await withManifest(fs);
+      fs.seed(
+        JOURNAL_PATH,
+        JSON.stringify({
+          schema: 1,
+          workspaceId: "ws-folder",
+          startedAt: "2026-03-01T00:00:00.000Z",
+          updatedAt: "2026-03-01T00:01:00.000Z",
+          status: "paused",
+          plan: {
+            destinationWorkspaceId: "ws-folder",
+            decisions: { "browser-notes": "adopt" },
+            conflictResolutions: {},
+          },
+          inventory: [],
+          backup: null,
+          operations: [],
+          accounting: { adopted: 0, deferred: 1, blocked: 0 },
         }),
-      }),
-    );
-    vi.spyOn(fileSystemStore, "createFileSystemStore").mockReturnValue(
-      new InMemoryStore(),
-    );
-    const { result } = renderHook(() => useStorageBackend());
+      );
+      withPermission(fs, "granted");
+      storeHandle(fs);
+      const { result } = renderHook(() => useStorageBackend());
 
-    await waitFor(() => expect(result.current.store?.kind).toBe("folder"));
+      await waitFor(() => expect(result.current.gate).not.toBeNull());
 
-    expect(result.current.folderState).toBe("connected");
-    expect(result.current.folderNotice).toBeNull();
-    expect(handleStore.clearDirectoryHandle).not.toHaveBeenCalled();
-  });
-
-  it("does the same when the folder turns out to be gone on reconnect", async () => {
-    setupHandle(
-      new FakeDirHandle({
-        initialPermission: "prompt",
-        requestResult: "granted",
-        directoryError: notFound(),
-      }),
-    );
-    const { result } = renderHook(() => useStorageBackend());
-    await waitFor(() =>
-      expect(result.current.folderState).toBe("needs-reconnect"),
-    );
-
-    await act(async () => {
-      await result.current.reconnectFolder();
+      expect(result.current.gate).toMatchObject({ kind: "adoption" });
+      expect(
+        result.current.gate?.kind === "adoption" &&
+          result.current.gate.journal?.status,
+      ).toBe("paused");
+      expect(result.current.store).toBeNull();
     });
 
-    expect(result.current.store?.kind).toBe("local");
-    expect(result.current.folderState).toBe("disconnected");
-    expect(result.current.folderNotice).toContain("test-folder");
-    expect(handleStore.clearDirectoryHandle).toHaveBeenCalledOnce();
+    it.each([
+      ["malformed", "{ not json", "malformed"],
+      [
+        "unsupported",
+        JSON.stringify({ schema: 99, workspaceId: "x" }),
+        "unsupported",
+      ],
+    ])(
+      "stops on a %s manifest, leaves it as it was and never replaces it",
+      async (_label, text, kind) => {
+        const fs = createMemoryFs("Archive");
+        fs.seed(MANIFEST_PATH, text);
+        withPermission(fs, "granted");
+        storeHandle(fs);
+        const { result } = renderHook(() => useStorageBackend());
+
+        await waitFor(() => expect(result.current.gate).not.toBeNull());
+
+        expect(result.current.gate).toMatchObject({
+          kind: "folder-problem",
+          problem: { subject: "manifest", kind },
+        });
+        expect(result.current.store).toBeNull();
+        expect(fs.read(MANIFEST_PATH)).toBe(text);
+        expect(fs.mutations).toEqual([]);
+      },
+    );
+
+    it("asks the writer to reconnect, without requesting permission, when permission has lapsed", async () => {
+      const fs = createMemoryFs("Archive");
+      await withManifest(fs);
+      const permission = withPermission(fs, "prompt");
+      storeHandle(fs);
+      setBrowserNotes([note("b1", "Browser note")]);
+      const { result } = renderHook(() => useStorageBackend());
+
+      await waitFor(() => expect(result.current.gate).not.toBeNull());
+
+      expect(result.current.gate).toEqual({
+        kind: "unavailable",
+        reason: "needs-reconnect",
+        folderName: "Archive",
+      });
+      expect(result.current.folderState).toBe("needs-reconnect");
+      expect(result.current.store).toBeNull();
+      expect(permission.requests()).toBe(0);
+    });
+
+    it("does not fall back to the browser when permission was denied", async () => {
+      const fs = createMemoryFs("Archive");
+      await withManifest(fs);
+      withPermission(fs, "denied");
+      storeHandle(fs);
+      const { result } = renderHook(() => useStorageBackend());
+
+      await waitFor(() => expect(result.current.gate).not.toBeNull());
+
+      expect(result.current.gate).toMatchObject({
+        kind: "unavailable",
+        reason: "denied",
+      });
+      expect(result.current.folderState).toBe("denied");
+      expect(result.current.store).toBeNull();
+    });
+
+    it("reports a deleted folder, keeps the remembered handle and does not fall back to the browser", async () => {
+      const fs = createMemoryFs("Archive");
+      withPermission(fs, "granted");
+      (fs.root as unknown as { values: () => unknown }).values = () => ({
+        next: async () => {
+          throw domError("NotFoundError", "The folder is gone.");
+        },
+      });
+      storeHandle(fs);
+      const { result } = renderHook(() => useStorageBackend());
+
+      await waitFor(() => expect(result.current.gate).not.toBeNull());
+
+      expect(result.current.gate).toEqual({
+        kind: "unavailable",
+        reason: "missing",
+        folderName: "Archive",
+      });
+      expect(result.current.store).toBeNull();
+      expect(handleStore.clearDirectoryHandle).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("reconnectFolder", () => {
+    it("requests permission, then opens the folder, without merging browser notes into it", async () => {
+      const fs = createMemoryFs("Archive");
+      await withManifest(fs);
+      withPermission(fs, "prompt", "granted");
+      storeHandle(fs);
+      setBrowserNotes([note("b1", "Browser note")]);
+      const before = browserNotes();
+      localStorage.setItem(
+        "glassbox.adoption-decisions.v1",
+        JSON.stringify({}),
+      );
+      const { result } = renderHook(() => useStorageBackend());
+      await waitFor(() =>
+        expect(result.current.folderState).toBe("needs-reconnect"),
+      );
+
+      await act(async () => {
+        await result.current.reconnectFolder();
+      });
+
+      // The undecided browser notes keep the folder behind the review.
+      expect(result.current.gate).toMatchObject({ kind: "adoption" });
+      expect(fs.paths().filter((p) => p.startsWith("notes/"))).toEqual([]);
+      expect(browserNotes()).toBe(before);
+    });
+
+    it("opens a reconnected folder that has nothing to adopt", async () => {
+      const fs = createMemoryFs("Archive");
+      await withManifest(fs);
+      withPermission(fs, "prompt", "granted");
+      storeHandle(fs);
+      const { result } = renderHook(() => useStorageBackend());
+      await waitFor(() =>
+        expect(result.current.folderState).toBe("needs-reconnect"),
+      );
+
+      await act(async () => {
+        await result.current.reconnectFolder();
+      });
+
+      expect(result.current.folderState).toBe("connected");
+      expect(result.current.store?.kind).toBe("folder");
+      expect(result.current.gate).toBeNull();
+    });
+
+    it("stays on the reconnect screen and swaps no store when permission is denied", async () => {
+      const fs = createMemoryFs("Archive");
+      await withManifest(fs);
+      withPermission(fs, "prompt", "denied");
+      storeHandle(fs);
+      const { result } = renderHook(() => useStorageBackend());
+      await waitFor(() =>
+        expect(result.current.folderState).toBe("needs-reconnect"),
+      );
+
+      await act(async () => {
+        await result.current.reconnectFolder();
+      });
+
+      expect(result.current.folderState).toBe("denied");
+      expect(result.current.store).toBeNull();
+      expect(result.current.gate).toMatchObject({
+        kind: "unavailable",
+        reason: "denied",
+      });
+    });
+  });
+
+  describe("connectFolder", () => {
+    it("reviews the chosen folder and neither saves it nor swaps stores until it is opened", async () => {
+      storeHandle(null);
+      const fs = createMemoryFs("Chosen");
+      withPermission(fs, "granted");
+      (window as { showDirectoryPicker?: unknown }).showDirectoryPicker = vi
+        .fn()
+        .mockResolvedValue(fs.root);
+      const { result } = renderHook(() => useStorageBackend());
+      await waitFor(() => expect(result.current.store).not.toBeNull());
+      const browserStore = result.current.store;
+
+      await act(async () => {
+        await result.current.connectFolder();
+      });
+
+      expect(result.current.gate).toMatchObject({
+        kind: "adoption",
+        folderName: "Chosen",
+      });
+      expect(result.current.store).toBe(browserStore);
+      expect(handleStore.saveDirectoryHandle).not.toHaveBeenCalled();
+      expect(fs.mutations).toEqual([]);
+    });
+
+    it("saves the handle and opens the folder once the adoption review hands over", async () => {
+      storeHandle(null);
+      const fs = createMemoryFs("Chosen");
+      withPermission(fs, "granted");
+      (window as { showDirectoryPicker?: unknown }).showDirectoryPicker = vi
+        .fn()
+        .mockResolvedValue(fs.root);
+      const { result } = renderHook(() => useStorageBackend());
+      await waitFor(() => expect(result.current.store).not.toBeNull());
+      await act(async () => {
+        await result.current.connectFolder();
+      });
+
+      await act(async () => {
+        await result.current.openAdoptedWorkspace("ws-new");
+      });
+
+      expect(handleStore.saveDirectoryHandle).toHaveBeenCalledWith(fs.root);
+      expect(result.current.folderState).toBe("connected");
+      expect(result.current.scope?.workspaceId).toBe("ws-new");
+      expect(result.current.gate).toBeNull();
+    });
+
+    it("says nothing when the picker is dismissed", async () => {
+      storeHandle(null);
+      (window as { showDirectoryPicker?: unknown }).showDirectoryPicker = vi
+        .fn()
+        .mockRejectedValue(domError("AbortError", "dismissed"));
+      const { result } = renderHook(() => useStorageBackend());
+      await waitFor(() => expect(result.current.store).not.toBeNull());
+
+      await act(async () => {
+        await result.current.connectFolder();
+      });
+
+      expect(result.current.connectError).toBeNull();
+      expect(result.current.gate).toBeNull();
+    });
+  });
+
+  describe("choosing the Browser-only workspace", () => {
+    it("opens it only when asked, and does not forget the folder", async () => {
+      const fs = createMemoryFs("Archive");
+      await withManifest(fs);
+      withPermission(fs, "prompt");
+      storeHandle(fs);
+      const { result } = renderHook(() => useStorageBackend());
+      await waitFor(() => expect(result.current.gate).not.toBeNull());
+      expect(result.current.store).toBeNull();
+
+      act(() => result.current.openBrowserOnly());
+
+      expect(result.current.store?.label).toBe("Browser-only workspace");
+      expect(result.current.scope?.workspaceId).toBe(BROWSER_ONLY_WORKSPACE_ID);
+      expect(result.current.gate).toBeNull();
+      expect(result.current.folderState).toBe("needs-reconnect");
+      expect(handleStore.clearDirectoryHandle).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("disconnectFolder", () => {
+    it("closes the folder, copies nothing out of it and shows the chooser", async () => {
+      const fs = createMemoryFs("Archive");
+      await withManifest(fs);
+      seedFolderNote(fs, note("f1", "Folder note"));
+      withPermission(fs, "granted");
+      storeHandle(fs);
+      const { result } = renderHook(() => useStorageBackend());
+      await waitFor(() => expect(result.current.store).not.toBeNull());
+      const opened = result.current.scope;
+      fs.clearMutations();
+
+      await act(async () => {
+        await result.current.disconnectFolder();
+      });
+
+      expect(handleStore.clearDirectoryHandle).toHaveBeenCalledOnce();
+      expect(result.current.store).toBeNull();
+      expect(result.current.folderState).toBe("disconnected");
+      expect(result.current.gate).toEqual({
+        kind: "unavailable",
+        reason: "disconnected",
+        folderName: null,
+      });
+      expect(browserNotes()).toBeNull();
+      expect(fs.mutations).toEqual([]);
+      expect(opened && result.current.guard.isCurrent(opened)).toBe(false);
+    });
+  });
+
+  describe("the workspace guard", () => {
+    it("advances on every swap, so the earlier workspace's scope is no longer current", async () => {
+      storeHandle(null);
+      const { result } = renderHook(() => useStorageBackend());
+      await waitFor(() => expect(result.current.store).not.toBeNull());
+      const first = result.current.scope;
+
+      act(() => result.current.openBrowserOnly());
+
+      const second = result.current.scope;
+      expect(first).not.toBeNull();
+      expect(second?.generation).toBeGreaterThan(first?.generation ?? 0);
+      expect(first && result.current.guard.isCurrent(first)).toBe(false);
+      expect(second && result.current.guard.isCurrent(second)).toBe(true);
+    });
   });
 });

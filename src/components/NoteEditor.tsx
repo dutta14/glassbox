@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { useScrollFades } from "../hooks/useScrollFades";
+import type { SaveStatus } from "../hooks/useNotes";
 import type { Book, Note } from "../types";
 import { COPY } from "../engine/copy";
 import { CollectionLine } from "./CollectionLine";
@@ -35,7 +36,21 @@ interface NoteEditorProps {
   isNew?: boolean;
   /** Done: back to where the note is read. Without it there is no bar. */
   onDone?: () => void;
+  /**
+   * Where this note's latest edit stands. Undefined leaves the status line out;
+   * null is a note not edited since it was opened, which says nothing.
+   */
+  saveStatus?: SaveStatus | null;
+  /** Writes the note again after "Save failed". */
+  onRetrySave?: () => void;
 }
+
+const SAVE_STATUS_TEXT: Record<SaveStatus, string> = {
+  unsaved: "Unsaved changes",
+  saving: "Saving\u2026",
+  saved: "Saved",
+  failed: "Save failed",
+};
 
 /**
  * How far right a block of verse has to move to look centred.
@@ -165,6 +180,8 @@ export const NoteEditor = ({
   onOpenCollection,
   isNew = false,
   onDone,
+  saveStatus,
+  onRetrySave,
 }: NoteEditorProps) => {
   const scrollRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
@@ -460,6 +477,25 @@ export const NoteEditor = ({
             <button type="button" className="editor__done" onClick={onDone}>
               {COPY.editorDone}
             </button>
+          </div>
+        )}
+        {saveStatus !== undefined && (
+          <div className="editor__save">
+            <span
+              role="status"
+              className={`editor__save-text${saveStatus === "failed" ? " editor__save-text--failed" : ""}`}
+            >
+              {saveStatus === null ? "" : SAVE_STATUS_TEXT[saveStatus]}
+            </span>
+            {saveStatus === "failed" && onRetrySave && (
+              <button
+                type="button"
+                className="editor__done"
+                onClick={onRetrySave}
+              >
+                Try saving again
+              </button>
+            )}
           </div>
         )}
         <textarea
