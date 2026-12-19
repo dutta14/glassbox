@@ -455,7 +455,9 @@ describe("Notes 01 through the app", () => {
           /Adoption paused\. Your original sources have not been removed\./,
         ),
       );
-      expect(document.activeElement).toBe(screen.getByRole("alert"));
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole("alert")),
+      );
       expect(
         screen.getByRole("button", { name: "Resume adoption" }),
       ).toBeTruthy();
