@@ -75,6 +75,12 @@ export interface Conversation {
   messages: ChatMessage[];
   createdAt: string;
   updatedAt: string;
+  /**
+   * The workspace this thread belongs to. Stamped by the scoped store on
+   * write and used to exclude a record that was copied into the wrong
+   * workspace. Absent on threads written before workspaces existed.
+   */
+  workspaceId?: string;
 }
 
 /**

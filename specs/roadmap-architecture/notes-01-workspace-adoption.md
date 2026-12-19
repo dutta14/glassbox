@@ -194,3 +194,38 @@ States added to `FolderState` or alongside it: `"adoption-review"` (a folder was
   (initial with unresolved decision, ready, in progress, paused, success, manifest error).
 - README "How notes are stored" and CONTRIBUTING need no change unless behavior described there is now false: update the
   "Work done in localStorage while disconnected is merged into the folder on reconnect" bullet, which this milestone makes false.
+
+## Build notes (core)
+
+Written with the core library (`src/workspace/*`, `src/test/memoryFs.ts`). Where the code differs from the text above, the code is what these notes describe.
+
+**API shape**
+- `runAdoption({ root, inventories, plan, backupDir, workspaceName?, now? })` and `resumeAdoption({ root, inventories?, storage?, backupDir?, workspaceName?, now? })` return `{ kind: "complete" | "paused", journal, changedOps }`; resume can also return `{ kind: "sources-changed", changed: SourceId[] }`, which writes nothing. Preconditions throw `AdoptionError` (codes: `blocked`, `denied`, `destination-mismatch`, `manifest-malformed|unsupported|unreadable`, `journal-in-progress|malformed|unreadable|unwritable`, `no-journal`) before any write. `journal-unwritable` raised mid-run carries the journal as far as it got.
+- `resumeAdoption` re-discovers the sources unless `inventories` is passed; the contract allowed both readings.
+- `createManifest(root, name, { workspaceId?, createdAt? })` takes an options object. It refuses (`ManifestExistsError`) when any manifest state exists, including malformed and unsupported. `writeManifest` requires an existing valid manifest with the same `workspaceId`, and keeps unknown keys.
+- `validatePlan(inventories, plan, backup)` accepts `boolean | "none" | "unverified" | "verified"`.
+- `createBackup(destRoot, workspaceRoot, inventories, { now? })` returns `{ name, dir, createdAt, fileCount, verification }`; `runAdoption` takes the `dir`. It re-verifies the backup against the inventories before writing, so a stale or tampered backup blocks as `backup-unverified`.
+- Scoped stores return `Scoped<T>` (the store plus `scope`). A `NotesStore` list is an array and cannot carry a scope, so a stale list throws `StaleWorkspaceError` instead of being stamped; book and conversation lists are stamped with `scope` and also throw when stale. `onBatch` stops once the scope is stale. Conversation `put` stamps `workspaceId`; a listed conversation stamped for another workspace is counted in `skipped`.
+- `isBook`, `isConversation`, `isNote` and `NOTES_KEY` are now exported from `src/storage`. `mergeStores` is untouched; removing it and its README bullet belongs to the integration.
+
+**Types added to the contract's**
+- `ItemRef` gained `annotations`, `collection` (chapter ids, unnumbered ids, stories in order) and `claimedWorkspaceId`. `SourceInventory` gained `references` (every note reference, not only unresolved ones). `Conflict` gained `kind`. `RawPayload` gained `encoding` (`"base64"` for a file that is not valid UTF-8). `WorkspaceAccessError` marks reads and writes the browser refused.
+- Conflicts are detected for notes, collections and conversations, between the folder and the matching browser source only. The colliding id is in `Conflict.noteId` whatever the kind; the conflict id is `"<kind>:<id>"`.
+
+**Decisions**
+- No `crypto.subtle` shim was needed: jsdom provides it.
+- The inventory checksum covers every raw payload (path, encoding, SHA-256), so an edit to a corrupt file is noticed as a changed source.
+- Only `notes/*.md`, `books/*.json` and `chats/*.json` are inventoried and backed up. Assets are never moved by adoption, so they are not copied. Non-UTF-8 files are reported corrupt but still backed up byte for byte.
+- Discovery never passes `create: true` (the stores' own `dir()` helpers do, and that is a write). A missing folder is empty. `available` is false only when browser storage cannot be read at all.
+- A browser note that cannot be written to Markdown without loss (id outside `[A-Za-z0-9._-]`, an unparseable or multi-line date, a lone surrogate, an unknown field name that is not a plain key, or a failed round trip through `parseNote`) is reported corrupt, which blocks adopting that source. Unknown fields are kept as extra `key: JSON` frontmatter lines; `parseNote` ignores them as before. A note with none is byte-identical to `serialiseNote`. A duplicate id inside one browser source makes the later record corrupt.
+- Plan rules: a reference is unambiguous only if the browser notes are being adopted, the note is in them, and no note conflict exists for that id. A reference to a folder-only note, a missing note, or any conflicted id therefore blocks the collection or conversation source (`ambiguous-relationship`), whatever the conflict resolution. A conversation already stamped for another workspace blocks the same way. Corrupt folder files never block, since the folder is the destination.
+- Written content: notes to `notes/<slug>-<id>.md`, collections to `books/<id>.json`, conversations to `chats/<id>.json`; collections and conversations are the raw record, with `workspaceId` added to conversations. `keep-both` gives the browser copy a new id (`reidFrom` in the journal); `keep-existing` writes nothing and counts the item as deferred. Operation ids are `<sourceId>:<originalId>`; the manifest's is `manifest`, and it runs first.
+- Existing files are never overwritten. A target that holds other content gets the next free `-2`, `-3` suffix, and the chosen path is saved in the journal before the content is written. A target already holding the exact expected bytes counts as landed (recorded, not rewritten). A zero-byte target is what a write that failed right after creating the file leaves, so it is filled. An empty journal file reads as no journal for the same reason.
+- Resume strips files adoption itself wrote from the folder inventory before comparing checksums; otherwise its own output would look like a changed source. Finished operations are re-checked and reported in `changedOps` (`missing` or `changed`) but never rewritten. A pending operation's content is regenerated from the inventories and must match the recorded checksum, otherwise the operation fails rather than writing something different.
+- An unfinished journal (`in-progress` or `paused`) blocks a new run (`journal-in-progress`); a `complete` one is replaced. A journal or manifest that is malformed, unsupported or unreadable is never replaced.
+- Accounting is recomputed on every save: adopted = finished operations plus the folder's own items once the manifest operation is done (or absent); deferred = items in export, leave or undecided sources, and `keep-existing` items; blocked = items whose operation is not done.
+- Nothing in `src/workspace` calls `removeEntry` or `removeItem`. Tests assert no `remove` mutation on the fake and no `setItem`/`removeItem` on browser storage.
+
+**Test fake**
+- `createMemoryFs(name?)` records every mutation (`mkdir`, `create-file`, `write`, `remove`) and supports `failNextWrite`, `failWrites`, `failQuota`, `failReads`, `denyPermission("all" | "writes")` and `restorePermission`. Like the real API, `getFileHandle(create)` makes an empty file before any write. `fileSystemStore.test.ts` keeps its own `FakeDir`.
+- Synthetic fixtures are in `src/test/workspaceFixtures.ts`.

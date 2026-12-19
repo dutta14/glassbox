@@ -1,4 +1,5 @@
 import type { Book, Conversation, Note } from "../types";
+import type { WorkspaceScope } from "../workspace/scope";
 
 /**
  * NotesStore abstracts how notes are persisted. The engine and UI never see a
@@ -77,6 +78,8 @@ export interface NotesStore {
 export interface ConversationListResult {
   conversations: Conversation[];
   skipped: number;
+  /** Set by a scoped store: the workspace and generation this load was for. */
+  scope?: WorkspaceScope;
 }
 
 export interface ConversationStore {
@@ -102,6 +105,8 @@ export interface ConversationStore {
 export interface BookListResult {
   books: Book[];
   skipped: number;
+  /** Set by a scoped store: the workspace and generation this load was for. */
+  scope?: WorkspaceScope;
 }
 
 /**

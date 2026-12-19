@@ -74,7 +74,7 @@ const isMessage = (value: unknown): value is ChatMessage => {
   return true;
 };
 
-const isConversation = (value: unknown): value is Conversation => {
+export const isConversation = (value: unknown): value is Conversation => {
   if (typeof value !== "object" || value === null) return false;
   const conversation = value as Record<string, unknown>;
   return (
