@@ -488,6 +488,61 @@ describe("runAdoption", () => {
   });
 });
 
+describe("ids that would become paths", () => {
+  it("adopts the safe records and writes nothing for an unsafe collection id", async () => {
+    const workspace = createMemoryFs();
+    threeNotes();
+    setBrowserBooks([book("c1", "Walks", ["n1"]), book("../x", "Odd", [])]);
+    const { input } = await prepare(
+      workspace,
+      planOf({
+        decisions: { "browser-notes": "adopt", "browser-collections": "leave" },
+      }),
+    );
+
+    const outcome = await runAdoption(input);
+
+    expect(outcome.kind).toBe("complete");
+    expect(workspace.paths().filter((p) => p.startsWith("books/"))).toEqual([]);
+    expect(workspace.paths().some((p) => p.includes(".."))).toBe(false);
+  });
+
+  it.each(["a/b", "../x", ".."])(
+    "refuses to build an operation for the id %s, before writing anything",
+    async (unsafe) => {
+      const workspace = createMemoryFs();
+      threeNotes();
+      setBrowserBooks([book("c1", "Walks", ["n1"])]);
+      const { input } = await prepare(
+        workspace,
+        planOf({
+          decisions: {
+            "browser-notes": "adopt",
+            "browser-collections": "adopt",
+          },
+        }),
+      );
+      const inventories = input.inventories.map((inv) =>
+        inv.sourceId === "browser-collections"
+          ? {
+              ...inv,
+              items: inv.items.map((item) => ({ ...item, id: unsafe })),
+            }
+          : inv,
+      );
+      const before = workspace.snapshot();
+
+      const error = await runAdoption({ ...input, inventories }).catch(
+        (e: unknown) => e,
+      );
+
+      expect(error).toBeInstanceOf(AdoptionError);
+      expect(error).toMatchObject({ code: "blocked" });
+      expect(workspace.snapshot()).toEqual(before);
+    },
+  );
+});
+
 describe("a write that fails part-way", () => {
   const pauseAtSecondNote = async (workspace: MemoryFs) => {
     threeNotes();

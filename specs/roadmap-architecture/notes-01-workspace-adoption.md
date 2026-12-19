@@ -245,7 +245,7 @@ Written with the integration and UI (`useStorageBackend`, `App.tsx`, `AdoptionRe
 - Open-only mode: when the manifest is valid and every source is set to leave untouched, nothing is backed up or run, and "Open workspace" is the primary action.
 - "Leave untouched" decisions are persisted in `glassbox.adoption-decisions.v1`, keyed by inventory checksum. Decisions are stored for all decided sources on completion or open-only, not only for `leave`; a changed checksum invalidates them, so the review is shown again when the browser data changes.
 - "Open Browser-only workspace" is session-only. The handle is kept and `folderState` stays `needs-reconnect` or `denied`, so the next launch shows the reconnect screen again. Browser-only conversations are unstamped.
-- The core has no progress callback, so the live region reports coarse steps (verifying backup, adopting, paused, complete), not per-item counts. The core has no abandon-journal API, so an unfinished journal can be resumed or cancelled, not discarded.
+- The core has no progress callback, so the live region reports coarse steps (verifying backup, adopting, paused, complete), not per-item counts. An unfinished journal can be resumed, cancelled, or discarded (see Build notes (review fixes)).
 - A chosen backup location counts as verified for UI gating; the core re-verifies before writing, and a failure surfaces its message in the review. The workspace folder itself is rejected by `createBackup`, and its message is shown.
 - The missing-folder probe is a non-writing `handle.values().next()`; `NotFoundError` means the folder is gone. The old probe used `create: true`, which could recreate a deleted folder.
 - Every store swap advances the `WorkspaceGuard`. `AppReady` is keyed by `scopeKey(scope)` so a swap remounts the app, and `useNotes`, `useBooks` and `useConversations` also reset on store change and drop `StaleWorkspaceError` results, so a late list cannot land in the new workspace. The retrieval index cache is keyed by `scopeKey` and the notes identity, and `handleSubmit` ignores a question whose scope is no longer current.
@@ -265,4 +265,58 @@ Written with the integration and UI (`useStorageBackend`, `App.tsx`, `AdoptionRe
 **Not verified**
 - Real File System Access behaviour (permission prompts, a really deleted folder through `values().next()`, `showDirectoryPicker` rejection by the browser) is exercised only against `createMemoryFs` and stubs in jsdom.
 - 320px reflow is not covered by a viewport story, and real-browser focus order was not checked by hand. Stories run in Chromium with the a11y addon set to `error`.
+
+## Build notes (review fixes)
+
+Written after review of the integration. Where this differs from anything above, this is what the code does.
+
+**Discarding an unfinished adoption**
+- `archiveJournal(root, now?)` in `src/workspace/journal.ts` copies the journal text byte for byte to `.glassbox/adoption-journal.discarded-<UTC timestamp>.json` (a `-2`, `-3` suffix if the name is taken), reads the copy back and compares it, and only then empties `adoption-journal.json`. It never calls `removeEntry`, and a failed copy leaves the journal untouched. If emptying the journal fails after the copy was saved, the error names the saved copy. An empty journal file reads as no journal, and no journal returns `null`. A journal that is damaged can be archived too.
+- The review shows "Discard this unfinished adoption" in the paused state, which covers the resume gate and the `sources-changed` outcome. It opens an inline confirmation ("Keep this adoption" / "Discard and review again"); focus moves into it and returns to the trigger on Keep. After a successful archive the app inspects the folder again (`onRediscover` is `retryGate`), so a valid manifest opens the workspace or a fresh review re-plans. Notes already written stay in the folder and are counted as the folder's own items in that review, so they can appear as conflicts with the same browser notes; the confirmation text says so. Nothing is removed from the folder or the browser.
+- Cancel still leaves the folder as it is, and the next launch shows the same gate. Discard is the only way out of a journal that can no longer resume.
+
+**Empty manifest after a failed write**
+- A failed manifest write leaves a zero-byte `workspace.json`. The core cannot remove it (no removal is a core rule), so `readManifest` reports `malformed` with `empty: true` for a blank file, and `inspectFolder` treats an empty file as no manifest. With an unfinished journal that gives the resume gate, and resume fills the file (`performManifest` already accepts an empty one). With no journal it gives a fresh review.
+- Deviation from the review text: a manifest with content that does not parse is not routed to resume. It still shows the damaged-manifest panel and is never overwritten, because it may hold data.
+
+**Decisions**
+- A completed adoption, including a resumed one, saves `journal.plan.decisions` against the checksums in `journal.inventory` (`rememberAdopted`). Resume previously saved nothing.
+- Stored `leave` and `export` decisions are restored into the review as selections. A stored `adopt` is settled: `inspectFolder` leaves that source out of the review inventories while its checksum is unchanged (`settledSources`), so adopted notes do not appear as conflicts with their own copies. If its checksum changed it is new data and starts undecided, not pre-selected.
+- `resumeAdoption` compares and re-plans only the sources named in `journal.inventory`, so a source settled earlier or one that gained data later is not part of the resumed plan.
+
+**Ids that become paths**
+- `isSafeId` (`records.ts`) is the note id rule, also rejecting `.` and `..`. Discovery applies it to browser collection and conversation ids, and an unsafe one is reported as corrupt by name, blocking only its source. `buildOperations` throws `AdoptionError("blocked")` for an unsafe `itemId` or `reidFrom` before anything is written.
+- Deviation: folder collection and conversation records are not checked. Their file names already exist in the folder and adoption never builds a path from them.
+
+**Focus**
+- The primary button in the review is one element across review, paused and running, with the label "Adopting\u2026" and `aria-disabled` while running. Pressing Resume therefore keeps focus; it no longer falls to `<body>`.
+
+**Not verified**
+- As above: real File System Access behaviour, and focus in a real browser, are exercised only in jsdom and Storybook.
+
+## QA traceability
+
+Coverage is judged by what a failing test would catch. "Library" means `src/workspace/*.test.ts`; "App" means `src/App.adoption.test.tsx` (the whole `App` on `createMemoryFs`); "Review" means `src/components/AdoptionReview.test.tsx`.
+
+| # | Criterion | Tests | Gaps |
+| --- | --- | --- | --- |
+| 1 | Preview lists sources, names corrupt records | Library `discover.test.ts` (lists notes/collections/conversations, names every corrupt file, names corrupt record by index, unresolved references, chapters in order); Review "source details"; App "records that cannot be read" (browser index and folder file named in the review) | Real directory listings with thousands of files |
+| 2 | No assignment by title, name, handle or id alone; id conflicts need a decision | Library `plan.test.ts` (title-only, file-name-only, conflicts block); `adopt.test.ts` (keep-existing, keep-both); Review "conflicts"; App "the same id in the folder and the browser" (blocked until resolved, keep both, keep existing, same title with another id is no conflict) | None |
+| 3 | Verified distinct backup before any mutation | Library `backup.test.ts` (workspace folder and subfolder refused, denied, quota, verify); `useAdoptionSession.test.ts`; App "a backup location that is the workspace itself" (folder and subfolder, nothing written, then recovery), "exports for later… byte for byte" | Real disk-full and a real folder picker returning the wrong folder |
+| 4 | Journal, resume verifies both sides, no duplicates | Library `journal.test.ts`, `adopt.test.ts` (`resumeAdoption`, paused/resume, changed sources); App "an adoption that is interrupted" (resume in a later session with no `-2.md`, cancel, second failure, sources changed) | Two tabs resuming at once |
+| 5 | Workspace identity and generation on every store and result | Library `scope.test.ts`, `identity.test.ts`; `App.workspaceScope.test.tsx`; `useNotes.saveStatus.test.ts` (A's failure not shown in B) | None |
+| 6 | Browser data never implicitly owned; "Browser-only workspace" label | `useStorageBackend.test.ts` (no fallback on denied or deleted folder, explicit open only); `StorageControl.test.tsx`; App "permission to the folder is not granted" (reconnect screen shows no browser notes, explicit open, granted reconnect goes to review) | None |
+| 7 | Open and preview write no note bytes; adoption is lossless | Library `discover.test.ts` ("discovery writes nothing"), `adopt.test.ts` (names, bodies, dates, tags, unknown metadata, order), `records.test.ts`; App "opening and previewing write no bytes" (no folder file writes and no browser record writes while reviewing, expanding details, cancelling, and opening a remembered workspace), "long and special titles" | The stores create empty `books/` and `chats/` folders on open (pre-existing, no bytes; the test allows `mkdir` only) |
+| 8 | Failure leaves destination incomplete with remaining ops; originals kept | Library `adopt.test.ts` ("a write that fails part-way", quota); `useAdoptionSession.test.ts`; Review "when adoption pauses"; App "interrupted" (originals byte for byte, no removals) | Real quota exhaustion in `localStorage` |
+| 9 | Specific recovery for denied, malformed, unsupported, unavailable, unreadable; no empty replacement | Library `manifest.test.ts`, `flow.test.ts`; `useStorageBackend.test.ts`; `FolderGate.test.tsx`; `App.loadError.test.tsx`; App "a manifest that cannot be used" (malformed and unsupported: manifest never replaced, Try again writes nothing, "Keep the current workspace" returns) | Real `showDirectoryPicker` rejections and permission prompts |
+| 10 | Pending saves keep their workspace; Unsaved changes, Saving…, Saved, Save failed | `useNotes.saveStatus.test.ts` (10 tests; QA found and fixed a stale "Unsaved changes" after an edit made while a write was in flight); `App.saveStatus.test.tsx` (the status line moves Unsaved changes, Saving…, Saved; Save failed with retry; Save failed survives opening another note and coming back); `scope.test.ts` (write queued under A goes to A) | Pending save across a real folder swap in the UI |
+| 11 | Retrieval, collections, conversations only against the adopted workspace | `App.workspaceScope.test.tsx`; `scope.test.ts`; Library `plan.test.ts` (collection citing a note that is not adopted is blocked) | None beyond jsdom |
+| 12 | Keyboard-only: inspect, choose, resolve, cancel, resume, reach errors | Review "AdoptionReview by keyboard" (tab order, arrow keys on radios, blocked button stays tabbable and announces why instead of acting, Cancel, Resume, Review backup, failure takes focus and keeps it through progress); App "can be done with the keyboard alone" | Screen readers, real focus rings, see below |
+
+**Cannot be tested in jsdom**
+- Real File System Access: permission prompts, `showDirectoryPicker` rejections, a really deleted folder through `values().next()`, and the IndexedDB handle store (mocked).
+- VoiceOver and NVDA announcements. The tests check `role`, `aria-live` and focus, not what a screen reader says.
+- 320px reflow, 44px targets and wrapping of very long titles (`overflow-wrap` is set on `.adoption`).
+- Real disk-full, `localStorage` quota and file-name length limits (`createMemoryFs` has none; note file names are capped at 60 characters of slug plus the id).
+- Two tabs adopting the same folder.
 

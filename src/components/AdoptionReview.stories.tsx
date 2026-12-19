@@ -22,6 +22,7 @@ const meta = {
     onConfirm: fn(),
     onCancel: fn(),
     onResume: fn(),
+    onDiscard: fn(),
     onOpenWorkspace: fn(),
     onBlockedConfirm: fn(),
   },

@@ -1,5 +1,5 @@
 // Contract: specs/roadmap-architecture/notes-01-workspace-adoption.md (Integration, item 6)
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type {
   BrowserSourceId,
   Conflict,
@@ -55,6 +55,11 @@ export interface AdoptionReviewProps {
   onConfirm: () => void;
   onCancel: () => void;
   onResume: () => void;
+  /**
+   * Sets the unfinished adoption aside (its record is copied, not deleted) and
+   * reviews the folder again. Called only after the writer confirms.
+   */
+  onDiscard: () => void;
   onOpenWorkspace: () => void;
   /** Called when a click is refused, so the reason reaches the live region. */
   onBlockedConfirm?: () => void;
@@ -145,6 +150,7 @@ export const AdoptionReview = ({
   onConfirm,
   onCancel,
   onResume,
+  onDiscard,
   onOpenWorkspace,
   onBlockedConfirm,
 }: AdoptionReviewProps) => {
@@ -153,6 +159,9 @@ export const AdoptionReview = ({
   const failureRef = useRef<HTMLDivElement>(null);
   const successRef = useRef<HTMLDivElement>(null);
   const backupDetailsRef = useRef<HTMLDetailsElement>(null);
+  const discardRef = useRef<HTMLButtonElement>(null);
+  const confirmDiscardRef = useRef<HTMLDivElement>(null);
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
   // Focus starts on the heading so a keyboard or screen reader user begins at
   // the top of the review, not on a button that would change something.
@@ -170,6 +179,15 @@ export const AdoptionReview = ({
   useEffect(() => {
     if (phase === "complete") successRef.current?.focus();
   }, [phase]);
+
+  // Opening the confirmation moves focus into it, so the question is read
+  // before the choice. Closing it returns focus to the button that opened it.
+  const confirmingBefore = useRef(false);
+  useEffect(() => {
+    if (confirmingDiscard) confirmDiscardRef.current?.focus();
+    else if (confirmingBefore.current) discardRef.current?.focus();
+    confirmingBefore.current = confirmingDiscard;
+  }, [confirmingDiscard]);
 
   const folder = inventories.find((inv) => inv.sourceId === "folder");
   const browserSources = inventories.filter(isBrowserSource);
@@ -195,6 +213,7 @@ export const AdoptionReview = ({
   };
 
   const reasonId = `${uid}-reason`;
+  const confirmDiscardId = `${uid}-discard`;
   const liveId = `${uid}-live`;
 
   const confirmLabel =
@@ -501,6 +520,50 @@ export const AdoptionReview = ({
         </details>
       )}
 
+      {phase === "paused" && confirmingDiscard && (
+        <div
+          id={confirmDiscardId}
+          className="adoption__confirm"
+          role="group"
+          aria-labelledby={`${confirmDiscardId}-title`}
+          tabIndex={-1}
+          ref={confirmDiscardRef}
+        >
+          <p
+            id={`${confirmDiscardId}-title`}
+            className="adoption__failure-title"
+          >
+            Discard this unfinished adoption?
+          </p>
+          <p>
+            Glassbox saves a copy of the adoption record in .glassbox as
+            adoption-journal.discarded and a timestamp, then reviews the folder
+            again. Files already written to the folder, your browser data and
+            your backup are not touched. Notes that were already written will
+            appear in the new review as notes the folder already has.
+          </p>
+          <div className="adoption__actions">
+            <button
+              type="button"
+              className="adoption__button"
+              onClick={() => setConfirmingDiscard(false)}
+            >
+              Keep this adoption
+            </button>
+            <button
+              type="button"
+              className="adoption__button adoption__button--primary"
+              onClick={() => {
+                setConfirmingDiscard(false);
+                onDiscard();
+              }}
+            >
+              Discard and review again
+            </button>
+          </div>
+        </div>
+      )}
+
       {phase === "complete" && (
         <div
           className="adoption__success"
@@ -539,36 +602,49 @@ export const AdoptionReview = ({
             </button>
           )}
           {phase === "paused" && (
-            <>
-              <button
-                type="button"
-                className="adoption__button"
-                onClick={() => {
-                  if (backupDetailsRef.current)
-                    backupDetailsRef.current.open = true;
-                  backupDetailsRef.current?.querySelector("summary")?.focus();
-                }}
-              >
-                Review backup
-              </button>
-              <button
-                type="button"
-                className="adoption__button adoption__button--primary"
-                onClick={onResume}
-              >
-                Resume adoption
-              </button>
-            </>
+            <button
+              type="button"
+              className="adoption__button"
+              onClick={() => {
+                if (backupDetailsRef.current)
+                  backupDetailsRef.current.open = true;
+                backupDetailsRef.current?.querySelector("summary")?.focus();
+              }}
+            >
+              Review backup
+            </button>
           )}
-          {(phase === "review" || phase === "running") && (
+          {phase === "paused" && (
+            <button
+              type="button"
+              ref={discardRef}
+              className="adoption__button"
+              aria-expanded={confirmingDiscard}
+              aria-controls={confirmDiscardId}
+              onClick={() => setConfirmingDiscard((open) => !open)}
+            >
+              Discard this unfinished adoption
+            </button>
+          )}
+          {/* One element from review through paused to running, so the
+              button that was pressed keeps focus when the run starts. */}
+          {(phase === "review" || phase === "paused" || running) && (
             <button
               type="button"
               className="adoption__button adoption__button--primary"
-              aria-disabled={blocked || running}
-              aria-describedby={blocked || running ? reasonId : undefined}
-              onClick={handleConfirm}
+              aria-disabled={running || (phase === "review" && blocked)}
+              aria-describedby={
+                running || (phase === "review" && blocked)
+                  ? reasonId
+                  : undefined
+              }
+              onClick={phase === "paused" ? onResume : handleConfirm}
             >
-              {running ? "Adopting\u2026" : confirmLabel}
+              {running
+                ? "Adopting\u2026"
+                : phase === "paused"
+                  ? "Resume adoption"
+                  : confirmLabel}
             </button>
           )}
           {phase === "complete" && (

@@ -239,6 +239,12 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
       while (state.pending) {
         const note = state.pending;
         state.pending = null;
+        /* This write carries the edit the timer was waiting for. Left
+           running, the timer would make a fully saved note read as unsaved. */
+        if (state.timer !== null) {
+          window.clearTimeout(state.timer);
+          state.timer = null;
+        }
         markSave(state, "saving");
         let failed = false;
         state.running = state.store.put(note).catch((err: unknown) => {

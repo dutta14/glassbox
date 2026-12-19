@@ -1,4 +1,5 @@
 // Contract: specs/roadmap-architecture/notes-01-workspace-adoption.md (Integration, item 6)
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,6 +12,17 @@ import {
   reviewProps,
 } from "../test/adoptionFixtures";
 
+const handlersFor = () => ({
+  onDecide: vi.fn(),
+  onResolve: vi.fn(),
+  onChooseBackup: vi.fn(),
+  onConfirm: vi.fn(),
+  onCancel: vi.fn(),
+  onResume: vi.fn(),
+  onDiscard: vi.fn(),
+  onOpenWorkspace: vi.fn(),
+});
+
 const setup = (overrides: Partial<AdoptionReviewProps> = {}) => {
   const handlers = {
     onDecide: vi.fn(),
@@ -19,6 +31,7 @@ const setup = (overrides: Partial<AdoptionReviewProps> = {}) => {
     onConfirm: vi.fn(),
     onCancel: vi.fn(),
     onResume: vi.fn(),
+    onDiscard: vi.fn(),
     onOpenWorkspace: vi.fn(),
     onBlockedConfirm: vi.fn(),
   };
@@ -355,5 +368,477 @@ describe("AdoptionReview", () => {
       expect(onOpenWorkspace).toHaveBeenCalledOnce();
       expect(onConfirm).not.toHaveBeenCalled();
     });
+  });
+});
+
+/* Criterion 12: everything below is done with the keyboard alone. */
+describe("AdoptionReview by keyboard", () => {
+  const labelOf = (el: Element | null): string => {
+    if (!el) return "(nothing)";
+    if (el instanceof HTMLInputElement && el.type === "radio") {
+      return `radio: ${el.parentElement?.textContent ?? ""}`;
+    }
+    return el.textContent ?? "";
+  };
+
+  const tabStops = async (
+    user: ReturnType<typeof userEvent.setup>,
+    until: string,
+  ): Promise<string[]> => {
+    const stops: string[] = [];
+    for (let i = 0; i < 30; i += 1) {
+      await user.tab();
+      const stop = labelOf(document.activeElement);
+      stops.push(stop);
+      if (stop === until) return stops;
+    }
+    throw new Error(`Never reached "${until}". Visited: ${stops.join(" | ")}`);
+  };
+
+  it("starts at the heading and tabs through decisions, details, backup, Cancel, then the primary action", async () => {
+    const user = userEvent.setup();
+    setup();
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 1 }),
+    );
+
+    const stops = await tabStops(user, "Create backup and adopt");
+
+    expect(stops).toEqual([
+      "radio: This workspace",
+      "radio: This workspace",
+      "Review missing references & source details",
+      "Choose backup location",
+      "Cancel",
+      "Create backup and adopt",
+    ]);
+  });
+
+  it("keeps the blocked primary action in the tab order", async () => {
+    const user = userEvent.setup();
+    setup();
+
+    await tabStops(user, "Create backup and adopt");
+
+    expect(document.activeElement?.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("chooses a source's ownership with the arrow keys, one radio at a time", async () => {
+    const user = userEvent.setup();
+    const { onDecide } = setup();
+    await user.tab();
+    expect(labelOf(document.activeElement)).toBe("radio: This workspace");
+
+    await user.keyboard("{ArrowDown}");
+    expect(onDecide).toHaveBeenLastCalledWith("browser-notes", "export");
+    expect(labelOf(document.activeElement)).toBe("radio: Export for later");
+
+    await user.keyboard("{ArrowDown}");
+    expect(onDecide).toHaveBeenLastCalledWith("browser-notes", "leave");
+
+    await user.keyboard("{ArrowUp}");
+    expect(onDecide).toHaveBeenLastCalledWith("browser-notes", "export");
+    expect(onDecide).toHaveBeenCalledTimes(3);
+  });
+
+  it("chooses a focused radio with the space bar", async () => {
+    const user = userEvent.setup();
+    const { onDecide } = setup();
+    await user.tab();
+
+    await user.keyboard(" ");
+
+    expect(onDecide).toHaveBeenCalledWith("browser-notes", "adopt");
+  });
+
+  it("does not adopt on Enter or Space while blocked, and asks the live region to say why", async () => {
+    const user = userEvent.setup();
+    const { onConfirm, onBlockedConfirm } = setup();
+    await tabStops(user, "Create backup and adopt");
+
+    await user.keyboard("{Enter}");
+    await user.keyboard(" ");
+
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onBlockedConfirm).toHaveBeenCalledTimes(2);
+    const button = document.activeElement as HTMLElement;
+    expect(
+      document.getElementById(button.getAttribute("aria-describedby") ?? "")
+        ?.textContent,
+    ).toMatch(/is unavailable until you/);
+  });
+
+  it("adopts on Enter once nothing blocks it", async () => {
+    const user = userEvent.setup();
+    const { onConfirm } = setup({
+      blocks: [],
+      decisions: { "browser-notes": "adopt", "browser-collections": "leave" },
+      backupLocation: "Backups",
+    });
+    await tabStops(user, "Create backup and adopt");
+
+    await user.keyboard("{Enter}");
+
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it("cancels from the keyboard without adopting", async () => {
+    const user = userEvent.setup();
+    const { onCancel, onConfirm } = setup();
+    await tabStops(user, "Cancel");
+
+    await user.keyboard("{Enter}");
+
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("opens the conflict choices to the keyboard, one radio group per conflict", async () => {
+    const user = userEvent.setup();
+    const { onResolve } = setup({
+      decisions: { "browser-notes": "adopt" },
+      conflicts: [
+        {
+          id: "note:f1",
+          kind: "note",
+          noteId: "f1",
+          between: ["folder", "browser-notes"],
+        },
+      ],
+    });
+    const group = screen.getByRole("group", {
+      name: /The folder already has note "On walking"/,
+    });
+
+    await tabStops(user, "radio: Keep the folder\u2019s copy");
+    await user.keyboard("{ArrowDown}");
+
+    expect(within(group).getAllByRole("radio")).toHaveLength(2);
+    expect(onResolve).toHaveBeenCalledWith("note:f1", "keep-both");
+  });
+
+  describe("when a save or the adoption fails", () => {
+    const failure = {
+      message: "The folder stopped accepting writes. Check disk space.",
+      remaining: [{ id: "op1", label: "note Reading list", error: "quota" }],
+    };
+
+    it("moves focus to the error summary when a running adoption pauses, and keeps it there", async () => {
+      const user = userEvent.setup();
+      const props: AdoptionReviewProps = {
+        ...reviewProps({
+          phase: "running",
+          blocks: [],
+          decisions: { "browser-notes": "adopt" },
+          progress: "Adopting\u2026",
+        }),
+        onDecide: vi.fn(),
+        onResolve: vi.fn(),
+        onChooseBackup: vi.fn(),
+        onConfirm: vi.fn(),
+        onCancel: vi.fn(),
+        onResume: vi.fn(),
+        onDiscard: vi.fn(),
+        onOpenWorkspace: vi.fn(),
+      };
+      const { rerender } = render(<AdoptionReview {...props} />);
+      await tabStops(user, "Adopting\u2026");
+
+      rerender(<AdoptionReview {...props} phase="paused" failure={failure} />);
+      const alert = screen.getByRole("alert");
+      expect(document.activeElement).toBe(alert);
+
+      rerender(
+        <AdoptionReview
+          {...props}
+          phase="paused"
+          failure={failure}
+          progress="Resume checked 3 files."
+        />,
+      );
+      expect(document.activeElement).toBe(alert);
+    });
+
+    it("keeps keyboard focus on the same button when Resume is pressed and the run starts", async () => {
+      const user = userEvent.setup();
+      const Harness = () => {
+        const [phase, setPhase] =
+          useState<AdoptionReviewProps["phase"]>("paused");
+        return (
+          <AdoptionReview
+            {...reviewProps()}
+            {...handlersFor()}
+            phase={phase}
+            failure={phase === "paused" ? failure : null}
+            blocks={[]}
+            onResume={() => setPhase("running")}
+          />
+        );
+      };
+      render(<Harness />);
+      const resume = screen.getByRole("button", { name: "Resume adoption" });
+      resume.focus();
+
+      await user.keyboard("{Enter}");
+
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(resume);
+      expect(resume.textContent).toBe("Adopting\u2026");
+      expect(resume.getAttribute("aria-disabled")).toBe("true");
+    });
+
+    it("asks before discarding, moves focus into the question and returns it on Keep", async () => {
+      const user = userEvent.setup();
+      const { onDiscard } = setup({ phase: "paused", failure, blocks: [] });
+      const trigger = screen.getByRole("button", {
+        name: "Discard this unfinished adoption",
+      });
+
+      await user.click(trigger);
+
+      const question = screen.getByRole("group", {
+        name: "Discard this unfinished adoption?",
+      });
+      expect(question.textContent).toMatch(/saves a copy/i);
+      expect(question.textContent).toMatch(/not touched/i);
+      expect(document.activeElement).toBe(question);
+      expect(onDiscard).not.toHaveBeenCalled();
+
+      await user.click(
+        screen.getByRole("button", { name: "Keep this adoption" }),
+      );
+
+      expect(screen.queryByRole("group", { name: /Discard/ })).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      expect(onDiscard).not.toHaveBeenCalled();
+    });
+
+    it("discards only after the writer confirms", async () => {
+      const user = userEvent.setup();
+      const { onDiscard } = setup({ phase: "paused", failure, blocks: [] });
+
+      await user.click(
+        screen.getByRole("button", {
+          name: "Discard this unfinished adoption",
+        }),
+      );
+      await user.click(
+        screen.getByRole("button", { name: "Discard and review again" }),
+      );
+
+      expect(onDiscard).toHaveBeenCalledOnce();
+    });
+
+    it("does not let the heading take focus from a failure shown on arrival", () => {
+      setup({ phase: "paused", failure, blocks: [] });
+
+      expect(document.activeElement).toBe(screen.getByRole("alert"));
+      expect(document.activeElement).not.toBe(
+        screen.getByRole("heading", { level: 1 }),
+      );
+    });
+
+    it("reaches Cancel, Review backup, Discard and Resume adoption in that order from the summary", async () => {
+      const user = userEvent.setup();
+      setup({ phase: "paused", failure, blocks: [] });
+
+      const stops = await tabStops(user, "Resume adoption");
+
+      expect(stops).toEqual([
+        "Review backup",
+        "Cancel",
+        "Review backup",
+        "Discard this unfinished adoption",
+        "Resume adoption",
+      ]);
+    });
+
+    it("shows the backup record when Review backup is pressed with Enter, and focuses it", async () => {
+      const user = userEvent.setup();
+      setup({
+        phase: "paused",
+        failure,
+        blocks: [],
+        backupSummary: {
+          name: "glassbox-backup-2026-03-01",
+          checkedAt: "2026-03-01T10:00:00.000Z",
+          fileCount: 4,
+        },
+      });
+      await user.tab();
+      await user.tab();
+      await user.tab();
+      expect(labelOf(document.activeElement)).toBe("Review backup");
+
+      await user.keyboard("{Enter}");
+
+      expect(
+        screen.getByText(/Backup glassbox-backup-2026-03-01, checked/),
+      ).toBeTruthy();
+      expect(document.activeElement?.tagName).toBe("SUMMARY");
+    });
+
+    it("resumes from the keyboard", async () => {
+      const user = userEvent.setup();
+      const { onResume } = setup({ phase: "paused", failure, blocks: [] });
+      await tabStops(user, "Resume adoption");
+
+      await user.keyboard("{Enter}");
+
+      expect(onResume).toHaveBeenCalledOnce();
+    });
+  });
+});
+
+describe("AdoptionReview with unusual titles and empty sources", () => {
+  const LONG = "L".repeat(400);
+  const MARKUP = `<img src=x onerror="alert(1)"> "Quoted" & <b>bold</b>`;
+
+  const withTitle = (title: string): Partial<AdoptionReviewProps> => {
+    const folder = folderInventory();
+    folder.items[0] = { ...folder.items[0], title };
+    return {
+      inventories: [folder, browserNotesInventory()],
+      decisions: { "browser-notes": "adopt" },
+      conflicts: [
+        {
+          id: "note:f1",
+          kind: "note",
+          noteId: "f1",
+          between: ["folder", "browser-notes"],
+        },
+      ],
+      blocks: [],
+    };
+  };
+
+  it("names a 400-character title in full in the conflict question and the source details", () => {
+    setup(withTitle(LONG));
+
+    expect(
+      screen.getByRole("group", {
+        name: `The folder already has note "${LONG}"`,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByText(new RegExp(`"${LONG}", id f1`)).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("shows markup in a title as text and creates no elements from it", () => {
+    const { container } = setup(withTitle(MARKUP));
+
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("b")).toBeNull();
+    expect(
+      screen.getByRole("group", {
+        name: `The folder already has note "${MARKUP}"`,
+      }),
+    ).toBeTruthy();
+  });
+
+  it("falls back to the id when a title is empty", () => {
+    setup(withTitle(""));
+
+    expect(
+      screen.getByRole("group", { name: "The folder already has note f1" }),
+    ).toBeTruthy();
+  });
+
+  it("shows right-to-left and emoji titles as written", () => {
+    const title =
+      "\u05e9\u05dc\u05d5\u05dd \ud83c\udf0a \u0645\u0631\u062d\u0628\u0627";
+    setup(withTitle(title));
+
+    expect(
+      screen.getByRole("group", {
+        name: `The folder already has note "${title}"`,
+      }),
+    ).toBeTruthy();
+  });
+
+  it("asks for no decisions when every source is empty, and only the backup blocks adoption", () => {
+    setup({
+      inventories: [
+        { ...folderInventory(), items: [] },
+        browserNotesInventory({ items: [] }),
+        emptyBrowserInventory("browser-collections", "Browser collections"),
+        emptyBrowserInventory("browser-conversations", "Browser conversations"),
+      ],
+      blocks: [
+        {
+          code: "no-backup",
+          message: "Choose a backup location before adopting.",
+        },
+      ],
+    });
+
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    expect(screen.getAllByText("Nothing to decide")).toHaveLength(3);
+    expect(screen.getAllByText("Nothing found")).toHaveLength(4);
+    const button = screen.getByRole("button", {
+      name: "Create backup and adopt",
+    });
+    expect(
+      document.getElementById(button.getAttribute("aria-describedby") ?? "")
+        ?.textContent,
+    ).toBe(
+      "Create backup and adopt is unavailable until you choose a backup location.",
+    );
+  });
+
+  it("still asks about a source that has only unreadable records", () => {
+    setup({
+      inventories: [
+        folderInventory(),
+        browserNotesInventory({
+          items: [],
+          corrupt: [
+            {
+              sourceId: "browser-notes",
+              path: "localStorage glassbox.notes.v1[0]",
+              reason: "missing title",
+            },
+          ],
+        }),
+      ],
+    });
+
+    expect(
+      screen.getByRole("group", {
+        name: "Where do the browser notes belong?",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText("1 record that cannot be read")).toBeTruthy();
+    expect(
+      screen.getByText("localStorage glassbox.notes.v1[0]: missing title"),
+    ).toBeTruthy();
+  });
+
+  it("says a browser source could not be read, rather than empty", () => {
+    setup({
+      inventories: [
+        folderInventory(),
+        browserNotesInventory({ items: [], available: false }),
+      ],
+    });
+
+    expect(screen.getByText("Could not be read")).toBeTruthy();
+  });
+
+  it("uses singular wording for one item and one record", () => {
+    setup({
+      inventories: [
+        folderInventory(),
+        browserNotesInventory({
+          items: [browserNotesInventory().items[0]],
+          corrupt: [{ sourceId: "browser-notes", path: "k[1]", reason: "bad" }],
+        }),
+      ],
+    });
+
+    expect(
+      screen.getByText("1 note, 1 record that cannot be read"),
+    ).toBeTruthy();
   });
 });

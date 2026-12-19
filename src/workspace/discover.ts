@@ -17,6 +17,7 @@ import {
   conversationReferences,
   noteAnnotations,
   noteExtraKeys,
+  isSafeId,
   noteToMarkdown,
   unknownFrontmatterKeys,
   type RawRecord,
@@ -499,6 +500,19 @@ const discoverBrowserSource = async (
     }
     const record = value as RawRecord;
     const id = String(record.id);
+    // A collection or conversation id becomes books/<id>.json or
+    // chats/<id>.json. "a/b" would nest and "../x" would leave the folder, so
+    // such a record is named as unreadable rather than adopted. Notes get the
+    // same check in noteToMarkdown. Folder records are not checked: their
+    // names already exist on disk, and adoption never builds a path from them.
+    if (kind !== "note" && !isSafeId(id)) {
+      corrupt.push({
+        sourceId,
+        path,
+        reason: `id ${JSON.stringify(id)} has characters that cannot be used in a file name`,
+      });
+      continue;
+    }
     const firstAt = seen.get(id);
     if (firstAt !== undefined) {
       corrupt.push({

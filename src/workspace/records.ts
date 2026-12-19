@@ -24,6 +24,13 @@ const KNOWN_NOTE_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 const SAFE_ID = /^[A-Za-z0-9._-]+$/;
+
+/**
+ * Ids become file names (`books/<id>.json`, `chats/<id>.json`, note headers).
+ * "." and ".." match the pattern but name a directory, so they are refused too.
+ */
+export const isSafeId = (id: string): boolean =>
+  SAFE_ID.test(id) && id !== "." && id !== "..";
 const SAFE_KEY = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
 export const asRecord = (value: unknown): RawRecord | null =>
@@ -57,7 +64,7 @@ export const noteExtraKeys = (record: RawRecord): string[] =>
 export const noteToMarkdown = (record: RawRecord, id?: string): Built => {
   if (!isNote(record)) return { ok: false, reason: "not a note record" };
   const noteId = id ?? record.id;
-  if (!SAFE_ID.test(noteId)) {
+  if (!isSafeId(noteId)) {
     return {
       ok: false,
       reason: `id ${JSON.stringify(noteId)} has characters that cannot be kept exactly in a file header`,

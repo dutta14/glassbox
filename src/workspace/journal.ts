@@ -140,6 +140,101 @@ export const writeJournal = async (
   }
 };
 
+export class JournalArchiveError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "JournalArchiveError";
+  }
+}
+
+const archiveStamp = (date: Date): string =>
+  date.toISOString().replace(/[:.]/g, "-");
+
+const readIfPresent = async (
+  dir: FileSystemDirectoryHandle,
+  name: string,
+): Promise<string | null> => {
+  try {
+    return await (
+      await dir.getFileHandle(name)
+    )
+      .getFile()
+      .then((f) => f.text());
+  } catch (error) {
+    if (isNotFound(error)) return null;
+    throw error;
+  }
+};
+
+const replaceText = async (
+  handle: FileSystemFileHandle,
+  text: string,
+): Promise<void> => {
+  const writable = await handle.createWritable();
+  try {
+    await writable.write(text);
+    await writable.close();
+  } catch (error) {
+    await writable.abort().catch(() => undefined);
+    throw error;
+  }
+};
+
+/**
+ * Sets an unfinished adoption aside so the folder can be reviewed again.
+ * The journal's exact bytes are first copied to
+ * `adoption-journal.discarded-<timestamp>.json` and read back; only then is
+ * the journal file emptied, which readers treat as no journal. Nothing is
+ * deleted: the copy keeps the record, and files the adoption already wrote,
+ * the manifest, the backup and the browser sources are not touched. A name
+ * already taken is never overwritten. Returns the archive's path, or null
+ * when there was no journal to set aside.
+ */
+export const archiveJournal = async (
+  root: FileSystemDirectoryHandle,
+  now: () => Date = () => new Date(),
+): Promise<{ archivePath: string } | null> => {
+  let dir: FileSystemDirectoryHandle;
+  let original: string | null;
+  try {
+    dir = await root.getDirectoryHandle(GLASSBOX_DIR);
+    original = await readIfPresent(dir, JOURNAL_FILE);
+  } catch (error) {
+    if (isNotFound(error)) return null;
+    throw new JournalArchiveError(
+      `The adoption record could not be read: ${errorMessage(error)} Nothing was changed. Check that the folder is available and allowed, then try again.`,
+    );
+  }
+  if (original === null || original.trim() === "") return null;
+
+  const base = `adoption-journal.discarded-${archiveStamp(now())}`;
+  let archiveName = `${base}.json`;
+  try {
+    for (let n = 2; (await readIfPresent(dir, archiveName)) !== null; n++) {
+      archiveName = `${base}-${n}.json`;
+    }
+    const target = await dir.getFileHandle(archiveName, { create: true });
+    await replaceText(target, original);
+    if ((await readIfPresent(dir, archiveName)) !== original) {
+      throw new Error(
+        `${archiveName} reads back differently than it was written`,
+      );
+    }
+  } catch (error) {
+    throw new JournalArchiveError(
+      `The adoption record could not be copied, so it was left as it is: ${errorMessage(error)} Check that the folder is available, has room and allows changes, then try again.`,
+    );
+  }
+  try {
+    await replaceText(await dir.getFileHandle(JOURNAL_FILE), "");
+  } catch (error) {
+    throw new JournalArchiveError(
+      `A copy of the adoption record was saved as ${GLASSBOX_DIR}/${archiveName}, but the record itself could not be set aside: ${errorMessage(error)} Check that the folder is available and allows changes, then try again.`,
+    );
+  }
+  return { archivePath: `${GLASSBOX_DIR}/${archiveName}` };
+};
+
 /** A copy of the journal with one operation changed. */
 export const withOp = (
   journal: AdoptionJournal,

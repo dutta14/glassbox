@@ -2,10 +2,11 @@
 import { discoverAll, discoverBrowser } from "./discover";
 import { JOURNAL_PATH, readJournal, type AdoptionJournal } from "./journal";
 import { MANIFEST_PATH, readManifest } from "./manifest";
-import { undecidedSources } from "./identity";
+import { settledSources, undecidedSources } from "./identity";
 import {
   WorkspaceAccessError,
   errorMessage,
+  type BrowserSourceId,
   type ManifestStatus,
   type SourceInventory,
   type WorkspaceManifest,
@@ -103,7 +104,18 @@ export const inspectFolder = async (
   storage: Storage = localStorage,
 ): Promise<Inspection> => {
   const folderName = root.name;
-  const manifest = await readManifest(root);
+  const found = await readManifest(root);
+  const journal = await readJournal(root);
+  const emptyManifest = found.kind === "malformed" && found.empty === true;
+
+  /* A manifest write that fails after the file was created leaves it empty,
+     and a read of that file says damaged. An empty file holds nothing to lose,
+     so it counts as no manifest: an unfinished adoption is then resumed (its
+     manifest operation fills the file), and one that was discarded is
+     reviewed again. A manifest with content that does not parse is never
+     treated this way and is never overwritten. */
+  const manifest: ManifestStatus = emptyManifest ? { kind: "missing" } : found;
+
   if (
     manifest.kind === "malformed" ||
     manifest.kind === "unsupported" ||
@@ -112,7 +124,6 @@ export const inspectFolder = async (
     return manifestProblem(folderName, manifest);
   }
 
-  const journal = await readJournal(root);
   if (journal.kind === "malformed" || journal.kind === "unreadable") {
     return problem(
       folderName,
@@ -141,10 +152,19 @@ export const inspectFolder = async (
     ) {
       return { kind: "open", manifest: manifest.manifest };
     }
+    const settled = settledSources(
+      manifest.manifest.workspaceId,
+      browser,
+      storage,
+    );
     return {
       kind: "review",
       manifest,
-      inventories: await discoverAll(root, storage),
+      inventories: (await discoverAll(root, storage)).filter(
+        (inv) =>
+          inv.sourceId === "folder" ||
+          !settled.has(inv.sourceId as BrowserSourceId),
+      ),
     };
   } catch (error) {
     return accessProblem(folderName, error);

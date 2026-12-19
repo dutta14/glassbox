@@ -19,7 +19,12 @@ import {
   loadDecisions,
   saveDecisions,
 } from "../workspace/identity";
-import { remainingOps, type AdoptionJournal } from "../workspace/journal";
+import {
+  JournalArchiveError,
+  archiveJournal,
+  remainingOps,
+  type AdoptionJournal,
+} from "../workspace/journal";
 import { detectConflicts, validatePlan } from "../workspace/plan";
 import {
   BROWSER_SOURCES,
@@ -70,6 +75,8 @@ export const useAdoptionSession = (
   callbacks: {
     onOpen: (workspaceId: string) => void;
     onCancel: () => void;
+    /** Looks at the folder again, after an unfinished adoption was set aside. */
+    onRediscover: () => void;
   },
 ): AdoptionSession => {
   const { inventories, root, workspaceId, hasManifest, folderName } = gate;
@@ -77,13 +84,21 @@ export const useAdoptionSession = (
   const [decisions, setDecisions] = useState<
     Partial<Record<BrowserSourceId, Decision>>
   >(() => {
-    // A decision stands while its source is exactly as it was.
+    /* A decision to leave or export stands while its source is exactly as it
+       was. A stored "adopt" is not offered back: that source is finished and
+       is left out of the review, or, if its data has changed, it is new data
+       the writer has not decided about. */
     const stored = loadDecisions(workspaceId);
     const initial: Partial<Record<BrowserSourceId, Decision>> = {};
     for (const sourceId of BROWSER_SOURCES) {
       const inventory = inventories.find((inv) => inv.sourceId === sourceId);
       const entry = stored[sourceId];
-      if (entry && inventory && entry.checksum === inventory.checksum) {
+      if (
+        entry &&
+        entry.decision !== "adopt" &&
+        inventory &&
+        entry.checksum === inventory.checksum
+      ) {
         initial[sourceId] = entry.decision;
       }
     }
@@ -105,7 +120,7 @@ export const useAdoptionSession = (
     gate.journal
       ? failureOf(
           gate.journal,
-          "Adoption did not finish last time. Choose Resume adoption to write what is left, or Cancel to leave the folder as it is.",
+          "Adoption did not finish last time. Choose Resume adoption to write what is left. If it cannot continue, discard this unfinished adoption to review the folder again, or choose Cancel to leave the folder as it is.",
         )
       : null,
   );
@@ -149,11 +164,22 @@ export const useAdoptionSession = (
     saveDecisions(workspaceId, decisions, checksumsOf(inventories));
   }, [workspaceId, decisions, inventories]);
 
+  /* The journal holds the plan and the checksums the adoption ran against, so
+     a resumed adoption (which has no inventories of its own) remembers
+     exactly what the first run would have. */
+  const rememberAdopted = useCallback((done: AdoptionJournal): void => {
+    saveDecisions(
+      done.workspaceId,
+      done.plan.decisions,
+      checksumsOf(done.inventory),
+    );
+  }, []);
+
   const showOutcome = useCallback(
     (outcome: AdoptionOutcome): void => {
       setJournal(outcome.journal);
       if (outcome.kind === "complete") {
-        rememberDecisions();
+        rememberAdopted(outcome.journal);
         setFailure(null);
         setProgress("Workspace ready. Original sources were kept.");
         setPhase("complete");
@@ -168,7 +194,7 @@ export const useAdoptionSession = (
       setProgress(null);
       setPhase("paused");
     },
-    [rememberDecisions],
+    [rememberAdopted],
   );
 
   const showError = useCallback((error: unknown): void => {
@@ -256,7 +282,7 @@ export const useAdoptionSession = (
       if (outcome.kind === "sources-changed") {
         const names = outcome.changed.join(", ");
         setFailure({
-          message: `The sources changed since adoption started (${names}), so nothing was written. Your original sources have not been removed. Choose Cancel, then review the folder again.`,
+          message: `The sources changed since adoption started (${names}), so nothing was written. Your original sources have not been removed. Choose Discard this unfinished adoption to set it aside and review the folder again, or choose Cancel to leave it as it is.`,
           remaining: journal ? describeOps(journal) : [],
         });
         setProgress(null);
@@ -280,6 +306,37 @@ export const useAdoptionSession = (
       busy.current = false;
     }
   }, [root, folderName, journal, showOutcome]);
+
+  /* Sets the journal aside (copied, never deleted) and looks at the folder
+     again. What happens next is decided by what the folder now holds: a valid
+     manifest opens the workspace or a fresh review, with the files already
+     written counted as the folder's own. */
+  const onDiscard = useCallback(async (): Promise<void> => {
+    if (busy.current) return;
+    busy.current = true;
+    setBackupError(null);
+    setProgress("Setting the unfinished adoption aside\u2026");
+    try {
+      const archived = await archiveJournal(root);
+      setProgress(
+        archived
+          ? `Adoption record saved as ${archived.archivePath}. Reviewing the folder again.`
+          : "No unfinished adoption was found. Reviewing the folder again.",
+      );
+      callbacks.onRediscover();
+    } catch (error) {
+      setFailure({
+        message:
+          error instanceof JournalArchiveError
+            ? error.message
+            : `${errorMessage(error)} Nothing was changed. Try again, or choose Cancel.`,
+        remaining: journal ? describeOps(journal) : [],
+      });
+      setProgress(null);
+    } finally {
+      busy.current = false;
+    }
+  }, [root, callbacks, journal]);
 
   const onOpenWorkspace = useCallback((): void => {
     if (phase === "review" && mode === "open-only") rememberDecisions();
@@ -321,6 +378,7 @@ export const useAdoptionSession = (
       onConfirm: () => void onConfirm(),
       onCancel: callbacks.onCancel,
       onResume: () => void onResume(),
+      onDiscard: () => void onDiscard(),
       onOpenWorkspace,
       onBlockedConfirm,
     },

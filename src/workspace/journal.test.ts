@@ -1,5 +1,7 @@
 import { createMemoryFs } from "../test/memoryFs";
 import {
+  archiveJournal,
+  JournalArchiveError,
   type AdoptionJournal,
   JOURNAL_PATH,
   parseJournal,
@@ -148,5 +150,98 @@ describe("withOp and remainingOps", () => {
     expect(remainingOps(failed).map((o) => o.id)).toEqual(["browser-notes:n1"]);
     const done = withOp(failed, "browser-notes:n1", { status: "done" }, "T");
     expect(remainingOps(done)).toEqual([]);
+  });
+});
+
+describe("archiveJournal", () => {
+  const at = () => new Date("2026-12-19T22:10:37.009Z");
+  const ARCHIVE =
+    ".glassbox/adoption-journal.discarded-2026-12-19T22-10-37-009Z.json";
+
+  it("copies the journal byte for byte to a timestamped file, then sets the journal aside", async () => {
+    const fs = createMemoryFs();
+    await writeJournal(fs.root, { ...journal(), status: "paused" });
+    const original = fs.read(JOURNAL_PATH);
+
+    const result = await archiveJournal(fs.root, at);
+
+    expect(result).toEqual({ archivePath: ARCHIVE });
+    expect(fs.read(ARCHIVE)).toBe(original);
+    expect(await readJournal(fs.root)).toEqual({ kind: "missing" });
+  });
+
+  it("deletes nothing and touches nothing but the two journal files", async () => {
+    const fs = createMemoryFs();
+    fs.seed("notes/a-n1.md", "note");
+    fs.seed(".glassbox/workspace.json", "{}");
+    await writeJournal(fs.root, journal());
+    fs.clearMutations();
+
+    await archiveJournal(fs.root, at);
+
+    expect(fs.mutations.filter((m) => m.op === "remove")).toEqual([]);
+    expect(fs.read("notes/a-n1.md")).toBe("note");
+    expect(fs.read(".glassbox/workspace.json")).toBe("{}");
+    expect(
+      fs.mutations
+        .filter((m) => m.op !== "mkdir")
+        .every((m) => m.path === JOURNAL_PATH || m.path === ARCHIVE),
+    ).toBe(true);
+  });
+
+  it("archives a journal that is damaged, so it can be set aside too", async () => {
+    const fs = createMemoryFs();
+    fs.seed(JOURNAL_PATH, "{ broken");
+
+    await archiveJournal(fs.root, at);
+
+    expect(fs.read(ARCHIVE)).toBe("{ broken");
+    expect(await readJournal(fs.root)).toEqual({ kind: "missing" });
+  });
+
+  it("never overwrites an earlier archive made in the same millisecond", async () => {
+    const fs = createMemoryFs();
+    fs.seed(ARCHIVE, "earlier");
+    await writeJournal(fs.root, journal());
+
+    const result = await archiveJournal(fs.root, at);
+
+    expect(result?.archivePath).toBe(ARCHIVE.replace(".json", "-2.json"));
+    expect(fs.read(ARCHIVE)).toBe("earlier");
+  });
+
+  it("does nothing when there is no journal, or it is empty", async () => {
+    const fs = createMemoryFs();
+    expect(await archiveJournal(fs.root, at)).toBeNull();
+    fs.seed(JOURNAL_PATH, "");
+    fs.clearMutations();
+    expect(await archiveJournal(fs.root, at)).toBeNull();
+    expect(fs.mutations).toEqual([]);
+  });
+
+  it("leaves the journal as it was when the copy cannot be written", async () => {
+    const fs = createMemoryFs();
+    await writeJournal(fs.root, journal());
+    const before = fs.read(JOURNAL_PATH);
+    fs.failWrites({ match: /discarded/ });
+
+    await expect(archiveJournal(fs.root, at)).rejects.toBeInstanceOf(
+      JournalArchiveError,
+    );
+
+    expect(fs.read(JOURNAL_PATH)).toBe(before);
+    expect((await readJournal(fs.root)).kind).toBe("ok");
+  });
+
+  it("keeps the copy and says so when the journal cannot be set aside", async () => {
+    const fs = createMemoryFs();
+    await writeJournal(fs.root, journal());
+    fs.failWrites({ match: JOURNAL_PATH });
+
+    await expect(archiveJournal(fs.root, at)).rejects.toThrow(
+      /copy of the adoption record was saved as/i,
+    );
+
+    expect(fs.read(ARCHIVE)).toContain('"workspaceId": "ws-1"');
   });
 });

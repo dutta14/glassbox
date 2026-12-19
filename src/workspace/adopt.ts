@@ -22,6 +22,7 @@ import { detectConflicts, validatePlan, type BackupState } from "./plan";
 import { verifyBackup } from "./backup";
 import {
   asRecord,
+  isSafeId,
   noteToMarkdown,
   recordToJson,
   type RawRecord,
@@ -257,6 +258,14 @@ const buildOperations = async (
         : undefined;
       if (conflict && resolution !== "keep-both") continue;
       const itemId = conflict ? createId() : item.id;
+      // Discovery already reports unsafe ids; this keeps a hand-built or
+      // stale inventory from turning one into a path.
+      if (!isSafeId(itemId) || !isSafeId(item.id)) {
+        throw new AdoptionError(
+          "blocked",
+          `${kind} ${JSON.stringify(item.id)} has an id that cannot be used in a file name, so it was not adopted. Export or leave this source instead.`,
+        );
+      }
       let targetPath = targetFor(kind, itemId, item.title);
       for (let n = 2; taken.has(targetPath); n++) {
         targetPath = withSuffix(targetFor(kind, itemId, item.title), n);
@@ -781,8 +790,13 @@ export const resumeAdoption = async (
 
   const written = new Set(journal.operations.map((op) => op.targetPath));
   const fresh = input.inventories ?? (await discoverAll(root, input.storage));
+  // Only the sources this adoption was planned over. One that was settled
+  // earlier, or that began to hold data later, was not part of the plan.
+  const planned = fresh.filter((inv) =>
+    journal.inventory.some((recorded) => recorded.sourceId === inv.sourceId),
+  );
   const inventories = await Promise.all(
-    fresh.map((inv) => withoutOwnWrites(inv, written)),
+    planned.map((inv) => withoutOwnWrites(inv, written)),
   );
 
   const changed = journal.inventory

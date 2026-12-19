@@ -38,6 +38,13 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 export const parseManifest = (text: string): ManifestStatus => {
+  if (text.trim() === "") {
+    return {
+      kind: "malformed",
+      detail: "workspace.json is empty.",
+      empty: true,
+    };
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);

@@ -98,11 +98,13 @@ const GateScreen = ({
   switch (gate.kind) {
     case "adoption":
       return (
+        // Keyed by the journal too, so a gate re-inspected after a discard starts clean.
         <AdoptionGate
-          key={`${gate.folderName}:${gate.workspaceId}`}
+          key={`${gate.folderName}:${gate.workspaceId}:${gate.journal?.startedAt ?? "review"}`}
           gate={gate}
           onOpen={onOpenAdopted}
           onCancel={onCancel}
+          onRediscover={onRetry}
         />
       );
     case "folder-problem":

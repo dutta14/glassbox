@@ -131,7 +131,7 @@ Two things to know about the API even in Chrome:
 
 - Folder permission is **not** automatically restored on reload. The app detects this and shows a "Reconnect folder" button, because the browser requires a user gesture to re-grant.
 - Notes saved in the browser are **never merged into a folder automatically**. When you open a folder, Glassbox shows what the folder and the browser each hold, and nothing moves until you decide per source. Before it writes anything into a folder, it asks you to choose a backup location outside that folder and verifies the copy. Sources you leave untouched stay as they are, and the choice is remembered until that data changes.
-- Adoption is resumable. If it is interrupted, the folder offers "Resume adoption" the next time you open it.
+- Adoption is resumable. If it is interrupted, the folder offers "Resume adoption" the next time you open it. If it cannot resume, for example because your browser notes changed, you can discard the unfinished adoption: Glassbox saves a copy of its record in `.glassbox/` and reviews the folder again. Nothing is deleted.
 - A folder whose `.glassbox/workspace.json` is malformed, from a newer version, or unreadable is not opened and not modified. Glassbox names the file and what to do next.
 
 ## Running it

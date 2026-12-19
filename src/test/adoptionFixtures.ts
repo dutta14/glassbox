@@ -135,6 +135,7 @@ export const reviewProps = (
   | "onConfirm"
   | "onCancel"
   | "onResume"
+  | "onDiscard"
   | "onOpenWorkspace"
 > => ({
   folderName: "Archive",

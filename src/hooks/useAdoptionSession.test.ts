@@ -5,7 +5,13 @@ import { useAdoptionSession } from "./useAdoptionSession";
 import type { WorkspaceGate } from "./useStorageBackend";
 import { inspectFolder } from "../workspace/flow";
 import { MANIFEST_PATH } from "../workspace/manifest";
-import { loadDecisions } from "../workspace/identity";
+import {
+  checksumsOf,
+  loadDecisions,
+  saveDecisions,
+} from "../workspace/identity";
+import { discoverBrowser } from "../workspace/discover";
+import { JOURNAL_PATH, readJournal } from "../workspace/journal";
 import { NOTES_KEY } from "../storage/notes";
 import { createMemoryFs, type MemoryFs } from "../test/memoryFs";
 import { note, setBrowserNotes } from "../test/workspaceFixtures";
@@ -34,7 +40,11 @@ const pickFolder = (fs: MemoryFs): void => {
 };
 
 const setup = async (fs: MemoryFs) => {
-  const callbacks = { onOpen: vi.fn(), onCancel: vi.fn() };
+  const callbacks = {
+    onOpen: vi.fn(),
+    onCancel: vi.fn(),
+    onRediscover: vi.fn(),
+  };
   const gate = await gateFor(fs);
   const hook = renderHook(() => useAdoptionSession(gate, callbacks));
   return { ...hook, ...callbacks };
@@ -150,5 +160,135 @@ describe("useAdoptionSession", () => {
 
     expect(onCancel).toHaveBeenCalledOnce();
     expect(workspace.mutations).toEqual([]);
+  });
+
+  describe("an unfinished adoption found on the folder", () => {
+    const pauseFirstRun = async (workspace: MemoryFs) => {
+      const backup = createMemoryFs("Backups");
+      const first = await setup(workspace);
+      act(() => first.result.current.props.onDecide("browser-notes", "adopt"));
+      pickFolder(backup);
+      await act(async () => first.result.current.props.onChooseBackup());
+      await waitFor(() =>
+        expect(first.result.current.props.blocks).toHaveLength(0),
+      );
+      let failing = true;
+      workspace.failWrites({
+        match: (path) => failing && path.startsWith("notes/"),
+        times: 1000,
+      });
+      await act(async () => first.result.current.props.onConfirm());
+      await waitFor(() =>
+        expect(first.result.current.props.phase).toBe("paused"),
+      );
+      first.unmount();
+      return {
+        allowWrites: () => {
+          failing = false;
+        },
+      };
+    };
+
+    const resumeSession = async (workspace: MemoryFs) => {
+      const inspected = await inspectFolder(workspace.root);
+      if (inspected.kind !== "resume")
+        throw new Error(`Expected resume, got ${inspected.kind}`);
+      const gate: AdoptionGate = {
+        kind: "adoption",
+        root: workspace.root,
+        folderName: workspace.root.name,
+        workspaceId: inspected.journal.workspaceId,
+        hasManifest: true,
+        inventories: [],
+        journal: inspected.journal,
+      };
+      const callbacks = {
+        onOpen: vi.fn(),
+        onCancel: vi.fn(),
+        onRediscover: vi.fn(),
+      };
+      const hook = renderHook(() => useAdoptionSession(gate, callbacks));
+      return { ...hook, ...callbacks };
+    };
+
+    it("remembers what was adopted when the resumed run completes, so it is not asked about again", async () => {
+      const workspace = createMemoryFs("Archive");
+      const { allowWrites } = await pauseFirstRun(workspace);
+      expect(loadDecisions("ws-new")["browser-notes"]).toBeUndefined();
+      const { result } = await resumeSession(workspace);
+      allowWrites();
+
+      await act(async () => result.current.props.onResume());
+
+      await waitFor(() => expect(result.current.props.phase).toBe("complete"));
+      expect(loadDecisions("ws-new")["browser-notes"]?.decision).toBe("adopt");
+      expect((await inspectFolder(workspace.root)).kind).toBe("open");
+    });
+
+    it("sets the journal aside and asks the app to look at the folder again", async () => {
+      const workspace = createMemoryFs("Archive");
+      await pauseFirstRun(workspace);
+      setBrowserNotes([note("b1", "Morning pages, rewritten")]);
+      const { result, onRediscover } = await resumeSession(workspace);
+      await act(async () => result.current.props.onResume());
+      await waitFor(() =>
+        expect(result.current.props.failure?.message).toMatch(
+          /sources changed/i,
+        ),
+      );
+      expect(result.current.props.failure?.message).toMatch(/Discard/);
+
+      await act(async () => result.current.props.onDiscard());
+
+      await waitFor(() => expect(onRediscover).toHaveBeenCalledOnce());
+      expect(await readJournal(workspace.root)).toEqual({ kind: "missing" });
+      expect(
+        workspace
+          .paths()
+          .some((p) => p.includes("adoption-journal.discarded-")),
+      ).toBe(true);
+      expect(workspace.mutations.some((m) => m.op === "remove")).toBe(false);
+    });
+
+    it("keeps the journal and shows why when it cannot be set aside", async () => {
+      const workspace = createMemoryFs("Archive");
+      await pauseFirstRun(workspace);
+      const { result, onRediscover } = await resumeSession(workspace);
+      workspace.failWrites({ match: /discarded/ });
+
+      await act(async () => result.current.props.onDiscard());
+
+      await waitFor(() => expect(result.current.props.failure).not.toBeNull());
+      expect(onRediscover).not.toHaveBeenCalled();
+      expect(workspace.exists(JOURNAL_PATH)).toBe(true);
+      expect((await readJournal(workspace.root)).kind).toBe("ok");
+    });
+  });
+
+  describe("decisions remembered from an earlier launch", () => {
+    it("brings back leave, but never pre-selects a stored adopt", async () => {
+      const workspace = createMemoryFs("Archive");
+      const browser = await discoverBrowser(localStorage);
+      saveDecisions(
+        "ws-new",
+        { "browser-notes": "adopt" },
+        checksumsOf(browser),
+      );
+      const adopted = await setup(workspace);
+      expect(adopted.result.current.props.decisions).toEqual({});
+
+      localStorage.clear();
+      setBrowserNotes([
+        note("b1", "Morning pages"),
+        note("b2", "Reading list"),
+      ]);
+      const again = await discoverBrowser(localStorage);
+      saveDecisions("ws-new", { "browser-notes": "leave" }, checksumsOf(again));
+      const left = await setup(workspace);
+
+      expect(left.result.current.props.decisions).toEqual({
+        "browser-notes": "leave",
+      });
+    });
   });
 });

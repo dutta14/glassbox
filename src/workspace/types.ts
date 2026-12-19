@@ -14,7 +14,8 @@ export interface WorkspaceManifest {
 export type ManifestStatus =
   | { kind: "ok"; manifest: WorkspaceManifest }
   | { kind: "missing" }
-  | { kind: "malformed"; detail: string }
+  /** `empty` marks a file with no content at all, which is what a write that failed after creating it leaves. */
+  | { kind: "malformed"; detail: string; empty?: boolean }
   | { kind: "unsupported"; schema: unknown }
   | { kind: "unreadable"; detail: string };
 

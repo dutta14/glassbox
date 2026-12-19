@@ -175,6 +175,32 @@ describe("discoverBrowser", () => {
     expect(notes.corrupt[2].reason).toMatch(/repeats id n1/);
   });
 
+  it.each(["a/b", "../x", "..", "a\\b"])(
+    "reports a collection or conversation id of %s as corrupt by name, and keeps the safe ones",
+    async (unsafe) => {
+      setBrowserBooks([book("c1", "Walks", []), book(unsafe, "Odd", [])]);
+      setBrowserConversations([
+        conversation("q1", "Ask one"),
+        conversation(unsafe, "Ask two"),
+      ]);
+
+      const inventories = await discoverBrowser();
+
+      const collections = bySource(inventories, "browser-collections");
+      const conversations = bySource(inventories, "browser-conversations");
+      expect(collections.items.map((i) => i.id)).toEqual(["c1"]);
+      expect(conversations.items.map((i) => i.id)).toEqual(["q1"]);
+      expect(collections.corrupt).toEqual([
+        expect.objectContaining({
+          path: `${BROWSER_KEYS["browser-collections"]}[1]`,
+          reason: expect.stringContaining(JSON.stringify(unsafe)),
+        }),
+      ]);
+      expect(conversations.corrupt).toHaveLength(1);
+      expect(bySource(inventories, "browser-notes").corrupt).toEqual([]);
+    },
+  );
+
   it("reports unparseable JSON in a key as one corrupt record for that key", async () => {
     localStorage.setItem(BROWSER_KEYS["browser-notes"], "{oops");
     const [notes] = await discoverBrowser();

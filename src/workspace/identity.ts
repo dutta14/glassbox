@@ -115,6 +115,29 @@ export const hasData = (inventory: SourceInventory): boolean =>
   inventory.items.length > 0 || inventory.corrupt.length > 0;
 
 /**
+ * Browser sources whose data was adopted into this workspace and has not
+ * changed since. They are finished: the folder already holds their records,
+ * so showing them again would offer the same notes as conflicts with their
+ * own copies. A source whose checksum moved is new data and is undecided.
+ */
+export const settledSources = (
+  workspaceId: string,
+  inventories: SourceInventory[],
+  storage: Storage = localStorage,
+): Set<BrowserSourceId> => {
+  const stored = loadDecisions(workspaceId, storage);
+  const settled = new Set<BrowserSourceId>();
+  for (const inv of inventories) {
+    if (inv.sourceId === "folder") continue;
+    const entry = stored[inv.sourceId];
+    if (entry?.decision === "adopt" && entry.checksum === inv.checksum) {
+      settled.add(inv.sourceId);
+    }
+  }
+  return settled;
+};
+
+/**
  * Browser sources that hold data nobody has decided about. A decision stands
  * only while the source is exactly as it was when the decision was made.
  */

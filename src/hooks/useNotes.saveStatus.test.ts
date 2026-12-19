@@ -136,6 +136,92 @@ describe("useNotes save status", () => {
     expect(result.current.saveStatusFor("a")).toBe("saved");
   });
 
+  it("reports saved, and stays saved, once the write that carried a mid-flight edit lands", async () => {
+    const store = new ControlledStore([mk("a")]);
+    const { result } = await ready(store);
+    act(() => result.current.updateNote("a", { body: "first" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_MS);
+    });
+    expect(result.current.saveStatusFor("a")).toBe("saving");
+
+    act(() => result.current.updateNote("a", { body: "second" }));
+    expect(result.current.saveStatusFor("a")).toBe("unsaved");
+    await settle(store, "resolve");
+    expect(result.current.saveStatusFor("a")).toBe("saving");
+    await settle(store, "resolve");
+    expect(result.current.saveStatusFor("a")).toBe("saved");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_MS * 2);
+    });
+    expect(store.puts.map((n) => n.body)).toEqual(["first", "second"]);
+    expect(result.current.saveStatusFor("a")).toBe("saved");
+  });
+
+  it("goes back to unsaved when the writer edits again after a save", async () => {
+    const store = new ControlledStore([mk("a")]);
+    const { result } = await ready(store);
+    act(() => result.current.updateNote("a", { body: "first" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_MS);
+    });
+    await settle(store, "resolve");
+    expect(result.current.saveStatusFor("a")).toBe("saved");
+
+    act(() => result.current.updateNote("a", { body: "again" }));
+
+    expect(result.current.saveStatusFor("a")).toBe("unsaved");
+  });
+
+  it("clears a failure as soon as the writer edits the note again", async () => {
+    const store = new ControlledStore([mk("a")]);
+    const { result } = await ready(store);
+    act(() => result.current.updateNote("a", { body: "first" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_MS);
+    });
+    await settle(store, "reject");
+    expect(result.current.saveStatusFor("a")).toBe("failed");
+
+    act(() => result.current.updateNote("a", { body: "second" }));
+
+    expect(result.current.saveStatusFor("a")).toBe("unsaved");
+  });
+
+  it("keeps failed when the retry fails too, and the text is still only on screen", async () => {
+    const store = new ControlledStore([mk("a")]);
+    const { result } = await ready(store);
+    act(() => result.current.updateNote("a", { body: "edited" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_MS);
+    });
+    await settle(store, "reject");
+
+    act(() => result.current.retrySave("a"));
+    expect(result.current.saveStatusFor("a")).toBe("saving");
+    await settle(store, "reject");
+
+    expect(result.current.saveStatusFor("a")).toBe("failed");
+    expect(result.current.notes.find((n) => n.id === "a")?.body).toBe("edited");
+  });
+
+  it("does not show a failure from the first workspace in the second", async () => {
+    const first = new ControlledStore([mk("a")]);
+    const second = new ControlledStore([mk("a")]);
+    const { result, rerender } = await ready(first);
+    act(() => result.current.updateNote("a", { body: "edited in first" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_MS);
+    });
+
+    rerender({ s: second });
+    await vi.waitFor(() => expect(result.current.status).toBe("ready"));
+    await settle(first, "reject");
+
+    expect(result.current.saveStatusFor("a")).toBeNull();
+  });
+
   it("sends a queued write to the store it was made in, not the one opened since", async () => {
     const first = new ControlledStore([mk("a")]);
     const second = new ControlledStore([mk("a")]);
