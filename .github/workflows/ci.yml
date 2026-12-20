@@ -100,11 +100,15 @@ jobs:
     # The editor benchmark's smoke tier (bench/editor/README.md). Informational:
     # not a required check and not a dependency of deploy, because a shared
     # runner can only catch regressions, never prove an absolute budget.
-    # Pinned to the image the CI baseline (bench/editor/baselines/smoke-ci.json)
-    # is recorded on by the bench-baselines workflow.
+    # The regression check compares against the base commit measured on this
+    # same runner, because hosted runners differ by more than the 20% limit
+    # from job to job. baselines/smoke-ci.json is only the fallback when the
+    # base commit has no harness.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -115,11 +119,41 @@ jobs:
         run: npm run build
       - name: Initial-route size against the recorded baseline (P7)
         run: npm run bench:bundle
+      # Measures the PR base (or, on main, the previous tip) with its own
+      # harness on this runner. Any failure here leaves no base report, and the
+      # next step falls back to the committed CI baseline.
+      - name: Smoke tier at the base commit, on this runner
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            BASE_SHA=$(git rev-parse HEAD^1)
+          fi
+          echo "Base commit: $BASE_SHA"
+          git worktree add "$RUNNER_TEMP/base" "$BASE_SHA"
+          cd "$RUNNER_TEMP/base"
+          if [ ! -f bench/editor/run.ts ]; then
+            echo "The base commit has no editor harness; using the committed CI baseline."
+            exit 0
+          fi
+          npm ci
+          npm run build
+          node bench/editor/run.ts --smoke --browser chromium \
+            --out "$RUNNER_TEMP/base-results" \
+            --record "$RUNNER_TEMP/bench-base.json"
       # Runs even when the size check failed, so one failure does not hide the
       # other; either failing step still fails the job.
-      - name: Smoke tier, compared with the CI baseline
+      - name: Smoke tier, compared with the base commit
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: npm run bench:editor:smoke -- --compare --browser chromium
+        run: |
+          if [ -f "$RUNNER_TEMP/bench-base.json" ]; then
+            npm run bench:editor:smoke -- --compare "$RUNNER_TEMP/bench-base.json" --browser chromium
+          else
+            echo "No same-runner base measurement; comparing with bench/editor/baselines/smoke-ci.json."
+            npm run bench:editor:smoke -- --compare --browser chromium
+          fi
       - uses: actions/upload-artifact@v7
         if: always()
         with:
