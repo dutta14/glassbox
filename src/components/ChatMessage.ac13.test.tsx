@@ -77,7 +77,7 @@ const renderChatMessage = (props: {
 
 const getSummaryButton = (container: HTMLElement): HTMLButtonElement => {
   // The reasoning disclosure summary is the only element in the tree with an
-  // aria-expanded attribute; other buttons (Open note, candidate rows) do not
+  // aria-expanded attribute; other buttons (Open source, candidate rows) do not
   // carry that state. This is precise and does not rely on tier-label text.
   const el = container.querySelector<HTMLButtonElement>(
     "button[aria-expanded]",

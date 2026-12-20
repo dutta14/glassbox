@@ -1,5 +1,5 @@
-import { createIndex, route } from "../../src/engine/router.ts";
-import { search, type TfIdfIndex } from "../../src/engine/tfidf.ts";
+import { createIndex, rankScoped, route } from "../../src/engine/router.ts";
+import type { TfIdfIndex } from "../../src/engine/tfidf.ts";
 import { COPY } from "../../src/engine/copy.ts";
 import type { Note, ScoredChunk } from "../../src/types.ts";
 
@@ -78,17 +78,24 @@ const listedNotes = (text: string, notes: readonly Note[]): Note[] => {
     .filter((n): n is Note => n !== undefined);
 };
 
-const LIST_EMPTY: readonly string[] = [COPY.recentEmpty];
-
 /**
  * The current engine, unchanged: `createIndex` then `route`, with a fixed
- * `now`. The selected passage is `answer.sources[0]`; a refusal is an answer
- * with no sources. The ranking is the engine's own `search` over the same
- * index to `rankDepth` chunks, so a supporting passage ranked below the five
- * that `route` shows is still visible as missed. The router's recent and tag
- * routes ("what did I write yesterday") answer with a list of titles: the
- * ranking is the listed notes in order, and the answer is the whole list,
- * each item cited by its title.
+ * `now`. The answer's `kind` decides how it is read, never its copy:
+ *
+ * - `passages`: the selected passage is `answer.sources[0]`.
+ * - `clarify-meaning`, `no-match`: nothing is presented as the answer, so
+ *   both are refusals. A clarification shows candidates for the reader to
+ *   choose between; it does not claim any of them answers the question.
+ * - `clarify-date`, `command`: nothing was searched. A refusal with no
+ *   ranking.
+ * - `list` ("what did I write yesterday", tag questions): the ranking is the
+ *   listed notes in order, and the answer is the whole list, each item cited
+ *   by its title.
+ *
+ * For the searched kinds, the ranking is the engine's own `rankScoped` over
+ * the same index and the same scope (date, tag, meaning terms) to
+ * `rankDepth` chunks, so a supporting passage ranked below the five that
+ * `route` judges is still visible as missed.
  */
 export const createTfidfRouterAdapter = (
   revision: string,
@@ -100,12 +107,14 @@ export const createTfidfRouterAdapter = (
   retrieve: (query, corpus, now) => {
     const index = indexFor(corpus.notes);
     const answer = route(query, [...corpus.notes], index, now);
-    const intent = answer.trace.intent;
+    const kind = answer.kind ?? "passages";
+    const request = answer.request;
 
-    if (intent === "recent" || intent === "tag") {
-      const listed = LIST_EMPTY.includes(answer.text)
-        ? []
-        : listedNotes(answer.text, corpus.notes);
+    if (kind === "list") {
+      const listed =
+        answer.text === COPY.recentEmpty
+          ? []
+          : listedNotes(answer.text, corpus.notes);
       return {
         ranked: listed.map((n) => ({
           noteId: n.id,
@@ -119,26 +128,31 @@ export const createTfidfRouterAdapter = (
           quote: n.title,
         })),
         refused: listed.length === 0,
-        route: intent,
+        route: kind,
       };
     }
 
-    if (intent !== "search") {
+    if (kind === "command" || kind === "clarify-date" || !request) {
       return {
         ranked: [],
         selected: null,
         listed: [],
         refused: true,
-        route: intent,
+        route: kind,
       };
     }
 
-    const ranked = search(index, query, corpus.rankDepth).map((c) => ({
+    const ranked = rankScoped(
+      request,
+      corpus.notes,
+      index,
+      corpus.rankDepth,
+    ).map((c) => ({
       noteId: c.noteId,
       chunkId: chunkIdOf(c),
       score: c.score,
     }));
-    const top = answer.sources[0];
+    const top = kind === "passages" ? answer.sources[0] : undefined;
     return {
       ranked,
       selected: top
@@ -146,7 +160,7 @@ export const createTfidfRouterAdapter = (
         : null,
       listed: [],
       refused: top === undefined,
-      route: intent,
+      route: kind,
     };
   },
 });

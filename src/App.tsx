@@ -18,7 +18,9 @@ import {
   type WorkspaceGate,
 } from "./hooks/useStorageBackend";
 import { useTheme } from "./hooks/useTheme";
-import { createIndex, route } from "./engine/router";
+import { createIndex, execute, route } from "./engine/router";
+import { systemClock } from "./engine/clock";
+import { commandRequest, type RequestScope } from "./engine/request";
 import type { TfIdfIndex } from "./engine/tfidf";
 import {
   notePath,
@@ -1166,12 +1168,8 @@ export const AppReady = ({
     return () => cancelAnimationFrame(raf);
   }, [pendingFocus, selectedNoteId, editing]);
 
-  const handleSubmit = useCallback(
-    (text: string) => {
-      /* An answer is computed for the workspace the question was asked in.
-         If another has been opened since, it is dropped, not shown. */
-      if (scope && guard && !guard.isCurrent(scope)) return;
-      const answer: Answer = route(text, notes, getIndex());
+  const appendAnswer = useCallback(
+    (text: string, answer: Answer) => {
       /* A draft mints a new conversation, anything else extends the open one.
          This used to need two refs to survive the gap between append setting
          the active id and a replace-navigate landing on an async hashchange.
@@ -1180,12 +1178,43 @@ export const AppReady = ({
       const wasDraft = activeConversationId === null;
       append(text, answer, wasDraft ? null : undefined);
     },
-    [activeConversationId, append, getIndex, notes, scope, guard],
+    [activeConversationId, append],
   );
 
+  const handleSubmit = useCallback(
+    (text: string, askScope?: RequestScope) => {
+      /* An answer is computed for the workspace the question was asked in.
+         If another has been opened since, it is dropped, not shown. */
+      if (scope && guard && !guard.isCurrent(scope)) return;
+      /* The clock is captured once here, so every date bound in one request
+         agrees, and the zone is the reader's own. */
+      const answer: Answer = route(
+        text,
+        notes,
+        getIndex(),
+        systemClock(),
+        askScope,
+      );
+      appendAnswer(text, answer);
+    },
+    [appendAnswer, getIndex, notes, scope, guard],
+  );
+
+  /* The Help control never goes through text parsing, so it works whatever
+     the input says and nothing typed can trigger it by accident. */
+  const handleHelp = useCallback(() => {
+    if (scope && guard && !guard.isCurrent(scope)) return;
+    const answer = execute(
+      commandRequest("help", COPY.helpAction),
+      notes,
+      getIndex(),
+    );
+    appendAnswer(COPY.helpAction, answer);
+  }, [appendAnswer, getIndex, notes, scope, guard]);
+
   const handleExamplePrompt = useCallback(
-    (text: string) => {
-      handleSubmit(text);
+    (text: string, askScope: RequestScope) => {
+      handleSubmit(text, askScope);
     },
     [handleSubmit],
   );
@@ -1195,6 +1224,7 @@ export const AppReady = ({
       messages={messages}
       notes={notes}
       onSubmit={handleSubmit}
+      onHelp={handleHelp}
       onJumpToNote={handleJumpToNote}
       onExamplePrompt={handleExamplePrompt}
       isFirstAssistantMessage={isFirstAssistantMessage}

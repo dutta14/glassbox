@@ -83,3 +83,12 @@
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* States what is answering, so nobody mistakes a keyword match for a model's
+   reply. Quiet, because it is true of every answer and need not compete. */
+.composer__footer {
+  margin: var(--space-2) 0 0;
+  text-align: center;
+  font-size: var(--fs-xs);
+  color: var(--color-text-muted);
+}

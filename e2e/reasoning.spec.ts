@@ -71,16 +71,11 @@ const reopenThread = async (page: Page, title: string) => {
 };
 
 /**
- * The disclosure summary is named by its confidence line ("High confidence ·
- * from Sourdough starter · 1 of 1 passages"), so match on that rather than on
- * a label it does not have.
+ * Every disclosure summary is named "Why these appeared". Exact, so a
+ * candidate row inside an expanded panel is never counted as a panel.
  */
 const reasoningPanels = (page: Page) =>
-  page.getByRole("button", {
-    // Anchored: an expanded panel also contains "Open source note ... high
-    // confidence ...", which an unanchored match would count as a panel.
-    name: /^(High|Medium|Low) confidence|^No match/,
-  });
+  page.getByRole("button", { name: "Why these appeared", exact: true });
 
 test("the first answer of the session expands its reasoning, later ones do not", async ({
   page,

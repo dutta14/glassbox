@@ -424,7 +424,7 @@ describe("asking a question leaves the address bar alone (AC 7)", () => {
     });
     const panel = within(transcript)
       .getAllByRole("button")
-      .find((b) => /confidence|No match/i.test(b.textContent ?? ""));
+      .find((b) => /Why these appeared/.test(b.textContent ?? ""));
     expect(panel).toBeTruthy();
     expect(panel?.getAttribute("aria-expanded")).toBe("true");
   });

@@ -2,16 +2,76 @@
 export const COPY = {
   greeting: "Hi. Ask me something you've written about.",
 
+  /* Every example here has to do what it says. "postgres recently" is in the
+     list because a topic and a date now combine; before, the date won and the
+     topic was dropped. */
   help:
-    'I can find passages in your notes. Try: "what did I write about postgres", ' +
-    '"how many notes do I have", "what did I write last week", or "show me #work notes". ' +
-    "I only quote what you wrote. If it is not in your notes, I will say so.",
+    'I can find passages in your notes that share your words. Try: "what did I write about postgres", ' +
+    '"postgres recently", "what did I write last week", "show me #work notes", or "how many notes do I have". ' +
+    "Dates I understand: today, yesterday, this week, last week, this month, last month, recently, or a month and year. " +
+    "I only quote what you wrote. If nothing matches, I will say so.",
 
   unknown:
     'I did not understand that. Try rephrasing, or type "help" to see what I can do.',
 
+  /* Reports what the search found, not what the archive holds. A keyword
+     search that finds nothing is not proof the reader never wrote about it,
+     so this names the scope and offers the two ways to widen it. */
   notFound:
-    "I could not find this in your notes. Try different words, or check that you wrote about this.",
+    "No matching passages found in this scope. Try different wording or change the filters.",
+
+  /* "Matching", not "Your answer". A passage that shares the question's words
+     can still answer a different question, and calling it the answer would be
+     claiming something term overlap cannot establish. */
+  matchingPassages: "Matching passages",
+  clarificationNeeded: "clarification needed",
+  clarifyHeading: "Which meaning did you intend?",
+  clarifyBody:
+    "These passages share your words. None is presented as an answer to your question.",
+  /* Names the date words that work, so the reader can fix the question in one
+     go instead of guessing. */
+  clarifyDateFuture: (phrase: string) =>
+    `That range is in the future, so no note is dated "${phrase}" yet. Try dates up to today, or clear From and To.`,
+  clarifyDateInverted:
+    "From is after To, so no day is in that range. Swap the two dates, or clear one.",
+  clarifyDate: (phrase: string) =>
+    `I can't tell which dates "${phrase}" means. Try today, yesterday, this week, last week, this month, recently, or set From and To.`,
+
+  /* The disclosure. Matched terms, provenance and limitations are separate
+     because they answer separate questions: why did this appear, where is it
+     from, and what can this search not know. */
+  whyTheseAppeared: "Why these appeared",
+  keywordDisclaimer:
+    "Match strength reflects shared terms, not factual correctness.",
+  poolLimit: "Keyword pool: top 5 candidates.",
+  authorshipLimit:
+    "Authorship isn't recorded for these notes; notes tagged ai-generated are excluded.",
+  dateLimit: (interval: string, timeZone: string) =>
+    `Dates: ${interval}, by the day each note was created, to the day, in ${timeZone}. Notes without a readable date are left out.`,
+  /* Qualitative on purpose. The old labels said "confidence" and showed a
+     score out of 1.00, which reads as a calibrated probability. These say
+     what was measured: how many of your words, and how distinctive. */
+  matchStrong: "Strong term match",
+  matchPartial: "Partial term match",
+  matchWeak: "Weak term match",
+  sharesWords: (n: number, m: number) =>
+    `Shares ${n} of ${m} ${m === 1 ? "word" : "words"}`,
+  rejectedCoverage: "Too few of your words",
+  setAside: "Set aside",
+
+  searchAgain: "Search again",
+  searchThisMeaning: "Search this meaning",
+  openSource: "Open source",
+  helpAction: "Help",
+  engineFooter: "Keyword search · no model enabled",
+
+  /* The scope bar above the input. */
+  scopeRegion: "Search scope",
+  scopeDates: "Dates",
+  scopeFrom: "From",
+  scopeTo: "To",
+  scopeMeaning: (terms: string) => `Meaning: ${terms}`,
+  removeScope: (label: string) => `Remove ${label}`,
 
   count: (n: number) => `You have ${n} notes.`,
   countOne: "You have 1 note.",
@@ -166,7 +226,7 @@ export const COPY = {
   },
   /* Stated as a limit, not a boast. It is the reason to trust the answer and
      the reason it will sometimes refuse, and both come from the same fact. */
-  archiveContract: "Every answer is a passage you wrote, quoted exactly.",
+  archiveContract: "Every passage shown is one you wrote, quoted exactly.",
 
   storageUnavailable:
     "Your browser is not saving data. Notes and questions will disappear when you close this tab.",
@@ -181,8 +241,6 @@ export const COPY = {
   placeholderChat: "Ask something",
   placeholderChatEmpty: "Add a note first",
 
-  tooltipConfidence:
-    "How closely the passage matched your question. 1.00 is a perfect match.",
   tooltipIntent: "The kind of question I thought you were asking.",
   tooltipTerms:
     "Your question after removing common words and reducing to word stems.",

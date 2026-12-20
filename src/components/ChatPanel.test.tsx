@@ -138,6 +138,7 @@ describe("ChatPanel — empty state", () => {
     expect(onExamplePrompt).toHaveBeenCalledTimes(1);
     expect(onExamplePrompt).toHaveBeenCalledWith(
       "What did I write about postgres?",
+      { from: null, to: null, contextTerms: [] },
     );
   });
 });

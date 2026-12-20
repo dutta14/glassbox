@@ -213,3 +213,109 @@ Add and replace these strings. Keep the voice of the existing comments, which ex
 - `npm run check`, `npm run build`, `npm run test:e2e` (or the repo's e2e command) and Storybook build must pass. Stories are updated for the new states.
 - Existing behaviour of reading, writing, collections and saved conversations is unchanged (criterion 10).
 - Append `## Build notes` covering the deviations, the date basis chosen and why, the ambiguity heuristic's measured effect, and the AI 02 deltas.
+
+## Build notes
+
+### Date basis: `created`
+
+The notes rail groups by `createdAt` (`src/utils/groupByYear.ts`), so the Ask pane's dates agree with what the reader sees in the rail. `updatedAt` also moves on every edit, so a note written last year and fixed today would count as "recently", which is not what the reader means. `DATE_BASIS = "created"` is declared once in `request.ts`, and every date limitation names it ("by the day each note was created").
+
+### Deviations, with reasons
+
+1. **The end is capped at the captured instant, inclusive.** Every interval is still half open, but its end is capped at `now + 1 ms` (`ceilingOf`) rather than at `now`. With `[from, now)`, a note saved at the same millisecond as the question was missing from "what did I write today". AI 02 case q081 caught this: its only note is stamped exactly at the bench's `now`. Anything dated even 1 ms later is still excluded, and a test pins both sides. An open-ended From filter gets the same cap, so "From Mar 1" never admits future-dated notes.
+2. **"last month" is the previous calendar month**, as this contract specifies under supported phrases. The AI 02 fixture labels it as "the 30 days before now" (q030). I kept the contract's meaning. See q030 below for the cost.
+3. **Ambiguous phrases only count at the end of a sentence.** "earlier", "before" and "last time" become `clarify-date` only when they end the question. In mid-sentence they are ordinary words ("what did I decide before the move"), and treating them as dates would turn ordinary searches into clarifications.
+4. **`last <x>` is limited to time words.** `last night`, `last year`, seasons, weekdays and months are unsupported, so they give `clarify-date`. Other uses, such as "last time" (ambiguous, above) or "the last chapter", are left alone.
+5. **`Month YYYY` is supported** ("in May 2025" covers the whole calendar month). A month without a year ("in May") is still `clarify-date`, as specified.
+6. **`decide(results)` takes no request.** The gate never reads the request, so the parameter would have been unused.
+7. **"Why these appeared" sits below the passages, following the mockup.** It used to sit above the quoted text. `ChatMessage.order.test.tsx` was updated on purpose to match.
+8. **`trace.reason` and the intent pill are no longer rendered.** The reason string described the engine's routing ("quoted the highest scoring passage"). It overlapped with the new matched-terms, provenance and limitations sections and implied a judgment of support. The data is still persisted in the trace.
+9. **Removing a phrase's date chip doesn't run anything.** It puts the question back in the input without its date phrase (topic and `#tag`), focused, so the reader chooses when to ask again. This follows the "Search again restores" pattern and avoids replacing the answer being read.
+10. **Scope changes apply to the next question.** From/To and chip removals don't rerun. The one exception is Search this meaning, which reruns as specified. Changing a date field therefore never replaces the answer on screen while the reader is typing.
+11. **Search this meaning appears only on clarify-meaning cards.** On a `passages` answer there is no choice of meaning to make.
+12. **A why-question rerun through Search this meaning still clarifies.** Rule (a) holds for every why-question, so the rerun narrows the candidates to the chosen meaning but doesn't turn them into an answer. This follows the spec: "Neither action converts an uncertain match into a supported answer automatically". The e2e test asserts the narrowed single card.
+13. **`QuotedSource.tsx`/`.css` were deleted.** `CandidateCard` replaces them for both passages and clarify.
+14. **Cards and provenance show dates with the year** ("Jan 10, 2026"). The archive spans years, so "Jan 10" alone is ambiguous.
+15. **Candidate rows in "Candidates checked" are named by their visible text** rather than by an `aria-label`. The new Storybook a11y gate flagged the old pattern under WCAG 2.5.3 Label in Name (`label-content-name-mismatch`): the label omitted the visible snippet.
+16. **Display helpers moved to `src/utils/answerView.ts`.** These are `decisionsOf`, `shownOf`, `verdictOf` and `MATCH_LABEL`. Component files now export only components, so no new `only-export-components` lint warnings are added.
+
+### The ambiguity heuristic, measured (AI 02 dev, 80 cases)
+
+11 cases now give `clarify-meaning`:
+
+- **Rule (a), explanation questions:** q001, q003 and q061, all three answerable.
+  - Before, q001 and q003 were **false answers** in substance: they quoted the neighbour's parcel note `n-parcel-kestrel`, labelled "Wrong selected passage".
+  - q061 quoted the right note (`n-car-mot`, rank 1).
+  - All three are now counted as false refusals. That is the intended trade: term overlap cannot establish a reason, so the reader is shown the candidates instead.
+- **Rule (b), tie with identical matched terms:** 8 cases.
+  - 5 are ambiguous: q010, q026, q052, q110 and q111. "Ambiguous answered" goes from 12/12 to 7/12; these are reported for review, with no direction.
+  - 3 are unanswerable: q031, q059 and q066, which were all false answers before.
+  - **It never fired on an answerable case.**
+
+### AI 02 deltas (dev only, comparator `tfidf-d70c4eb-20261220-dev`)
+
+| Metric                       | Before        | After         | Δ                        |
+| ---------------------------- | ------------- | ------------- | ------------------------ |
+| Recall@5                     | 0.762 (32/42) | 0.738 (31/42) | −1 case (q086)           |
+| Mean reciprocal rank         | 0.639         | 0.682         | +0.043                   |
+| False-answer rate            | 0.654 (17/26) | 0.423 (11/26) | −6 false answers         |
+| False-refusal rate           | 0.333 (14/42) | 0.452 (19/42) | +5 refusals              |
+| Ambiguous questions answered | 1.000 (12/12) | 0.583 (7/12)  | −5 (now clarify)         |
+| Valid citations              | 1.000 (57/57) | 1.000 (41/41) | fewer answers, all valid |
+| Supported answers            | Not evaluated | Not evaluated | no adjudications         |
+
+Gate rows:
+
+- **No new false answer: Pass** (0 new across 26 unanswerable cases).
+- Supported-cases-retained: **Not evaluated**, unchanged from baseline, because none of the comparator's 23 candidates is adjudicated.
+- The gate exits 2, as it did at baseline.
+
+Every changed case:
+
+- **False answers removed (6):**
+  - q031, q059, q066 → clarify-meaning (rule b);
+  - q051 "in May" → clarify-date, because a month without a year is unsupported;
+  - q084 "today about the allotment" and q085 "yesterday about Juno" → no-match. The date now scopes the search, and the topic is kept. Before, the topic was dropped and every note from that day was listed.
+- **New false refusals (5):**
+  - q001, q003, q061: rule (a), above.
+  - q023 "whats been happening with the boiler lately": the date scope is right and `n-boiler-2026` ranks 1, up from 3. The query's content terms are `what` (from the apostrophe-less "whats"), `happen` and `boiler`, so coverage is 1/3, below the unchanged 0.5 gate. Before, "lately" dropped the topic and listed recent notes.
+  - q086 "What did I write about Hettie recently?": the 30-day scope contains `n-hettie-dinner`, but the unchanged tokenizer stems "Hettie's" to `hetty` and "Hettie" to `hettie`, so nothing in scope matches. Before, the topic was dropped and the list happened to include the note. This is the Recall@5 loss and a tokenizer limitation, left for a later step because the tokenizer must not change here.
+- **Changed, still refused:** q030 "anything new … in the last month". "Last month" is February 2026 (deviation 2), and no Tidewatch note was created then. Before, it was refused with the supporting note at rank 9. A 30-day reading would have found `n-tidewatch-pellmoor` (Mar 3).
+- **Improved ranking, still answered:**
+  - q022 "recently about the boiler pressure": now selects `n-boiler-2026` (grade 2, rank 1). Before, it selected `n-boiler-2025` (grade 1, rank 2).
+  - q082 "yesterday" and q083 "last week": these are lists, and the grade-2 note moved to rank 1 (from 2 and 4), because the list is now exactly the calendar interval.
+- **Ambiguous, now clarify (5):** q010, q026, q052, q110, q111 (rule b). They remain "Needs human judgment".
+
+No baseline was recorded, and the held-out partition was not read.
+
+### Verification
+
+- `npm run check`: lint (no new warnings), prettier, `tsc -b`, and 1761 unit tests in 126 files (1738 before the review fixes).
+- `npm run build` and `npm run build-storybook` pass.
+- `npm run test:storybook`: 36 stories, a11y gate on.
+- `npx playwright test`: 67 tests. No visual snapshot changed, because the existing baselines cover the editor, favicon and rail and none captures the Ask pane.
+- Port 5199 was held by an unrelated local app, so e2e ran through a throwaway config on port 5299 that was deleted afterwards.
+
+### Review fixes
+
+1. **Days that begin after a midnight gap.** In zones where DST starts at midnight (America/Santiago 2026-09-06, America/Havana 2026-03-08, Atlantic/Azores, Asia/Beirut), local midnight does not exist. `localMidnight`'s second pass landed on 23:00 of the previous day. That made "today" empty and "yesterday" two days long.
+   - The fix: it now tries each offset candidate and returns the earliest instant on the target date whose previous millisecond falls on an earlier date. If no candidate qualifies, it binary-searches for the first instant after the gap.
+   - Tests: fixtures in `clock.test.ts`, plus five router cases in `router.scope.test.ts` (Santiago today and yesterday, on and after the transition day; Havana today and yesterday). These fail against the old code.
+2. **Legacy saved answers.** Old answers stored the whole top-5 pool in `sources`, including gate failures and repeats of the same note.
+   - For answers without a `kind`, `answerView.shownOf` now shows only sources that pass `GATE`, the first per note, at most 3.
+   - If none pass, the answer renders as its saved text, with no "Matching passages".
+   - Tests: a 5-source legacy fixture in `ChatMessage.kinds.test.tsx`.
+3. **Example prompts keep the visible scope.** `ChatPanel` now calls `onExamplePrompt(text, askScope)`, and `App` passes that scope to `handleSubmit`. A test in `ChatPanel.scope.test.tsx` sets From, clicks an example, and checks the scope that was submitted.
+4. **Ranges with no day to search.** These now produce `clarify-date` instead of an inverted interval with a misleading label. `DateProblem.reason` gains two values:
+   - `"future"`: a month-year phrase, or a From date, that starts at or after the captured now once capped;
+   - `"inverted"`: From is after To. This is checked in `filterBounds`, and a filter still wins over any phrase.
+   - New copy: `COPY.clarifyDateFuture(phrase)` ("That range is in the future, so no note is dated "March 2027" yet. Try dates up to today, or clear From and To.") and `COPY.clarifyDateInverted` ("From is after To, so no day is in that range. Swap the two dates, or clear one.").
+   - Labels now carry the year when a range crosses years or is not in the year of the captured now. `formatLocalDay` takes a `withYear` flag, and `scopeLabel` now takes the `Clock` instead of only the time zone.
+   - Tests: in `request.test.ts` and `router.scope.test.ts`.
+5. **"Last month" stays the previous calendar month** (deviation 2). AI 02 fixture q030 assumes a rolling 30 days, which is why it is still refused. If the fixture is meant to define the product, that is a decision for the eval owner, not a silent change here.
+
+**Re-run after the fixes:**
+
+- `npm run eval:retrieval` (dev): every metric is identical to the run above, and all 80 cases have the same outcomes, with 0 changes. The eval runs in UTC, with no midnight-gap days, no From/To filters, and no future month-year questions, so none of the fixes reach it.
+- Checks: `npm run check` (1761 tests), `npm run build`, `npm run build-storybook`, `npm run test:storybook` (36), and `npx playwright test` (67, no snapshot changes) all pass.
+- Two timing-sensitive App tests failed once under full-suite load and passed alone and on the re-run: the keyboard-only workspace test, and "shows nothing of the first workspace once the second is open".

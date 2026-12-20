@@ -1,34 +1,42 @@
 import { useCallback, useId, useRef, useState } from "react";
-import type { Answer } from "../types";
+import type { Answer, Note } from "../types";
 import { displayTerms, stem } from "../engine/tokenize";
-import { tierFor, type ConfidenceTier } from "../engine/router";
+import { COPY } from "../engine/copy";
+import { decisionsOf, shownOf } from "../utils/answerView";
 import { CandidateRow } from "./CandidateRow";
 import "../styles/ReasoningDisclosure.css";
 
 interface ReasoningDisclosureProps {
   answer: Answer;
   userQuery: string | null;
+  notes: Note[];
   onOpenCandidate: (noteId: string) => void;
   defaultExpanded?: boolean;
 }
 
-const TIER_LABEL: Record<ConfidenceTier, string> = {
-  high: "High confidence",
-  medium: "Medium confidence",
-  low: "Low confidence",
-};
+/* Saved answers from before limitations were recorded still get them: they
+   were true of every answer this engine has ever given. */
+const LEGACY_LIMITATIONS = [
+  COPY.keywordDisclaimer,
+  COPY.poolLimit,
+  COPY.authorshipLimit,
+];
 
-const TITLE_MAX = 32;
-
-const truncateTitle = (title: string): string => {
-  const clean = title.trim() || "Untitled note";
-  if (clean.length <= TITLE_MAX) return clean;
-  return `${clean.slice(0, TITLE_MAX - 1)}…`;
+const formatDate = (iso?: string): string => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 };
 
 export const ReasoningDisclosure = ({
   answer,
   userQuery,
+  notes,
   onOpenCandidate,
   defaultExpanded = false,
 }: ReasoningDisclosureProps) => {
@@ -49,16 +57,6 @@ export const ReasoningDisclosure = ({
     [],
   );
 
-  const topSource = answer.sources[0];
-  const isRefusal = topSource === undefined;
-  const tier: ConfidenceTier | "refused" = isRefusal
-    ? "refused"
-    : tierFor(topSource);
-  const m = answer.trace.candidatesConsidered;
-  const n = answer.sources.length;
-
-  const displayed = userQuery ? displayTerms(userQuery) : [];
-
   return (
     <div className="reason">
       <button
@@ -68,64 +66,16 @@ export const ReasoningDisclosure = ({
         aria-expanded={expanded}
         aria-controls={panelId}
         onClick={toggle}
-        data-tier={tier}
       >
         <span className="reason__chevron" aria-hidden="true" />
-        <span
-          className={`reason__dot${
-            tier === "refused" ? " reason__dot--ring" : ""
-          }`}
-          data-tier={tier}
-          aria-hidden="true"
-        />
-        <span className="reason__label">
-          {isRefusal ? "No match" : TIER_LABEL[tier as ConfidenceTier]}
-        </span>
-        {isRefusal ? (
-          m > 0 ? (
-            <>
-              <span className="reason__sep" aria-hidden="true">
-                ·
-              </span>
-              <span className="reason__meta-text">
-                nothing in your notes covered this
-              </span>
-              <span className="reason__sep" aria-hidden="true">
-                ·
-              </span>
-              <span className="reason__meta-text">{m} passages searched</span>
-            </>
-          ) : (
-            <>
-              <span className="reason__sep" aria-hidden="true">
-                ·
-              </span>
-              <span className="reason__meta-text">you have no notes yet</span>
-            </>
-          )
-        ) : (
-          <>
-            <span className="reason__sep" aria-hidden="true">
-              ·
-            </span>
-            <span className="reason__source">
-              from {truncateTitle(topSource.noteTitle)}
-            </span>
-            <span className="reason__sep" aria-hidden="true">
-              ·
-            </span>
-            <span className="reason__meta-text">
-              {n} of {m} passages
-            </span>
-          </>
-        )}
+        <span className="reason__label">{COPY.whyTheseAppeared}</span>
       </button>
 
       <div className="reason__panel-wrap" data-expanded={expanded}>
         <div
           id={panelId}
           role="group"
-          aria-label="Reasoning for this answer"
+          aria-label={COPY.whyTheseAppeared}
           aria-live="off"
           aria-hidden={!expanded}
           inert={!expanded}
@@ -134,8 +84,8 @@ export const ReasoningDisclosure = ({
         >
           <ReasoningPanelContent
             answer={answer}
-            displayed={displayed}
-            isRefusal={isRefusal}
+            userQuery={userQuery}
+            notes={notes}
             onOpenCandidate={onOpenCandidate}
           />
         </div>
@@ -146,59 +96,105 @@ export const ReasoningDisclosure = ({
 
 interface ReasoningPanelContentProps {
   answer: Answer;
-  displayed: string[];
-  isRefusal: boolean;
+  userQuery: string | null;
+  notes: Note[];
   onOpenCandidate: (noteId: string) => void;
 }
 
+/* Three questions, kept apart because they have different answers: why did
+   these appear, where are they from, and what can this search not know. */
 const ReasoningPanelContent = ({
   answer,
-  displayed,
-  isRefusal,
+  userQuery,
+  notes,
   onOpenCandidate,
 }: ReasoningPanelContentProps) => {
   const terms = answer.trace.queryTerms;
-  const results = answer.trace.results;
-  const topScore = results[0]?.score ?? 1;
+  const decisions = decisionsOf(answer);
+  const shown = shownOf(answer);
+  const limitations = Array.isArray(answer.limitations)
+    ? answer.limitations
+    : LEGACY_LIMITATIONS;
+
+  const words = [
+    ...(userQuery ? displayTerms(userQuery) : []),
+    ...(answer.request?.contextTerms ?? []),
+  ];
+  const wordFor = new Map<string, string>();
+  for (const w of words) if (!wordFor.has(stem(w))) wordFor.set(stem(w), w);
+  const shared = [...new Set(shown.flatMap((c) => c.matchedTerms))].map(
+    (s) => wordFor.get(s) ?? s,
+  );
 
   return (
     <div className="reason__card">
-      <dl className="reason__meta">
-        <div className="reason__row">
-          <dt>Intent</dt>
-          <dd>
-            <span className="reason__pill">{answer.trace.intent}</span>
-          </dd>
-        </div>
-        <div className="reason__row">
-          <dt>Terms</dt>
-          <dd className="reason__terms">{termChips(displayed, terms)}</dd>
-        </div>
-      </dl>
+      <section className="reason__section">
+        <h3 className="reason__section-title">Matched terms</h3>
+        <dl className="reason__meta">
+          <div className="reason__row">
+            <dt>Your words</dt>
+            <dd className="reason__terms">{termChips(words, terms)}</dd>
+          </div>
+          <div className="reason__row">
+            <dt>Shared terms</dt>
+            <dd>
+              {shared.length > 0 ? (
+                shared.join(", ")
+              ) : (
+                <span className="reason__value-muted">
+                  None in the passages shown.
+                </span>
+              )}
+            </dd>
+          </div>
+        </dl>
+      </section>
 
-      {results.length > 0 && (
-        <section className="reason__ranked" aria-label="Ranked passages">
-          <h3 className="reason__ranked-title">Ranked passages</h3>
+      <section className="reason__section">
+        <h3 className="reason__section-title">Source provenance</h3>
+        {shown.length > 0 ? (
+          <ul className="reason__list">
+            {shown.map((c) => {
+              const note = notes.find((n) => n.id === c.noteId);
+              const date = formatDate(note?.createdAt);
+              return (
+                <li key={`${c.noteId}-${c.position}`}>
+                  {c.noteTitle.trim() || COPY.untitled}
+                  {" · "}
+                  {date ? `created ${date}` : "creation date unknown"}
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="reason__value-muted">No passage was shown.</p>
+        )}
+      </section>
+
+      <section className="reason__section">
+        <h3 className="reason__section-title">Known limitations</h3>
+        <ul className="reason__list">
+          {limitations.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      </section>
+
+      {decisions.length > 0 && (
+        <section className="reason__section">
+          <h3 className="reason__section-title">Candidates checked</h3>
           <ol className="reason__ranked-list">
-            {results.slice(0, 5).map((candidate, i) => (
+            {decisions.map((d) => (
               <CandidateRow
-                key={`${candidate.noteId}-${candidate.position}-${i}`}
-                candidate={candidate}
-                rank={i + 1}
-                topScore={topScore}
-                onOpen={() => onOpenCandidate(candidate.noteId)}
+                key={`${d.chunk.noteId}-${d.chunk.position}-${d.rank}`}
+                decision={d}
+                totalTerms={terms.length}
+                onOpen={() => onOpenCandidate(d.chunk.noteId)}
               />
             ))}
           </ol>
         </section>
       )}
-
-      <div className="reason__why">
-        <h3 className="reason__why-title">
-          {isRefusal ? "Why nothing matched" : "Why this ranking"}
-        </h3>
-        <p className="reason__why-text">{answer.trace.reason}</p>
-      </div>
     </div>
   );
 };

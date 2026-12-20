@@ -64,6 +64,21 @@ Every case gets one failure label, with a reason and the case id and category. N
 | Missed supporting passage | a grade-2 note was ranked, but below the top five, and was not selected                                                                                                                                |
 | Needs human judgment      | an ambiguous question, or an answer whose support has not been adjudicated; a list answer's reason says "list answer: support needs a human"                                                           |
 
+### Result kinds
+
+The engine labels every answer with a `kind` (AI 01, issue #39), and the adapter reads that, never the copy:
+
+| `kind`            | Read as                                                                              | Ranking                               |
+| ----------------- | ------------------------------------------------------------------------------------ | ------------------------------------- |
+| `passages`        | an answer; the selected passage is `sources[0]`                                      | `rankScoped` over the request's scope |
+| `clarify-meaning` | a refusal: candidates are shown for the reader to choose between, none is the answer | `rankScoped` over the request's scope |
+| `no-match`        | a refusal                                                                            | `rankScoped` over the request's scope |
+| `clarify-date`    | a refusal; the date phrase could not be read, so nothing was searched                | none                                  |
+| `command`         | a refusal (help, greeting, count)                                                    | none                                  |
+| `list`            | a list answer, below                                                                 | the listed notes in order             |
+
+The ranking uses the same scope the engine searched (date window, tag, meaning terms), filtered before the top-k cut, so a date word narrows the ranking instead of being searched for as a word. The route name in a report is the `kind`.
+
 ### List answers
 
 The router answers "what did I write yesterday" and tag questions with a list of note titles, not a passage. The adapter returns the whole list (`listed`), and the evaluation treats it as one answer:

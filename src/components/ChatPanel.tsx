@@ -1,17 +1,23 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useScrollFades } from "../hooks/useScrollFades";
 import type { ChatMessage as ChatMessageType, Note } from "../types";
 import { ChatMessage } from "./ChatMessage";
-import { ChatInput } from "./ChatInput";
+import { ChatInput, type ChatInputHandle } from "./ChatInput";
+import { AskScope, type ScopeChip } from "./AskScope";
 import { COPY } from "../engine/copy";
+import { systemClock } from "../engine/clock";
+import { EMPTY_SCOPE, scopeLabel, type RequestScope } from "../engine/request";
 import "../styles/ChatPanel.css";
 
 interface ChatPanelProps {
   messages: ChatMessageType[];
   notes: Note[];
-  onSubmit: (text: string) => void;
+  onSubmit: (text: string, scope: RequestScope) => void;
+  /** The Help control. Dispatches the help command without parsing text. */
+  onHelp?: () => void;
   onJumpToNote: (noteId: string) => void;
-  onExamplePrompt: (text: string) => void;
+  /** Runs an example question within the scope the bar shows, like typing it. */
+  onExamplePrompt: (text: string, scope: RequestScope) => void;
   isFirstAssistantMessage: (id: string) => boolean;
 }
 
@@ -30,11 +36,19 @@ export const ChatPanel = ({
   messages,
   notes,
   onSubmit,
+  onHelp,
   onJumpToNote,
   onExamplePrompt,
   isFirstAssistantMessage,
 }: ChatPanelProps) => {
   const logRef = useRef<HTMLOListElement>(null);
+  const inputRef = useRef<ChatInputHandle>(null);
+  /* Scope lives for this pane session only. Each answer stores the request it
+     ran, so a saved conversation still shows what it was scoped to. */
+  const [askScope, setAskScope] = useState<RequestScope>(EMPTY_SCOPE);
+  const [dismissedPhraseFor, setDismissedPhraseFor] = useState<string | null>(
+    null,
+  );
   const hasNotes = notes.length > 0;
 
   /* Years come from the notes themselves rather than a stored "since", so a
@@ -77,19 +91,87 @@ export const ChatPanel = ({
     return map;
   }, [messages]);
 
-  const latestAssistantAnnouncement = useMemo(() => {
+  const latestAssistant = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
-      const m = messages[i];
-      if (m.role !== "assistant") continue;
-      const source = m.answer?.sources[0];
-      if (source) {
-        const title = source.noteTitle.trim() || "untitled note";
-        return `Answer from ${title}. ${source.text}`;
-      }
-      return m.text;
+      if (messages[i].role === "assistant") return messages[i];
     }
-    return "";
+    return null;
   }, [messages]);
+
+  /* One polite region for the pane, worded by result kind so a screen reader
+     hears whether it got passages, a question back, or nothing. */
+  const latestAssistantAnnouncement = useMemo(() => {
+    if (!latestAssistant) return "";
+    const answer = latestAssistant.answer;
+    if (answer?.kind === "clarify-meaning") {
+      const n = new Set(
+        (answer.decisions ?? [])
+          .filter((d) => d.eligible)
+          .map((d) => d.chunk.noteId),
+      ).size;
+      return `${COPY.clarifyHeading} ${Math.min(n, 3)} passages share your words.`;
+    }
+    const source = answer?.sources[0];
+    if (source) {
+      const title = source.noteTitle.trim() || "untitled note";
+      return `${COPY.matchingPassages} from ${title}. ${source.text}`;
+    }
+    return latestAssistant.text;
+  }, [latestAssistant]);
+
+  const submit = useCallback(
+    (text: string) => onSubmit(text, askScope),
+    [onSubmit, askScope],
+  );
+
+  const searchAgain = useCallback((raw: string) => {
+    inputRef.current?.restore(raw);
+  }, []);
+
+  const searchMeaning = useCallback(
+    (raw: string, terms: string[]) => {
+      const next = { ...askScope, contextTerms: terms };
+      setAskScope(next);
+      onSubmit(raw, next);
+      inputRef.current?.focus();
+    },
+    [askScope, onSubmit],
+  );
+
+  const focusInput = useCallback(() => inputRef.current?.focus(), []);
+
+  /* The date chip shows a From/To filter when one is set. Otherwise it shows
+     the interval the last question's own date phrase resolved to, so the
+     reader can see which dates "recently" meant. Removing that one puts the
+     question back without its date, ready to run wider. */
+  const dateChip = useMemo((): ScopeChip | null => {
+    const filter = scopeLabel(askScope, systemClock());
+    if (filter)
+      return {
+        label: filter,
+        onRemove: () => setAskScope((s) => ({ ...s, from: null, to: null })),
+      };
+    const answer = latestAssistant?.answer;
+    const request = answer?.request;
+    if (
+      !latestAssistant ||
+      latestAssistant.id === dismissedPhraseFor ||
+      request?.date?.source !== "phrase" ||
+      typeof answer?.interval !== "string"
+    )
+      return null;
+    const id = latestAssistant.id;
+    const withoutDate = [request.topic, request.tag ? `#${request.tag}` : ""]
+      .filter(Boolean)
+      .join(" ");
+    return {
+      label: answer.interval,
+      onRemove: () => {
+        setDismissedPhraseFor(id);
+        inputRef.current?.restore(withoutDate);
+      },
+    };
+  }, [askScope, latestAssistant, dismissedPhraseFor]);
 
   return (
     <section
@@ -113,7 +195,7 @@ export const ChatPanel = ({
                   key={prompt}
                   type="button"
                   className="chat__example"
-                  onClick={() => onExamplePrompt(prompt)}
+                  onClick={() => onExamplePrompt(prompt, askScope)}
                 >
                   {prompt}
                 </button>
@@ -136,6 +218,9 @@ export const ChatPanel = ({
                 userQuery={priorUserByMessageId.get(message.id) ?? null}
                 notes={notes}
                 onJumpToNote={onJumpToNote}
+                onSearchAgain={searchAgain}
+                onSearchMeaning={searchMeaning}
+                onHelp={onHelp}
                 defaultReasoningExpanded={
                   message.role === "assistant" &&
                   isFirstAssistantMessage(message.id)
@@ -149,7 +234,20 @@ export const ChatPanel = ({
         </>
       )}
 
-      <ChatInput disabled={!hasNotes} onSubmit={onSubmit} />
+      <ChatInput ref={inputRef} disabled={!hasNotes} onSubmit={submit}>
+        <AskScope
+          dateChip={dateChip}
+          meaningTerms={askScope.contextTerms}
+          onRemoveMeaning={() =>
+            setAskScope((s) => ({ ...s, contextTerms: [] }))
+          }
+          from={askScope.from}
+          to={askScope.to}
+          onChangeDates={(from, to) => setAskScope((s) => ({ ...s, from, to }))}
+          onFocusInput={focusInput}
+          disabled={!hasNotes}
+        />
+      </ChatInput>
     </section>
   );
 };

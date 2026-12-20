@@ -1,22 +1,17 @@
-import type { ScoredChunk } from "../types";
-import { tierFor, type ConfidenceTier } from "../engine/router";
+import type { CandidateDecision } from "../types";
+import { COPY } from "../engine/copy";
+import { tierFor } from "../engine/router";
+import { verdictOf } from "../utils/answerView";
 import "../styles/CandidateRow.css";
 
 interface CandidateRowProps {
-  candidate: ScoredChunk;
-  rank: number;
-  topScore: number;
+  decision: CandidateDecision;
+  /** How many distinct content words the question had. */
+  totalTerms: number;
   onOpen: () => void;
 }
 
 const SNIPPET_MAX = 140;
-const BAR_FLOOR = 0.08;
-
-const TIER_TEXT: Record<ConfidenceTier, string> = {
-  high: "high",
-  medium: "med",
-  low: "low",
-};
 
 const truncate = (text: string, max: number): string => {
   const clean = text.replace(/\s+/g, " ").trim();
@@ -24,62 +19,43 @@ const truncate = (text: string, max: number): string => {
   return `${clean.slice(0, max - 1)}…`;
 };
 
-const accessibleName = (
-  candidate: ScoredChunk,
-  rank: number,
-  tier: ConfidenceTier,
-  coveragePct: number,
-): string => {
-  const raw = candidate.noteTitle.trim();
-  const scoreLabel = candidate.score.toFixed(2);
-  const tierLabel = TIER_TEXT[tier];
-  if (raw.length > 0) {
-    return `Open source note ${raw}, rank ${rank}, ${tierLabel} confidence, score ${scoreLabel}, coverage ${coveragePct}%`;
-  }
-  const snippet = truncate(candidate.text, 60);
-  return `Open untitled note, rank ${rank}, ${tierLabel} confidence, score ${scoreLabel}, coverage ${coveragePct}%. ${snippet}`;
-};
-
 export const CandidateRow = ({
-  candidate,
-  rank,
-  topScore,
+  decision,
+  totalTerms,
   onOpen,
 }: CandidateRowProps) => {
-  const tier = tierFor(candidate);
-  const rawTitle = candidate.noteTitle.trim();
+  const { chunk, rank, eligible } = decision;
+  const rawTitle = chunk.noteTitle.trim();
   const title = rawTitle || "Untitled note";
-  const denominator = topScore > 0 ? topScore : 1;
-  const fill = Math.max(BAR_FLOOR, Math.min(1, candidate.score / denominator));
-  const coveragePct = Math.round(candidate.coverage * 100);
-
+  const verdict = verdictOf(decision);
+  const shares = COPY.sharesWords(
+    chunk.matchedTerms.length,
+    Math.max(totalTerms, chunk.matchedTerms.length),
+  );
   return (
-    <li className="candidate" data-tier={tier}>
-      <button
-        type="button"
-        className="candidate__button"
-        onClick={onOpen}
-        aria-label={accessibleName(candidate, rank, tier, coveragePct)}
-      >
+    <li
+      className="candidate"
+      data-eligible={eligible}
+      data-tier={tierFor(chunk)}
+    >
+      <button type="button" className="candidate__button" onClick={onOpen}>
         <div className="candidate__head">
           <span className="candidate__rank">#{rank}</span>
-          <span className="candidate__score">{candidate.score.toFixed(2)}</span>
-          <span className="candidate__tier-text" aria-hidden="true">
-            {TIER_TEXT[tier]}
-          </span>
-          <span className="candidate__bar" aria-hidden="true">
-            <span
-              className="candidate__bar-fill"
-              style={{ width: `${fill * 100}%` }}
-            />
-          </span>
           <span className="candidate__source">{title}</span>
-          <span className="candidate__coverage" aria-hidden="true">
-            {coveragePct}% match
+        </div>
+        {/* The visible text is the accessible name, so what a voice-control
+            user reads aloud is what the button answers to. */}
+        <div className="candidate__verdict">
+          <span className="candidate__label">
+            {eligible ? verdict : `${COPY.setAside}: ${verdict}`}
           </span>
+          <span className="candidate__sep" aria-hidden="true">
+            ·
+          </span>
+          <span className="candidate__coverage">{shares}</span>
         </div>
         <p className="candidate__snippet">
-          {truncate(candidate.text, SNIPPET_MAX)}
+          {truncate(chunk.text, SNIPPET_MAX)}
         </p>
       </button>
     </li>

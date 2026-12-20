@@ -25,7 +25,7 @@ export interface TfIdfIndex {
   size: number;
 }
 
-const termFrequencies = (terms: string[]): Map<string, number> => {
+const termFrequencies = (terms: readonly string[]): Map<string, number> => {
   const tf = new Map<string, number>();
   for (const term of terms) tf.set(term, (tf.get(term) ?? 0) + 1);
   return tf;
@@ -73,7 +73,7 @@ export const buildIndex = (notes: Note[]): TfIdfIndex => {
 };
 
 const queryVector = (
-  terms: string[],
+  terms: readonly string[],
   idf: Map<string, number>,
 ): Map<string, number> => {
   const tf = termFrequencies(terms);
@@ -91,12 +91,28 @@ const queryVector = (
   return vector;
 };
 
+export interface SearchFilter {
+  /**
+   * Only chunks from these notes are scored. Applied before the top-k cut, so
+   * a note outside the scope can never take a slot from one inside it.
+   */
+  noteIds?: ReadonlySet<string>;
+}
+
 export const search = (
   index: TfIdfIndex,
   query: string,
   topK = 5,
+  filter: SearchFilter = {},
+): ScoredChunk[] => searchTerms(index, tokenize(query), topK, filter);
+
+/** search() over terms that are already tokenized. */
+export const searchTerms = (
+  index: TfIdfIndex,
+  terms: readonly string[],
+  topK = 5,
+  filter: SearchFilter = {},
 ): ScoredChunk[] => {
-  const terms = tokenize(query);
   if (terms.length === 0 || index.size === 0) return [];
   const uniqueQueryTerms = new Set(terms);
 
@@ -104,7 +120,9 @@ export const search = (
   if (qv.size === 0) return [];
 
   const scored: ScoredChunk[] = [];
+  const allowed = filter.noteIds;
   index.vectors.forEach((vector, i) => {
+    if (allowed && !allowed.has(index.chunks[i].noteId)) return;
     let score = 0;
     const matched: string[] = [];
     // Iterate the query vector, not the document: queries are short, so this

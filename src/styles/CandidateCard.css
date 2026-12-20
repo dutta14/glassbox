@@ -1,0 +1,61 @@
+.cand-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cand-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-surface-quote);
+  /* Same divider rule as the quoted source, so a candidate reads as the
+     reader's own writing and not as a control. */
+  border-left: 3px solid var(--color-border-strong);
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  min-width: 0;
+}
+
+.cand-card__source {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.cand-card__date {
+  color: var(--color-text-muted);
+  font-feature-settings: var(--num-tabular);
+}
+
+.cand-card__excerpt {
+  margin: 0;
+}
+
+.cand-card__excerpt p {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: var(--leading-relaxed);
+  color: var(--color-text-quote);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cand-card__quote {
+  quotes: "\201C" "\201D";
+}
+
+.cand-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.cand-card__actions .btn--ghost {
+  min-height: 2.75rem;
+}

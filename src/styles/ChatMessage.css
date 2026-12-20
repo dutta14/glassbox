@@ -93,3 +93,55 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* The result's heading line, in the reason summary's small-caps register so
+   it reads as a label for what follows, not as part of the reader's words. */
+.msg__kicker {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-secondary);
+}
+
+.msg__heading {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  line-height: var(--leading-tight);
+  color: var(--color-text);
+}
+
+.msg__lede {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-secondary);
+}
+
+.msg__actions--text {
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.btn--text {
+  min-height: 2.75rem;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-weight: var(--fw-medium);
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 3px;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.btn--text:hover {
+  color: var(--color-text);
+}
+
+.btn--text:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
