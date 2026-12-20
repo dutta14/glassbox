@@ -255,7 +255,7 @@ export const COPY = {
   /* Deliberately not the same words as askTitle above it. The heading states
      the promise; the field has to invite a question, and an input echoing the
      heading it sits under reads like a stutter. */
-  placeholderChat: "Ask something",
+  placeholderChat: "Ask this workspace",
   placeholderChatEmpty: "Add a note first",
 
   tooltipIntent: "The kind of question I thought you were asking.",

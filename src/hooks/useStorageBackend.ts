@@ -1,5 +1,13 @@
 // Contract: specs/roadmap-architecture/notes-01-workspace-adoption.md
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+// Contract: specs/roadmap-architecture/notes-02-switch-workspaces.md (D1-D6, D8, D9)
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type {
   BookStore,
   ConversationStore,
@@ -18,14 +26,22 @@ import { lazyProvenanceStore } from "../provenance/lazy";
 import { createLocalStorageStore } from "../storage/localStorageStore";
 import { isFolderStoreSupported } from "../storage/folderSupport";
 import { lazyFileSystemStore } from "../storage/lazyFileSystemStore";
+import type { LocationEntry, WorkspaceDb } from "../storage/workspaceDb";
+import type { FolderProblem } from "../workspace/flow";
 import {
-  clearDirectoryHandle,
-  loadDirectoryHandle,
-  saveDirectoryHandle,
-} from "../storage/handleStore";
-import { inspectFolder, type FolderProblem } from "../workspace/flow";
-import { BROWSER_ONLY_WORKSPACE_ID } from "../workspace/identity";
+  BROWSER_ONLY_LABEL,
+  BROWSER_ONLY_WORKSPACE_ID,
+} from "../workspace/identity";
 import type { AdoptionJournal } from "../workspace/journal";
+import {
+  readOnlyBookStore,
+  readOnlyConversationStore,
+  readOnlyNotesStore,
+  readOnlyProvenanceStore,
+} from "../workspace/readOnly";
+import { queryAccess, type Access } from "../workspace/access";
+import type { OpenClassification } from "../workspace/recents";
+import type { FlowKit } from "./backendFlow";
 import {
   createWorkspaceGuard,
   scopeBookStore,
@@ -35,11 +51,7 @@ import {
   type WorkspaceGuard,
   type WorkspaceScope,
 } from "../workspace/scope";
-import {
-  errorName,
-  isNotFound,
-  type SourceInventory,
-} from "../workspace/types";
+import { errorName, type SourceInventory } from "../workspace/types";
 
 /**
  * State of the folder feature.
@@ -87,6 +99,34 @@ export type WorkspaceGate =
       folderName: string | null;
     };
 
+/** Lost: the open folder refused a read or write mid-session (D4). */
+export type WorkspaceAccess = "readwrite" | "read" | "lost";
+
+export type SwitchTarget =
+  | { entryId: string }
+  | { browserOnly: true }
+  /** A freshly picked folder; `entryId` reuses or relocates a known location. */
+  | { picked: FileSystemDirectoryHandle; entryId?: string };
+
+export type SwitchOutcome =
+  "committed" | "gated" | "cancelled" | "superseded" | "failed";
+
+export type FolderPick =
+  | { kind: "cancelled" }
+  | { kind: "error"; message: string }
+  | { kind: "picked"; handle: FileSystemDirectoryHandle };
+
+export type {
+  CreateClassification,
+  OpenClassification,
+} from "../workspace/recents";
+
+export interface PendingSwitch {
+  /** The entry id, "browser-only", or "picked" for a folder not yet listed. */
+  key: string;
+  name: string;
+}
+
 export interface UseStorageBackendResult {
   /** The open workspace's notes, or null while none is open. */
   store: NotesStore | null;
@@ -115,24 +155,39 @@ export interface UseStorageBackendResult {
   cancelGate: () => void;
   /** Opens the folder that the adoption gate was about. */
   openAdoptedWorkspace: (workspaceId: string) => Promise<void>;
+
+  /* Notes 02 */
+  /** The open workspace's display name. */
+  workspaceName: string | null;
+  /** The open folder's location, or null for Browser-only. */
+  currentEntryId: string | null;
+  access: WorkspaceAccess;
+  /** Every remembered location, as stored. */
+  locations: LocationEntry[];
+  /** False when this browser cannot remember folders (D1 rule 7). */
+  remembers: boolean;
+  /** Set while a switch is resolving, before it commits. */
+  pendingSwitch: PendingSwitch | null;
+  /** Set when a committed switch could not be remembered for next time. */
+  rememberError: string | null;
+  /** A known-id pick from the chooser waiting for the identity decision. */
+  identityQuestion: IdentityQuestion | null;
+  dismissIdentityQuestion: () => void;
+  switchTo: (target: SwitchTarget) => Promise<SwitchOutcome>;
+  /** Abandons a switch still resolving. The open workspace stays. */
+  cancelSwitch: () => void;
+  pickFolder: () => Promise<FolderPick>;
+  refreshLocations: () => Promise<void>;
+  reportAccessLost: () => void;
+  /** Asks again for the open folder, in place, without a new generation. */
+  regainAccess: () => Promise<boolean>;
+  workspaceDb: () => Promise<WorkspaceDb | null>;
 }
 
-/* Permission can still read "granted" for a folder that was deleted or moved
-   after it was chosen, so the permission query cannot be trusted to say the
-   folder exists. Listing one entry is a read; it fails where the first real
-   read would. Only "not found" counts as gone. Any other error (permission
-   revoked, a transient I/O problem) is left to the inspection, which reports
-   it as unreadable or denied. */
-const folderIsGone = async (
-  handle: FileSystemDirectoryHandle,
-): Promise<boolean> => {
-  try {
-    await handle.values().next();
-    return false;
-  } catch (err) {
-    return isNotFound(err);
-  }
-};
+export interface IdentityQuestion {
+  picked: FileSystemDirectoryHandle;
+  classification: Extract<OpenClassification, { kind: "known" }>;
+}
 
 interface ActiveWorkspace {
   store: NotesStore;
@@ -140,12 +195,16 @@ interface ActiveWorkspace {
   bookStore: BookStore;
   provenanceStore: ProvenanceStore;
   scope: WorkspaceScope;
+  entryId: string | null;
+  handle: FileSystemDirectoryHandle | null;
+  name: string;
+  readOnly: boolean;
 }
 
 const buildBrowserWorkspace = (
   scope: WorkspaceScope,
   guard: WorkspaceGuard,
-): ActiveWorkspace => {
+): Omit<ActiveWorkspace, "entryId" | "handle" | "name" | "readOnly"> => {
   const conversations = createLocalConversationStore();
   const scoped = scopeConversationStore(conversations, scope, guard);
   return {
@@ -166,27 +225,61 @@ const buildBrowserWorkspace = (
   };
 };
 
+/* A read-only folder opens its directories without creating them, never
+   writes the registry, and refuses every write before any I/O (D4). */
 const buildFolderWorkspace = (
   handle: FileSystemDirectoryHandle,
   scope: WorkspaceScope,
   guard: WorkspaceGuard,
-): ActiveWorkspace => ({
-  store: scopeNotesStore(lazyFileSystemStore(handle), scope, guard),
-  bookStore: scopeBookStore(createFolderBookStore(handle), scope, guard),
-  provenanceStore: scopeProvenanceStore(
+  readOnly: boolean,
+): Omit<ActiveWorkspace, "entryId" | "handle" | "name" | "readOnly"> => {
+  const store = scopeNotesStore(
+    lazyFileSystemStore(handle, { readOnly }),
+    scope,
+    guard,
+  );
+  const bookStore = scopeBookStore(
+    createFolderBookStore(handle, { readOnly }),
+    scope,
+    guard,
+  );
+  const provenanceStore = scopeProvenanceStore(
     lazyProvenanceStore("folder", (m) =>
       m.createFolderProvenanceStore(handle, scope.workspaceId),
     ),
     scope,
     guard,
-  ),
-  conversationStore: scopeConversationStore(
-    createFolderConversationStore(handle),
+  );
+  const conversationStore = scopeConversationStore(
+    createFolderConversationStore(handle, { readOnly }),
     scope,
     guard,
-  ),
-  scope,
-});
+  );
+  return readOnly
+    ? {
+        store: readOnlyNotesStore(store),
+        bookStore: readOnlyBookStore(bookStore),
+        provenanceStore: readOnlyProvenanceStore(provenanceStore),
+        conversationStore: readOnlyConversationStore(conversationStore),
+        scope,
+      }
+    : { store, bookStore, provenanceStore, conversationStore, scope };
+};
+
+/* The IndexedDB code loads beside the first render, not in it (D13). */
+const openWorkspaceDb = async (): Promise<WorkspaceDb | null> =>
+  (await import("../storage/workspaceDb")).openWorkspaceDb();
+
+/* Opening a folder loads on first use (D13). */
+const loadFlow = () => import("./backendFlow");
+
+/* The folder a switch is resolving, and how it was reached. Kept while a gate
+   is up, so opening from the gate commits the same location. */
+export interface Resolving {
+  handle: FileSystemDirectoryHandle;
+  entryId: string | null;
+  access: "readwrite" | "read";
+}
 
 export const useStorageBackend = (): UseStorageBackendResult => {
   const [active, setActive] = useState<ActiveWorkspace | null>(null);
@@ -194,92 +287,75 @@ export const useStorageBackend = (): UseStorageBackendResult => {
   const [folderState, setFolderState] = useState<FolderState>("disconnected");
   const [folderName, setFolderName] = useState<string | null>(null);
   const [connectError, setConnectError] = useState<string | null>(null);
+  const [access, setAccess] = useState<WorkspaceAccess>("readwrite");
+  const [locations, setLocations] = useState<LocationEntry[]>([]);
+  const [remembers, setRemembers] = useState(true);
+  const [pendingSwitch, setPendingSwitch] = useState<PendingSwitch | null>(
+    null,
+  );
+  const [rememberError, setRememberError] = useState<string | null>(null);
+  const [identityQuestion, setIdentityQuestion] =
+    useState<IdentityQuestion | null>(null);
   const [guard] = useState(() =>
     createWorkspaceGuard(BROWSER_ONLY_WORKSPACE_ID),
   );
 
   // The folder the writer chose, open or not. Reconnect asks it again.
   const handleRef = useRef<FileSystemDirectoryHandle | null>(null);
+  // The location behind handleRef, when it is remembered.
+  const entryIdRef = useRef<string | null>(null);
+  const resolvingRef = useRef<Resolving | null>(null);
+  // Bumped by every switch request and cancel; only the latest may commit.
+  const switchRequest = useRef(0);
+  const activeRef = useRef(active);
+  const locationsRef = useRef(locations);
+  useLayoutEffect(() => {
+    activeRef.current = active;
+  }, [active]);
+  // Keyed on the state, so a list read and stored directly is not undone.
+  useLayoutEffect(() => {
+    locationsRef.current = locations;
+  }, [locations]);
+
+  const workspaceDb = useCallback(() => openWorkspaceDb(), []);
+
+  const refreshLocations = useCallback(async (): Promise<void> => {
+    const db = await openWorkspaceDb();
+    setRemembers(db !== null);
+    if (db === null) return;
+    try {
+      const list = await db.listLocations();
+      locationsRef.current = list;
+      setLocations(list);
+    } catch {
+      // The list stays as it was.
+    }
+  }, []);
 
   /* Notes, books and conversations are built together here and swapped in one
      state update, so they can never point at different workspaces. The guard
      advances first: any list still in flight for the previous workspace now
      resolves as stale and is dropped. */
   const activate = useCallback(
-    (workspaceId: string, handle: FileSystemDirectoryHandle | null): void => {
+    (
+      workspaceId: string,
+      handle: FileSystemDirectoryHandle | null,
+      entryId: string | null,
+      name: string,
+      readOnly = false,
+    ): void => {
       const scope = guard.advance(workspaceId);
-      setActive(
+      const built =
         handle === null
           ? buildBrowserWorkspace(scope, guard)
-          : buildFolderWorkspace(handle, scope, guard),
-      );
+          : buildFolderWorkspace(handle, scope, guard, readOnly);
+      setActive({ ...built, entryId, handle, name, readOnly });
+      setAccess(readOnly ? "read" : "readwrite");
       setGate(null);
+      setPendingSwitch(null);
+      resolvingRef.current = null;
     },
     [guard],
-  );
-
-  const openFolderWorkspace = useCallback(
-    async (
-      handle: FileSystemDirectoryHandle,
-      workspaceId: string,
-    ): Promise<void> => {
-      try {
-        await saveDirectoryHandle(handle);
-      } catch {
-        // Persisting the handle is best-effort. The store still works this session.
-      }
-      handleRef.current = handle;
-      setFolderName(handle.name);
-      setFolderState("connected");
-      activate(workspaceId, handle);
-    },
-    [activate],
-  );
-
-  /* Turns what a folder holds into the next screen. It reads and decides;
-     the only way into the workspace is a manifest that is already valid. */
-  const present = useCallback(
-    async (handle: FileSystemDirectoryHandle): Promise<void> => {
-      const result = await inspectFolder(handle);
-      switch (result.kind) {
-        case "open":
-          await openFolderWorkspace(handle, result.manifest.workspaceId);
-          return;
-        case "review":
-          setGate({
-            kind: "adoption",
-            root: handle,
-            folderName: handle.name,
-            workspaceId:
-              result.manifest.kind === "ok"
-                ? result.manifest.manifest.workspaceId
-                : crypto.randomUUID(),
-            hasManifest: result.manifest.kind === "ok",
-            inventories: result.inventories,
-            journal: null,
-          });
-          return;
-        case "resume":
-          setGate({
-            kind: "adoption",
-            root: handle,
-            folderName: handle.name,
-            workspaceId: result.journal.workspaceId,
-            hasManifest: result.manifest.kind === "ok",
-            inventories: [],
-            journal: result.journal,
-          });
-          return;
-        case "problem":
-          setGate({
-            kind: "folder-problem",
-            root: handle,
-            problem: result.problem,
-          });
-          return;
-      }
-    },
-    [openFolderWorkspace],
   );
 
   const showUnavailable = useCallback(
@@ -289,18 +365,30 @@ export const useStorageBackend = (): UseStorageBackendResult => {
     [],
   );
 
+  const [kit] = useState<FlowKit>(() => ({
+    request: switchRequest,
+    active: activeRef,
+    locations: locationsRef,
+    handle: handleRef,
+    entryId: entryIdRef,
+    resolving: resolvingRef,
+    activate,
+    refreshLocations,
+    db: openWorkspaceDb,
+    setGate,
+    setPending: setPendingSwitch,
+    setFolderName,
+    setFolderState,
+    setConnectError,
+    setRemembers,
+    setRememberError,
+    setIdentityQuestion,
+  }));
+
   const openIfPresent = useCallback(
-    async (handle: FileSystemDirectoryHandle): Promise<void> => {
-      handleRef.current = handle;
-      setFolderName(handle.name);
-      if (await folderIsGone(handle)) {
-        setFolderState("needs-reconnect");
-        showUnavailable("missing", handle.name);
-        return;
-      }
-      await present(handle);
-    },
-    [present, showUnavailable],
+    async (resolving: Resolving): Promise<void> =>
+      (await loadFlow()).openIfPresent(kit, resolving),
+    [kit],
   );
 
   // Bootstrap on mount, without calling any permission API that needs a gesture.
@@ -309,35 +397,64 @@ export const useStorageBackend = (): UseStorageBackendResult => {
     (async () => {
       if (!isFolderStoreSupported()) {
         if (!cancelled) {
-          activate(BROWSER_ONLY_WORKSPACE_ID, null);
+          activate(BROWSER_ONLY_WORKSPACE_ID, null, null, "");
           setFolderState("unsupported");
         }
         return;
       }
 
-      const stored = await loadDirectoryHandle();
+      const db = await openWorkspaceDb();
       if (cancelled) return;
+      setRemembers(db !== null);
+      let list: LocationEntry[] = [];
+      let currentId: string | null = null;
+      if (db !== null) {
+        try {
+          [list, currentId] = await Promise.all([
+            db.listLocations(),
+            db.getCurrent(),
+          ]);
+        } catch {
+          list = [];
+          currentId = null;
+        }
+      }
+      if (cancelled) return;
+      locationsRef.current = list;
+      setLocations(list);
+      const stored = list.find((e) => e.entryId === currentId);
 
       if (!stored) {
-        activate(BROWSER_ONLY_WORKSPACE_ID, null);
+        activate(BROWSER_ONLY_WORKSPACE_ID, null, null, "");
         setFolderState("disconnected");
         return;
       }
 
-      handleRef.current = stored;
-      setFolderName(stored.name);
+      handleRef.current = stored.handle;
+      entryIdRef.current = stored.entryId;
+      setFolderName(stored.handle.name);
 
       // queryPermission does not require a user gesture. requestPermission does.
       let permission: PermissionState = "prompt";
       try {
-        permission = await stored.queryPermission({ mode: "readwrite" });
+        permission = await stored.handle.queryPermission({ mode: "readwrite" });
       } catch {
         permission = "prompt";
       }
       if (cancelled) return;
 
-      if (permission === "granted") {
-        await openIfPresent(stored);
+      let granted: Access =
+        permission === "granted" ? "readwrite" : "unavailable";
+      if (granted === "unavailable") {
+        granted = await queryAccess(stored.handle);
+        if (cancelled) return;
+      }
+      if (granted !== "unavailable") {
+        await openIfPresent({
+          handle: stored.handle,
+          entryId: stored.entryId,
+          access: granted,
+        });
       } else if (permission === "denied") {
         setFolderState("denied");
         showUnavailable("denied", stored.name);
@@ -352,27 +469,55 @@ export const useStorageBackend = (): UseStorageBackendResult => {
     };
   }, [activate, openIfPresent, showUnavailable]);
 
-  const connectFolder = useCallback(async (): Promise<void> => {
-    setConnectError(null);
-    if (!isFolderStoreSupported() || !window.showDirectoryPicker) {
-      setConnectError("Folders are only available in Chrome or Edge.");
-      return;
-    }
+  const switchTo = useCallback(
+    async (target: SwitchTarget): Promise<SwitchOutcome> => {
+      const request = ++switchRequest.current;
+      setConnectError(null);
+      const current = activeRef.current;
 
+      if ("browserOnly" in target) {
+        // Never remembered as current, never chosen automatically (D9).
+        handleRef.current = null;
+        entryIdRef.current = null;
+        setFolderName(null);
+        setFolderState(
+          isFolderStoreSupported() ? "disconnected" : "unsupported",
+        );
+        activate(BROWSER_ONLY_WORKSPACE_ID, null, null, "");
+        return "committed";
+      }
+
+      return (await loadFlow()).switchFolder(kit, target, request, current);
+    },
+    [activate, kit],
+  );
+
+  const cancelSwitch = useCallback((): void => {
+    switchRequest.current += 1;
+    setPendingSwitch(null);
+  }, []);
+
+  const pickFolder = useCallback(async (): Promise<FolderPick> => {
+    if (!isFolderStoreSupported() || !window.showDirectoryPicker) {
+      return {
+        kind: "error",
+        message: "Folders are only available in Chrome or Edge.",
+      };
+    }
     let picked: FileSystemDirectoryHandle;
     try {
       picked = await window.showDirectoryPicker({ mode: "readwrite" });
     } catch (err) {
       // AbortError when the user dismisses the picker. Not an error worth showing.
-      if (errorName(err) === "AbortError") return;
-      setConnectError(
-        err instanceof Error
-          ? err.message
-          : "Could not open the folder picker.",
-      );
-      return;
+      if (errorName(err) === "AbortError") return { kind: "cancelled" };
+      return {
+        kind: "error",
+        message:
+          err instanceof Error
+            ? err.message
+            : "Could not open the folder picker.",
+      };
     }
-
     let permission: PermissionState;
     try {
       permission = await picked.queryPermission({ mode: "readwrite" });
@@ -380,35 +525,43 @@ export const useStorageBackend = (): UseStorageBackendResult => {
         permission = await picked.requestPermission({ mode: "readwrite" });
       }
     } catch (err) {
-      setConnectError(
-        err instanceof Error
-          ? err.message
-          : "Could not get write access to that folder.",
-      );
-      return;
+      return {
+        kind: "error",
+        message:
+          err instanceof Error
+            ? err.message
+            : "Could not get write access to that folder.",
+      };
     }
     if (permission !== "granted") {
-      setConnectError(
-        "Write access to the folder was not granted. Choose the folder again and allow access.",
-      );
+      return {
+        kind: "error",
+        message:
+          "Write access to the folder was not granted. Choose the folder again and allow access.",
+      };
+    }
+    return { kind: "picked", handle: picked };
+  }, []);
+
+  const connectFolder = useCallback(async (): Promise<void> => {
+    setConnectError(null);
+    const pick = await pickFolder();
+    if (pick.kind === "cancelled") return;
+    if (pick.kind === "error") {
+      setConnectError(pick.message);
       return;
     }
-
-    /* Nothing is saved or swapped here. The handle is remembered and the
-       workspace opened only once the folder has a valid manifest and the
-       writer has decided about the browser data. */
-    await present(picked);
-  }, [present]);
+    await (await loadFlow()).connectPicked(kit, pick.handle);
+  }, [pickFolder, kit]);
 
   const reconnectFolder = useCallback(async (): Promise<void> => {
     setConnectError(null);
-    const stored = handleRef.current ?? (await loadDirectoryHandle());
+    const stored = handleRef.current;
     if (!stored) {
       setFolderState("disconnected");
       showUnavailable("disconnected", null);
       return;
     }
-    handleRef.current = stored;
     setFolderName(stored.name);
 
     let permission: PermissionState;
@@ -423,8 +576,16 @@ export const useStorageBackend = (): UseStorageBackendResult => {
       return;
     }
 
-    if (permission === "granted") {
-      await openIfPresent(stored);
+    let granted: Access =
+      permission === "granted" ? "readwrite" : "unavailable";
+    if (granted === "unavailable") granted = await queryAccess(stored);
+    if (granted !== "unavailable") {
+      switchRequest.current += 1;
+      await openIfPresent({
+        handle: stored,
+        entryId: entryIdRef.current,
+        access: granted,
+      });
     } else if (permission === "denied") {
       setFolderState("denied");
       showUnavailable("denied", stored.name);
@@ -434,48 +595,102 @@ export const useStorageBackend = (): UseStorageBackendResult => {
     }
   }, [openIfPresent, showUnavailable]);
 
+  /* Closes the open workspace and leads to the chooser. The location stays
+     in the list; forgetting it is a separate choice (D6, D8). */
   const disconnectFolder = useCallback(async (): Promise<void> => {
     setConnectError(null);
+    switchRequest.current += 1;
+    const db = await openWorkspaceDb();
     try {
-      await clearDirectoryHandle();
+      await db?.setCurrent(null);
     } catch {
-      // The handle is forgotten for this session either way.
+      // The folder is closed for this session either way.
     }
     handleRef.current = null;
+    entryIdRef.current = null;
     // Nothing is copied out of the folder. Whatever was in flight for it is dropped.
     guard.advance("no-workspace");
     setActive(null);
     setFolderName(null);
     setFolderState("disconnected");
+    setPendingSwitch(null);
     showUnavailable("disconnected", null);
   }, [guard, showUnavailable]);
 
   const retryGate = useCallback(async (): Promise<void> => {
     if (gate === null || gate.kind === "unavailable") return;
     setConnectError(null);
-    await openIfPresent(gate.root);
+    const resolving = resolvingRef.current;
+    await openIfPresent(
+      resolving !== null && resolving.handle === gate.root
+        ? resolving
+        : { handle: gate.root, entryId: null, access: "readwrite" },
+    );
   }, [gate, openIfPresent]);
 
   const openBrowserOnly = useCallback((): void => {
     setConnectError(null);
-    activate(BROWSER_ONLY_WORKSPACE_ID, null);
+    switchRequest.current += 1;
+    activate(BROWSER_ONLY_WORKSPACE_ID, null, null, "");
   }, [activate]);
 
   const cancelGate = useCallback((): void => {
     setConnectError(null);
-    if (active !== null) {
+    resolvingRef.current = null;
+    if (activeRef.current !== null) {
+      // Back to the open workspace, whose scope is unchanged.
       setGate(null);
+      const open = activeRef.current;
+      handleRef.current = open.handle;
+      entryIdRef.current = open.entryId;
+      setFolderName(open.handle?.name ?? null);
       return;
     }
     showUnavailable("cancelled", handleRef.current?.name ?? null);
-  }, [active, showUnavailable]);
+  }, [showUnavailable]);
 
   const openAdoptedWorkspace = useCallback(
     async (workspaceId: string): Promise<void> => {
       if (gate === null || gate.kind !== "adoption") return;
-      await openFolderWorkspace(gate.root, workspaceId);
+      await (await loadFlow()).openAdopted(kit, gate.root, workspaceId);
     },
-    [gate, openFolderWorkspace],
+    [gate, kit],
+  );
+
+  const reportAccessLost = useCallback((): void => {
+    if (activeRef.current?.handle) setAccess("lost");
+  }, []);
+
+  /* Lost access comes back in place: the same handle and stores, so the guard
+     does not advance and nothing remounts (D4). A read-only workspace was built
+     with stores that refuse writes, so it opens again as a new generation. */
+  const regainAccess = useCallback(async (): Promise<boolean> => {
+    const open = activeRef.current;
+    const handle = open?.handle;
+    if (!handle) return false;
+    let permission: PermissionState;
+    try {
+      permission = await handle.requestPermission({ mode: "readwrite" });
+    } catch {
+      return false;
+    }
+    if (permission !== "granted") return false;
+    if (open.readOnly) {
+      switchRequest.current += 1;
+      await openIfPresent({
+        handle,
+        entryId: open.entryId,
+        access: "readwrite",
+      });
+      return true;
+    }
+    setAccess((prev) => (prev === "lost" ? "readwrite" : prev));
+    return true;
+  }, [openIfPresent]);
+
+  const dismissIdentityQuestion = useCallback(
+    () => setIdentityQuestion(null),
+    [],
   );
 
   return useMemo<UseStorageBackendResult>(
@@ -497,6 +712,26 @@ export const useStorageBackend = (): UseStorageBackendResult => {
       openBrowserOnly,
       cancelGate,
       openAdoptedWorkspace,
+      workspaceName: active
+        ? active.handle
+          ? active.name || active.handle.name
+          : BROWSER_ONLY_LABEL
+        : null,
+      currentEntryId: active?.entryId ?? null,
+      access,
+      locations,
+      remembers,
+      pendingSwitch,
+      rememberError,
+      identityQuestion,
+      dismissIdentityQuestion,
+      switchTo,
+      cancelSwitch,
+      pickFolder,
+      refreshLocations,
+      reportAccessLost,
+      regainAccess,
+      workspaceDb,
     }),
     [
       active,
@@ -512,6 +747,20 @@ export const useStorageBackend = (): UseStorageBackendResult => {
       openBrowserOnly,
       cancelGate,
       openAdoptedWorkspace,
+      access,
+      locations,
+      remembers,
+      pendingSwitch,
+      rememberError,
+      identityQuestion,
+      dismissIdentityQuestion,
+      switchTo,
+      cancelSwitch,
+      pickFolder,
+      refreshLocations,
+      reportAccessLost,
+      regainAccess,
+      workspaceDb,
     ],
   );
 };

@@ -13,6 +13,8 @@ interface BookListItemProps {
   onSelect: () => void;
   onMenuOpenChange: (open: boolean) => void;
   onRequestDelete: () => void;
+  /** Set when the workspace is read-only: the id of the notice saying why. */
+  lockedReasonId?: string | null;
 }
 
 /**
@@ -30,6 +32,7 @@ export const BookListItem = ({
   onSelect,
   onMenuOpenChange,
   onRequestDelete,
+  lockedReasonId = null,
 }: BookListItemProps) => {
   const title = book.title.trim() || COPY.untitledBook;
   const metaLabel = collectionMeta(book.chapterIds.length, chapters);
@@ -56,6 +59,7 @@ export const BookListItem = ({
         onOpenChange={onMenuOpenChange}
         onRequestDelete={onRequestDelete}
         deleteLabel={COPY.deleteCollection}
+        lockedReasonId={lockedReasonId}
       />
     </li>
   );

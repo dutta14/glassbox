@@ -287,3 +287,144 @@ describe("useNotes.deleteNote — bug 1 regression (data loss via delete-during-
     expect(store.disk.has(existing.id)).toBe(false);
   });
 });
+
+describe("useNotes before a workspace switch (Notes 02, D7)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const openWith = async (...seed: Note[]) => {
+    const store = new ControlledStore();
+    for (const n of seed) store.disk.set(n.id, n);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const hook = renderHook(() => useNotes(store));
+    await vi.waitFor(() => expect(hook.result.current.status).toBe("ready"));
+    return { store, ...hook };
+  };
+
+  it("reports a queued edit as unsaved, with the version its store last confirmed", async () => {
+    const { result } = await openWith(mk("n1", "Walk", "Old"));
+
+    act(() => result.current.updateNote("n1", { body: "New" }));
+
+    expect(result.current.unsavedNotes()).toEqual([
+      expect.objectContaining({
+        id: "n1",
+        failed: false,
+        savedUpdatedAt: "2026-01-01T00:00:00.000Z",
+        note: expect.objectContaining({ body: "New" }),
+      }),
+    ]);
+  });
+
+  it("reports a running write as unsaved until its store confirms it", async () => {
+    const { store, result } = await openWith(mk("n1"));
+    act(() => result.current.updateNote("n1", { body: "Running" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_MS);
+    });
+
+    expect(result.current.unsavedNotes().map((n) => n.id)).toEqual(["n1"]);
+    await act(async () => {
+      store.resolveNextPut();
+      await flushMicrotasks();
+    });
+    expect(result.current.unsavedNotes()).toEqual([]);
+  });
+
+  it("returns the notes whose flush failed, with the reason, and keeps them unsaved", async () => {
+    const { store, result } = await openWith(mk("n1"));
+    act(() => result.current.updateNote("n1", { body: "Refused" }));
+
+    let flush: Promise<{ failed: { id: string; reason: string }[] }>;
+    act(() => {
+      flush = result.current.flushPending();
+    });
+    await act(async () => {
+      store.pendingPuts
+        .shift()
+        ?.reject(new DOMException("No room", "QuotaExceededError"));
+      await flushMicrotasks();
+    });
+
+    await expect(flush!).resolves.toEqual({
+      failed: [{ id: "n1", reason: "quota" }],
+    });
+    expect(result.current.unsavedNotes()).toEqual([
+      expect.objectContaining({ id: "n1", failed: true }),
+    ]);
+  });
+
+  it("drops a held edit settled as discarded so its store is never written", async () => {
+    const { store, result } = await openWith(mk("n1"));
+    act(() => result.current.updateNote("n1", { body: "Kept as draft" }));
+
+    act(() => result.current.holdPending(["n1"])(true));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_MS * 2);
+    });
+
+    expect(store.putCalls).toEqual([]);
+  });
+
+  it("writes a held edit once it is released instead of discarded", async () => {
+    const { store, result } = await openWith(mk("n1"));
+    act(() => result.current.updateNote("n1", { body: "Still mine" }));
+    let settle: (discard: boolean) => void = () => undefined;
+    act(() => {
+      settle = result.current.holdPending(["n1"]);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_MS * 2);
+    });
+    expect(store.putCalls).toEqual([]);
+
+    act(() => settle(false));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_MS);
+      store.resolveNextPut();
+      await flushMicrotasks();
+    });
+
+    expect(store.disk.get("n1")?.body).toBe("Still mine");
+  });
+
+  it("leaves a write that is already running alone on discard", async () => {
+    const { store, result } = await openWith(mk("n1"));
+    act(() => result.current.updateNote("n1", { body: "Already going" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_MS);
+    });
+
+    act(() => result.current.holdPending(["n1"])(true));
+    await act(async () => {
+      store.resolveNextPut();
+      await flushMicrotasks();
+    });
+
+    expect(store.disk.get("n1")?.body).toBe("Already going");
+  });
+
+  it("marks access as lost when the open store refuses a write for permission", async () => {
+    const store = new ControlledStore();
+    store.disk.set("n1", mk("n1"));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const onAccessLost = vi.fn();
+    const { result } = renderHook(() => useNotes(store, { onAccessLost }));
+    await vi.waitFor(() => expect(result.current.status).toBe("ready"));
+    act(() => result.current.updateNote("n1", { body: "Refused" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_MS);
+    });
+
+    await act(async () => {
+      store.pendingPuts
+        .shift()
+        ?.reject(new DOMException("Not allowed", "NotAllowedError"));
+      await flushMicrotasks();
+    });
+
+    expect(onAccessLost).toHaveBeenCalledOnce();
+    expect(result.current.saveStatusFor("n1")).toBe("failed");
+  });
+});

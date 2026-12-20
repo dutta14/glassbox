@@ -37,6 +37,8 @@ interface NoteRowMenuProps {
   onAddToBook?: () => void;
   /** Collection rows name what they delete; note and chat rows say "Delete". */
   deleteLabel?: string;
+  /** Set when the workspace cannot change: the id of the notice saying why. */
+  lockedReasonId?: string | null;
 }
 
 interface MenuPosition {
@@ -61,6 +63,7 @@ export const NoteRowMenu = ({
   formatLockedReason = null,
   onAddToBook,
   deleteLabel = "Delete",
+  lockedReasonId = null,
 }: NoteRowMenuProps) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -136,6 +139,8 @@ export const NoteRowMenu = ({
         // Twenty identical "More actions" buttons are unusable in a screen
         // reader's element list, so each one names its own note.
         aria-label={`More actions for ${itemLabel}`}
+        disabled={lockedReasonId !== null}
+        aria-describedby={lockedReasonId ?? undefined}
         onClick={() => onOpenChange(!open)}
       >
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">

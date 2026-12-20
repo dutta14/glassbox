@@ -33,6 +33,30 @@
   color: var(--color-text);
 }
 
+.ask-pane__heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.ask-pane__eyebrow {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.ask-pane__notice {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--fs-xs);
+  line-height: var(--leading-normal);
+  color: var(--color-text-secondary);
+  border-bottom: 1px solid var(--color-border-light);
+}
+
 .ask-pane__glyph {
   flex: none;
   width: 28px;

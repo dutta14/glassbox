@@ -14,6 +14,11 @@ import type { WorkspaceScope } from "../workspace/scope";
  * Drive sync, and defeat the per-file conflict handling that motivates this
  * whole design.
  */
+export interface NotePutResult {
+  /** The revision of the document as written (notes-04 D3). */
+  revision?: string;
+}
+
 export interface NotesStore {
   /** Which concrete backend this instance is. */
   readonly kind: "local" | "folder";
@@ -41,8 +46,11 @@ export interface NotesStore {
    */
   list(onBatch?: (notes: Note[]) => void): Promise<Note[]>;
 
-  /** Create or update a single note. Exactly one file / one record touched. */
-  put(note: Note): Promise<void>;
+  /**
+   * Create or update a single note. Exactly one file / one record touched.
+   * A store that tracks document revisions resolves to the one it wrote.
+   */
+  put(note: Note): Promise<void | NotePutResult>;
 
   /** Remove a single note by id. Safe to call for an unknown id. */
   remove(id: string): Promise<void>;

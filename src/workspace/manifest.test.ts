@@ -1,11 +1,11 @@
 import { createMemoryFs } from "../test/memoryFs";
+import { ManifestUnavailableError, readManifest } from "./manifest";
 import {
   createManifest,
   ManifestExistsError,
-  ManifestUnavailableError,
-  readManifest,
   writeManifest,
-} from "./manifest";
+} from "./manifestWrite";
+import { reidentifyManifest } from "./identityChange";
 
 const MANIFEST = ".glassbox/workspace.json";
 const valid = {
@@ -144,5 +144,26 @@ describe("writeManifest", () => {
       ManifestUnavailableError,
     );
     expect(fs.read(MANIFEST)).toBe(text);
+  });
+});
+
+describe("reidentifyManifest", () => {
+  it("refuses a manifest whose id is neither the expected one nor the new one", async () => {
+    const fs = createMemoryFs();
+    fs.seed(MANIFEST, JSON.stringify(valid));
+    await expect(
+      reidentifyManifest(fs.root, { from: "ws-other", to: "ws-new" }),
+    ).rejects.toBeInstanceOf(ManifestUnavailableError);
+    expect(fs.mutations).toEqual([]);
+  });
+
+  it("does nothing when the manifest already carries the new id", async () => {
+    const fs = createMemoryFs();
+    fs.seed(MANIFEST, JSON.stringify({ ...valid, workspaceId: "ws-new" }));
+    await reidentifyManifest(fs.root, {
+      from: valid.workspaceId,
+      to: "ws-new",
+    });
+    expect(fs.mutations).toEqual([]);
   });
 });

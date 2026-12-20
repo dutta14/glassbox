@@ -4,7 +4,12 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import App from "./App";
-import * as handleStore from "./storage/handleStore";
+import * as workspaceDbModule from "./storage/workspaceDb";
+import {
+  createMemoryWorkspaceDb,
+  locationFor,
+  type MemoryWorkspaceDb,
+} from "./test/memoryWorkspaceDb";
 import * as folderSupport from "./storage/folderSupport";
 import { createMemoryFs, type MemoryFs } from "./test/memoryFs";
 import {
@@ -15,7 +20,7 @@ import {
   seedFolderChat,
   seedFolderNote,
 } from "./test/workspaceFixtures";
-import { createManifest } from "./workspace/manifest";
+import { createManifest } from "./workspace/manifestWrite";
 import { createWorkspaceGuard } from "./workspace/scope";
 import { AppReady } from "./App";
 import type { BookStore, ConversationStore, NotesStore } from "./storage/types";
@@ -55,13 +60,15 @@ const grant = (fs: MemoryFs): void => {
   handle.requestPermission = async () => "granted";
 };
 
+let db: MemoryWorkspaceDb;
+
 describe("two workspaces that share a note id", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.restoreAllMocks();
     vi.spyOn(folderSupport, "isFolderStoreSupported").mockReturnValue(true);
-    vi.spyOn(handleStore, "saveDirectoryHandle").mockResolvedValue(undefined);
-    vi.spyOn(handleStore, "clearDirectoryHandle").mockResolvedValue(undefined);
+    db = createMemoryWorkspaceDb();
+    vi.spyOn(workspaceDbModule, "openWorkspaceDb").mockResolvedValue(db);
     window.location.hash = "";
   });
   afterEach(() => {
@@ -76,7 +83,9 @@ describe("two workspaces that share a note id", () => {
     const beta = await buildWorkspace("Beta", "ws-beta", "Orchard ledger");
     grant(alpha);
     grant(beta);
-    vi.spyOn(handleStore, "loadDirectoryHandle").mockResolvedValue(alpha.root);
+    const alphaEntry = locationFor(alpha.root);
+    db.locations.set(alphaEntry.entryId, alphaEntry);
+    db.current = alphaEntry.entryId;
     (window as { showDirectoryPicker?: unknown }).showDirectoryPicker = vi
       .fn()
       .mockResolvedValue(beta.root);

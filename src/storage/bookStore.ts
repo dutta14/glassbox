@@ -1,5 +1,6 @@
 import type { Book } from "../types";
 import type { BookStore, BookListResult } from "./types";
+import { errorName } from "../workspace/types";
 
 export const BOOKS_DIR = "books";
 export const BOOKS_KEY = "glassbox.books.v1";
@@ -69,6 +70,7 @@ const normalizeBook = (book: Book): Book => {
 
 export const createFolderBookStore = (
   root: FileSystemDirectoryHandle,
+  { readOnly = false }: { readOnly?: boolean } = {},
 ): BookStore => {
   const filenamesById = new Map<string, string>();
 
@@ -80,7 +82,7 @@ export const createFolderBookStore = (
   let booksDir: FileSystemDirectoryHandle | null = null;
   const dir = async (): Promise<FileSystemDirectoryHandle> => {
     if (booksDir) return booksDir;
-    booksDir = await root.getDirectoryHandle(BOOKS_DIR, { create: true });
+    booksDir = await root.getDirectoryHandle(BOOKS_DIR, { create: !readOnly });
     return booksDir;
   };
 
@@ -115,7 +117,15 @@ export const createFolderBookStore = (
   const list = async (): Promise<BookListResult> => {
     const books: Book[] = [];
     let skipped = 0;
-    const handle = await dir();
+    let handle: FileSystemDirectoryHandle;
+    try {
+      handle = await dir();
+    } catch (error) {
+      // Read-only creates nothing, so a missing folder is simply empty.
+      if (readOnly && errorName(error) === "NotFoundError")
+        return { books: [], skipped: 0 };
+      throw error;
+    }
 
     for await (const entry of handle.values()) {
       if (entry.kind !== "file") continue;

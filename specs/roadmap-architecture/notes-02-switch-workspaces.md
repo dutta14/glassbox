@@ -453,3 +453,99 @@ When folders are supported but `openWorkspaceDb()` is `null`, folders open for t
 ## Build notes
 
 <!-- For the engineer: record deviations from this contract, and why, as you build. -->
+
+### What was built
+
+- **Registry and bootstrap:** `src/storage/workspaceDb.ts` (IndexedDB v2: locations, current, drafts; replaces `handleStore.ts`, migrates the legacy `"directory"` key), with `src/test/memoryWorkspaceDb.ts` as the in-memory twin.
+- **Locations:** `src/workspace/recents.ts` (`matchLocation`, `classifyOpen`, `classifyCreate`, `PriorLocation`, `locationHint`, `checkLocation`, `requestAccess`, `forgetLocation`) and `src/workspace/access.ts` (`queryAccess`, `folderIsGone`).
+- **Read-only:** `src/workspace/readOnly.ts`.
+- **Identity:** `src/workspace/identityChange.ts` (journalled independent copy, `resumeIdentityChange`, `reidentifyManifest`, `finishIdentityChange`) and `src/workspace/manifestWrite.ts`.
+- **Switch boundary:** `useStorageBackend` (`switchTo`, `cancelSwitch`, `regainAccess`, `reportAccessLost`, access state) with the lazy `src/hooks/backendFlow.ts`. `useNotes` gained `flushPending`, `unsavedNotes`, `discardPending` and `onAccessLost`. `useWorkspaceSwitch` and the lazy `switchDecisions.ts` handle the save and keep-draft paths.
+- **UI:**
+  - eager: `WorkspaceButton` (rail masthead), the scope footer, read-only and access-lost banners, the switch announcement;
+  - lazy: `WorkspaceOverlays` (panel, identity dialog, `SwitchController`), `WorkspacesPanel` (rows, create, forget, identity dialog), `SwitchDialog`, `RecoveryDrafts`;
+  - shared: `useModalDialog`.
+
+### Deviations
+
+- **D13 eager list:**
+  - The `switchTo` lifecycle (`present`, `commitFolder`, `switchFolder`, `connectPicked`, `openAdopted`) lives in the lazy `backendFlow.ts`, reached through a `FlowKit` of refs and setters.
+  - `workspaceDb.ts` is also loaded lazily, and `flow.ts` (inspectFolder) is lazy now too.
+  - These keep the initial route under the ceiling. The cost is that boot for a folder user fetches two small chunks before the folder opens.
+  - `pickFolder` and `regainAccess` stay eager, so `showDirectoryPicker` and `requestPermission` remain the first await in the click.
+- **Module splits** keep write paths out of the eager chunk:
+  - `createManifest`, `writeManifest`, `writeManifestText` and `ManifestExistsError` moved from `manifest.ts` to `manifestWrite.ts`;
+  - `queryAccess` and `folderIsGone` moved to `access.ts`;
+  - `reidentifyManifest` and `finishIdentityChange` live in `identityChange.ts`;
+  - `openedLocation` lives in `workspaceDb.ts`.
+- **WorkspaceOverlays** is one lazy module that owns the panel closures. `SwitchController` owns the dialog state, cancel and finish. `useWorkspaceSwitch` stays eager and minimal: `{requestSwitch, ask, options, current, settle, run}`.
+- **Copy before decision:** for "Open as independent copy", the copy and manifest are written before the dirty-notes decision. The copy touches only the picked folder, never the open one.
+- **Trailing newlines:** the copy's restamp keeps each JSON file's original trailing newline, so the only bytes that change are the ids.
+- **Duplicate ids:** a `DuplicateWorkspaceError` on commit is shown as the panel's `rememberError`, not as a thrown error.
+- **The identity question at the gate** (no workspace open) renders at App level as `IdentityQuestionDialog`. Inside the panel, it renders in the panel chunk.
+- **Unreadable create:** an unreadable folder in Create goes through `requestSwitch`, then `present`, so the existing folder-problem panel explains it.
+- **Settings:** Connect and Disconnect go through the same dirty-notes decision as the panel. The Disconnect target is named "the workspace list".
+- **`UnsavedNote.savedUpdatedAt`** was added so a recovery draft records the base revision the store last confirmed.
+- **RecoveryDrafts** takes `createDraft(format)` and builds the "(recovered)" title itself.
+- **`useModalDialog`:**
+  - It keeps a nest-safe counter, so the app stays inert when one dialog hands over to another.
+  - `focusAfterDialogs()` moves focus back only after the last dialog has unmounted and `inert` is gone. The e2e spec found this: in Chromium, an inert button silently refuses focus, so Escape lost focus. jsdom does not enforce `inert`.
+- **The Ask placeholder** reads "Ask this workspace".
+- **The bundle baseline entry** in `bench/editor/baselines/bundle.json` is not appended here. The maintainer records it from a clean `npm ci` build.
+
+### Fixed during validation
+
+- **Read-only editor:** the note editor route did not receive `readOnlyReasonId`, so a read-only folder's editor stayed editable. Typing was dropped, but the field looked editable. `NoteStageProps` now carries it through to `NoteEditor`. Covered by App test 8.
+
+### Known limitations
+
+- **Access-lost banner:** only note writes report access loss (`reportAccessLost`). A refused conversation, collection or provenance write shows that store's own error, not the banner.
+- **Held edits on a superseded switch:** if "Keep draft and switch" is replaced by another switch that then commits, the held edits are dropped rather than queued again. They are already in the recovery draft, and the workspace they belong to is no longer open.
+- **Reconnect from read-only** reopens the folder as a new generation, so the notes list is read again and the screen briefly shows the previous list.
+- **SettingsModal:** its own inert handling alongside `SwitchDialog`, when both are open, is not verified in a real browser.
+- **Settings "Connect folder":** it does not surface `openPickedFolder`'s message or a `"failed"` outcome. The panel does.
+- **`browserHoldsData`** is computed once, when the overlay chunk mounts.
+- **The Ask scenario (App test 2)** checks that a question asked in Field notebook, and its saved conversation, never appear in Reading room. An answer still in flight across the switch is covered by the guard test in `App.workspaceScope.test.tsx`, because `route()` answers synchronously.
+- **Rail visual baselines:** the darwin rail baselines were updated for the masthead button and scope footer. The `-linux.png` rail baselines need the `visual-baselines` workflow.
+
+### Results
+
+- **Bundle:** initial route **169,153 B gzip** (+2,573 over 166,580; ceiling 169,652).
+- **Typecheck:** `tsc -b` passes.
+- **Lint:** oxlint reports 23 warnings (≤30).
+- **Prettier:** clean.
+- **Vitest:** 149 files, **2,119 tests** pass. New:
+  - `workspaceDb` 12, `recents` 15, `identityChange` 4, `readOnly` 4;
+  - `App.workspaceSwitch` 14;
+  - additions to `useNotes`, `useStorageBackend` and `manifest`.
+- **Storybook:** `test:storybook` passes, 67 tests, including 22 new stories with a11y in light and dark.
+- **E2E:** Playwright Chromium passes, 72 tests including 3 in `workspaces.spec.ts`.
+
+### Review fixes
+
+Six code-review findings were fixed. Each has a test that fails without its fix.
+
+1. **Restore as new note never applied the draft.** `useNotes.createNote(content?)` now creates a note with its title, body (tags taken from the body) and format in one step, and queues it through `scheduleWrite`. `RecoveryDrafts` takes `createNote` instead of `createDraft` plus `updateNote`.
+   - Test: `App.workspaceSwitch` "restores a draft whose note moved on as a new recovered note…".
+2. **`baseRevision` was the load-time revision.** `NotesStore.put` may now resolve to `{ revision }`, and `fileSystemStore` returns the revision of the document it wrote. `useNotes` keeps a `savedRevision` map, seeded at load and updated on every confirmed put; `UnsavedNote.savedRevision` feeds the draft's `baseRevision`.
+   - Test: "offers an in-place Restore draft for a Markdown document that autosaved before Keep draft and switch".
+3. **Reconnect from read-only did nothing until a reload.** `ActiveWorkspace` records `readOnly`. In `regainAccess`, a read-only workspace whose write grant succeeds is opened again through `openIfPresent` with `access: "readwrite"`, as a new generation (the switch request is bumped), so the stores are rebuilt without the read-only wrappers. Lost access is still regained in place.
+   - Test: "makes a read-only workspace writable without a reload…".
+4. **A failed draft could delete an earlier draft.** `WorkspaceDb.putDraft` is replaced by `putDrafts(drafts)`: one readwrite transaction that reads every draft back inside it and aborts on a mismatch. It writes all of them or none, so there is no rollback. The memory test double is atomic too.
+   - Tests: `workspaceDb.test.ts` "writes several drafts all or none…", and App "keeps an earlier recovery draft for the note when a later Keep draft and switch is refused".
+5. **Edits were dropped before the switch was known.** `discardPending` is replaced by `holdPending(ids)`, which pauses the queued writes and returns `settle(discard)`. `DecisionContext.finish` now returns the switch outcome (or `"stale"`). Keep draft drops the held edits only on `"committed"`; on a failed draft or any other outcome they are queued again, and they save as usual. A held edit whose workspace is no longer open is dropped, because its draft holds it.
+   - Tests: `useNotes.test.ts` "writes a held edit once it is released instead of discarded", and App "still saves the edit to Field notebook when … the switch fails".
+6. **Relocate was offered for a half-made copy.** `classifyOpen` returns `{ kind: "new" }` when the picked folder has an identity journal. That covers both `openPickedFolder` and `connectPicked`, which call it. `present()` then finishes the copy (`finishIdentityChange`) and opens it under the journal's new id. Relocate is never offered.
+   - Test: "finishes a half-made independent copy as a new workspace instead of offering to relocate Field notebook".
+
+After the fixes:
+
+| Check                               | Result                                          |
+| ----------------------------------- | ----------------------------------------------- |
+| Bundle                              | 169,325 B (+2,745 over 166,580; budget 169,652) |
+| `tsc -b`                            | Passes                                          |
+| oxlint                              | 23 warnings                                     |
+| Prettier                            | Passes                                          |
+| Affected vitest files, run serially | 39 files, 558 tests                             |
+| `App.workspaceSwitch.test.tsx`      | 20 tests                                        |
+| `e2e/workspaces.spec.ts`            | 3 passed                                        |

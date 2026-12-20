@@ -15,6 +15,10 @@ interface AskPaneProps {
   onNewQuestion: () => void;
   onDeleteConversation: (id: string) => void;
   onClose: () => void;
+  /** The open workspace's name, said above the title: Ask reads only it. */
+  workspaceName?: string | null;
+  /** Said under the header, for example why nothing here is saved. */
+  notice?: string | null;
   /** The conversation itself, supplied by App so the panel keeps one instance. */
   children: React.ReactNode;
 }
@@ -66,6 +70,8 @@ export const AskPane = ({
   onNewQuestion,
   onDeleteConversation,
   onClose,
+  workspaceName = null,
+  notice = null,
   children,
 }: AskPaneProps) => {
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -160,7 +166,14 @@ export const AskPane = ({
       data-drawer-swaps={swaps ? "true" : "false"}
     >
       <div className="ask-pane__header">
-        <h2 className="ask-pane__title">{COPY.askPaneRegion}</h2>
+        {workspaceName ? (
+          <div className="ask-pane__heading">
+            <p className="ask-pane__eyebrow">{workspaceName} only</p>
+            <h2 className="ask-pane__title">{COPY.askPaneRegion}</h2>
+          </div>
+        ) : (
+          <h2 className="ask-pane__title">{COPY.askPaneRegion}</h2>
+        )}
 
         <button
           type="button"
@@ -182,6 +195,8 @@ export const AskPane = ({
           <CloseIcon />
         </button>
       </div>
+
+      {notice && <p className="ask-pane__notice">{notice}</p>}
 
       <div className="ask-pane__body">
         {/* Out of the header and into the body, so the control sits with the

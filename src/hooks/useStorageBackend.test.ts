@@ -2,16 +2,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useStorageBackend } from "./useStorageBackend";
-import * as handleStore from "../storage/handleStore";
+import * as workspaceDbModule from "../storage/workspaceDb";
 import * as folderSupport from "../storage/folderSupport";
 import { NOTES_KEY } from "../storage/notes";
 import { createMemoryFs, domError, type MemoryFs } from "../test/memoryFs";
+import {
+  createMemoryWorkspaceDb,
+  locationFor,
+  type MemoryWorkspaceDb,
+} from "../test/memoryWorkspaceDb";
 import {
   note,
   setBrowserNotes,
   seedFolderNote,
 } from "../test/workspaceFixtures";
-import { createManifest, MANIFEST_PATH } from "../workspace/manifest";
+import { MANIFEST_PATH } from "../workspace/manifest";
+import { createManifest } from "../workspace/manifestWrite";
 import { JOURNAL_PATH } from "../workspace/journal";
 import { BROWSER_ONLY_WORKSPACE_ID } from "../workspace/identity";
 
@@ -41,13 +47,19 @@ const withPermission = (
   return { requests: () => requests };
 };
 
+let db: MemoryWorkspaceDb;
+
+/* The folder this browser remembers as current, as the registry holds it. */
 const storeHandle = (fs: MemoryFs | null): void => {
-  vi.spyOn(handleStore, "loadDirectoryHandle").mockResolvedValue(
-    fs ? fs.root : null,
-  );
-  vi.spyOn(handleStore, "saveDirectoryHandle").mockResolvedValue(undefined);
-  vi.spyOn(handleStore, "clearDirectoryHandle").mockResolvedValue(undefined);
+  const entry = fs ? locationFor(fs.root) : null;
+  db = createMemoryWorkspaceDb({
+    locations: entry ? [entry] : [],
+    current: entry?.entryId ?? null,
+  });
+  vi.spyOn(workspaceDbModule, "openWorkspaceDb").mockResolvedValue(db);
 };
+
+const committed = () => db.calls.filter((c) => c.startsWith("commitOpen"));
 
 const withManifest = async (fs: MemoryFs): Promise<string> => {
   const manifest = await createManifest(fs.root, "Archive", {
@@ -280,7 +292,8 @@ describe("useStorageBackend", () => {
         folderName: "Archive",
       });
       expect(result.current.store).toBeNull();
-      expect(handleStore.clearDirectoryHandle).not.toHaveBeenCalled();
+      expect(db.locations.size).toBe(1);
+      expect(db.current).not.toBeNull();
     });
   });
 
@@ -374,7 +387,8 @@ describe("useStorageBackend", () => {
         folderName: "Chosen",
       });
       expect(result.current.store).toBe(browserStore);
-      expect(handleStore.saveDirectoryHandle).not.toHaveBeenCalled();
+      expect(db.locations.size).toBe(0);
+      expect(committed()).toEqual([]);
       expect(fs.mutations).toEqual([]);
     });
 
@@ -395,7 +409,10 @@ describe("useStorageBackend", () => {
         await result.current.openAdoptedWorkspace("ws-new");
       });
 
-      expect(handleStore.saveDirectoryHandle).toHaveBeenCalledWith(fs.root);
+      expect([...db.locations.values()]).toEqual([
+        expect.objectContaining({ handle: fs.root, workspaceId: "ws-new" }),
+      ]);
+      expect(db.current).toBe([...db.locations.keys()][0]);
       expect(result.current.folderState).toBe("connected");
       expect(result.current.scope?.workspaceId).toBe("ws-new");
       expect(result.current.gate).toBeNull();
@@ -434,12 +451,12 @@ describe("useStorageBackend", () => {
       expect(result.current.scope?.workspaceId).toBe(BROWSER_ONLY_WORKSPACE_ID);
       expect(result.current.gate).toBeNull();
       expect(result.current.folderState).toBe("needs-reconnect");
-      expect(handleStore.clearDirectoryHandle).not.toHaveBeenCalled();
+      expect(db.locations.size).toBe(1);
     });
   });
 
   describe("disconnectFolder", () => {
-    it("closes the folder, copies nothing out of it and shows the chooser", async () => {
+    it("closes the folder, keeps its location, copies nothing out of it and shows the chooser", async () => {
       const fs = createMemoryFs("Archive");
       await withManifest(fs);
       seedFolderNote(fs, note("f1", "Folder note"));
@@ -454,7 +471,8 @@ describe("useStorageBackend", () => {
         await result.current.disconnectFolder();
       });
 
-      expect(handleStore.clearDirectoryHandle).toHaveBeenCalledOnce();
+      expect(db.current).toBeNull();
+      expect(db.locations.size).toBe(1);
       expect(result.current.store).toBeNull();
       expect(result.current.folderState).toBe("disconnected");
       expect(result.current.gate).toEqual({
@@ -482,6 +500,171 @@ describe("useStorageBackend", () => {
       expect(second?.generation).toBeGreaterThan(first?.generation ?? 0);
       expect(first && result.current.guard.isCurrent(first)).toBe(false);
       expect(second && result.current.guard.isCurrent(second)).toBe(true);
+    });
+  });
+
+  describe("switching between remembered workspaces", () => {
+    const folder = async (name: string, id: string) => {
+      const fs = createMemoryFs(name);
+      await createManifest(fs.root, name, { workspaceId: id });
+      fs.clearMutations();
+      withPermission(fs, "granted");
+      return fs;
+    };
+
+    /* Opens `current` and remembers `others`, all granted. */
+    const openWith = async (current: MemoryFs, ...others: MemoryFs[]) => {
+      const entries = [current, ...others].map((fs) => locationFor(fs.root));
+      db = createMemoryWorkspaceDb({
+        locations: entries,
+        current: entries[0].entryId,
+      });
+      vi.spyOn(workspaceDbModule, "openWorkspaceDb").mockResolvedValue(db);
+      const hook = renderHook(() => useStorageBackend());
+      await waitFor(() => expect(hook.result.current.store).not.toBeNull());
+      return { ...hook, entries };
+    };
+
+    /* Holds a folder's permission answer until the test lets it go. */
+    const holdPermission = (fs: MemoryFs) => {
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      (fs.root as unknown as PermissionHandle).queryPermission = async () => {
+        await gate;
+        return "granted";
+      };
+      return () => release();
+    };
+
+    it("commits only the last of rapid clicks, advancing the guard once", async () => {
+      const c = await folder("current", "ws-c");
+      const a = await folder("field-notebook", "ws-a");
+      const b = await folder("reading-room", "ws-b");
+      const { result, entries } = await openWith(c, a, b);
+      const before = result.current.scope?.generation ?? 0;
+      const commitsBefore = committed().length;
+      const releaseA = holdPermission(a);
+      const releaseB = holdPermission(b);
+
+      let outcomes: string[] = [];
+      await act(async () => {
+        const first = result.current.switchTo({ entryId: entries[1].entryId });
+        const second = result.current.switchTo({ entryId: entries[2].entryId });
+        const third = result.current.switchTo({ entryId: entries[1].entryId });
+        releaseB();
+        releaseA();
+        outcomes = await Promise.all([first, second, third]);
+      });
+
+      expect(outcomes).toEqual(["superseded", "superseded", "committed"]);
+      expect(result.current.scope).toEqual({
+        workspaceId: "ws-a",
+        generation: before + 1,
+      });
+      expect(committed().slice(commitsBefore)).toEqual([
+        `commitOpen:${entries[1].entryId}`,
+      ]);
+    });
+
+    it("keeps the open workspace's scope when a switch is cancelled while it resolves", async () => {
+      const a = await folder("field-notebook", "ws-a");
+      const b = await folder("reading-room", "ws-b");
+      const { result, entries } = await openWith(a, b);
+      const opened = result.current.scope;
+      const release = holdPermission(b);
+
+      let outcome = "";
+      await act(async () => {
+        const pending = result.current.switchTo({
+          entryId: entries[1].entryId,
+        });
+        result.current.cancelSwitch();
+        release();
+        outcome = await pending;
+      });
+
+      expect(outcome).toBe("superseded");
+      expect(result.current.scope).toBe(opened);
+      expect(result.current.pendingSwitch).toBeNull();
+    });
+
+    it("keeps the open workspace when the other folder's permission is refused", async () => {
+      const a = await folder("field-notebook", "ws-a");
+      const b = await folder("reading-room", "ws-b");
+      withPermission(b, "denied");
+      const { result, entries } = await openWith(a, b);
+      const opened = result.current.scope;
+
+      let outcome = "";
+      await act(async () => {
+        outcome = await result.current.switchTo({
+          entryId: entries[1].entryId,
+        });
+      });
+
+      expect(outcome).toBe("failed");
+      expect(result.current.scope).toBe(opened);
+      expect(result.current.gate).toBeNull();
+    });
+
+    it("keeps the open workspace when the other folder is missing", async () => {
+      const a = await folder("field-notebook", "ws-a");
+      const b = await folder("reading-room", "ws-b");
+      (b.root as unknown as { values: () => unknown }).values = () => ({
+        next: async () => {
+          throw domError("NotFoundError", "The folder is gone.");
+        },
+      });
+      const { result, entries } = await openWith(a, b);
+      const opened = result.current.scope;
+
+      let outcome = "";
+      await act(async () => {
+        outcome = await result.current.switchTo({
+          entryId: entries[1].entryId,
+        });
+      });
+
+      expect(outcome).toBe("failed");
+      expect(result.current.scope).toBe(opened);
+    });
+
+    it("opens a folder read-only when the browser grants only read access", async () => {
+      const a = await folder("field-notebook", "ws-a");
+      const b = await folder("reading-room", "ws-b");
+      (b.root as unknown as PermissionHandle).queryPermission = async (o) =>
+        (o as { mode: string }).mode === "read" ? "granted" : "prompt";
+      const { result, entries } = await openWith(a, b);
+
+      await act(async () => {
+        await result.current.switchTo({ entryId: entries[1].entryId });
+      });
+
+      expect(result.current.scope?.workspaceId).toBe("ws-b");
+      expect(result.current.access).toBe("read");
+      await expect(
+        result.current.store?.put(note("n1", "Refused")),
+      ).rejects.toMatchObject({ name: "ReadOnlyWorkspaceError" });
+      expect(b.mutations).toEqual([]);
+    });
+
+    it("regains access in place without advancing the guard", async () => {
+      const a = await folder("field-notebook", "ws-a");
+      const { result } = await openWith(a);
+      const opened = result.current.scope;
+
+      act(() => result.current.reportAccessLost());
+      expect(result.current.access).toBe("lost");
+      let regained = false;
+      await act(async () => {
+        regained = await result.current.regainAccess();
+      });
+
+      expect(regained).toBe(true);
+      expect(result.current.access).toBe("readwrite");
+      expect(result.current.scope).toBe(opened);
     });
   });
 });

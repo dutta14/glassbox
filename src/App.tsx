@@ -3,6 +3,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -23,8 +24,16 @@ import { useBooks } from "./hooks/useBooks";
 import { useReadingPosition } from "./hooks/useReadingPosition";
 import {
   useStorageBackend,
+  type IdentityQuestion,
+  type SwitchOutcome,
+  type SwitchTarget,
+  type UseStorageBackendResult,
   type WorkspaceGate,
 } from "./hooks/useStorageBackend";
+import { useWorkspaceSwitch } from "./hooks/useWorkspaceSwitch";
+import type { WorkspaceDb } from "./storage/workspaceDb";
+import { WorkspaceButton } from "./components/WorkspaceButton";
+import { READ_ONLY_REASON } from "./workspace/readOnly";
 import { useTheme } from "./hooks/useTheme";
 import {
   ProvenanceContext,
@@ -61,7 +70,11 @@ import { AdoptionGate } from "./components/AdoptionGate";
 import { FolderProblemPanel } from "./components/FolderProblemPanel";
 import { FolderUnavailable } from "./components/FolderUnavailable";
 import { isFolderStoreSupported } from "./storage/folderSupport";
-import { workspaceKey } from "./workspace/identity";
+import {
+  BROWSER_ONLY_LABEL,
+  BROWSER_ONLY_WORKSPACE_ID,
+  workspaceKey,
+} from "./workspace/identity";
 import {
   scopeKey,
   type WorkspaceGuard,
@@ -78,6 +91,28 @@ const ImportDialog = lazy(() =>
     default: m.ImportDialog,
   })),
 );
+
+/* Workspace UI loads once it is asked for (notes-02 D13). */
+const WorkspaceOverlays = lazy(() =>
+  import("./components/WorkspaceOverlays").then((m) => ({
+    default: m.WorkspaceOverlays,
+  })),
+);
+const IdentityQuestionDialog = lazy(() =>
+  import("./components/WorkspaceOverlays").then((m) => ({
+    default: m.IdentityQuestionDialog,
+  })),
+);
+const RecoveryDrafts = lazy(() =>
+  import("./components/RecoveryDrafts").then((m) => ({
+    default: m.RecoveryDrafts,
+  })),
+);
+
+export const ACCESS_LOST_TEXT =
+  "Folder access is unavailable. Reconnect to continue.";
+export const ASK_NOT_SAVED =
+  "This conversation is not saved because the folder is read-only.";
 
 type PendingFocus = "note-list" | "feed" | null;
 
@@ -159,6 +194,7 @@ const GateScreen = ({
 };
 
 const App = () => {
+  const backend = useStorageBackend();
   const {
     store,
     conversationStore,
@@ -177,7 +213,12 @@ const App = () => {
     openBrowserOnly,
     cancelGate,
     openAdoptedWorkspace,
-  } = useStorageBackend();
+    identityQuestion,
+    dismissIdentityQuestion,
+    switchTo,
+    pendingSwitch,
+    workspaceName,
+  } = backend;
   const navigate = useNavigate();
 
   /* A route such as /note/<id> names a note in the workspace that was open.
@@ -186,38 +227,78 @@ const App = () => {
      in a session keeps its URL, so a deep link survives a reload. */
   const openedKey = useRef<string | null>(null);
   const currentKey = scope ? scopeKey(scope) : null;
+  /* Said once per switch, and never with a note's title or text (D6, AC12). */
+  const [switchStatus, setSwitchStatus] = useState("");
+  const switchedRef = useRef(false);
   useEffect(() => {
     if (currentKey === null) return;
     if (openedKey.current !== null && openedKey.current !== currentKey) {
       navigate("/", { replace: true });
+      switchedRef.current = true;
+      setSwitchStatus(`Opening ${workspaceName ?? BROWSER_ONLY_LABEL}…`);
     }
     openedKey.current = currentKey;
-  }, [currentKey, navigate]);
+  }, [currentKey, navigate, workspaceName]);
+  const onLoaded = useCallback(() => {
+    if (!switchedRef.current) return;
+    switchedRef.current = false;
+    setSwitchStatus(`${workspaceName ?? BROWSER_ONLY_LABEL} is open.`);
+  }, [workspaceName]);
+
+  /* Picked from a gate or the chooser, where no notes are open to protect. */
+  const gateSwitch = useCallback(
+    (target: SwitchTarget, _name: string): Promise<SwitchOutcome> =>
+      switchTo(target),
+    [switchTo],
+  );
+
+  const overlays = (
+    <>
+      <p className="sr-only" role="status" aria-live="polite">
+        {pendingSwitch ? `Opening ${pendingSwitch.name}…` : switchStatus}
+      </p>
+      {identityQuestion && (
+        <Suspense fallback={null}>
+          <IdentityQuestionDialog
+            question={identityQuestion}
+            requestSwitch={gateSwitch}
+            onDone={dismissIdentityQuestion}
+          />
+        </Suspense>
+      )}
+    </>
+  );
 
   if (gate) {
     return (
-      <GateScreen
-        gate={gate}
-        hasWorkspace={store !== null}
-        connectError={connectError}
-        onConnect={connectFolder}
-        onReconnect={reconnectFolder}
-        onRetry={retryGate}
-        onOpenBrowserOnly={openBrowserOnly}
-        onCancel={cancelGate}
-        onOpenAdopted={openAdoptedWorkspace}
-      />
+      <>
+        <GateScreen
+          gate={gate}
+          hasWorkspace={store !== null}
+          connectError={connectError}
+          onConnect={connectFolder}
+          onReconnect={reconnectFolder}
+          onRetry={retryGate}
+          onOpenBrowserOnly={openBrowserOnly}
+          onCancel={cancelGate}
+          onOpenAdopted={openAdoptedWorkspace}
+        />
+        {overlays}
+      </>
     );
   }
 
   if (!store || !scope) {
     return (
-      <main className="app app--booting" aria-label="Glassbox">
-        <h1 className="sr-only">Glassbox</h1>
-        <div className="app__loading" role="status" aria-live="polite">
-          Loading your notes…
-        </div>
-      </main>
+      <>
+        <main className="app app--booting" aria-label="Glassbox">
+          <h1 className="sr-only">Glassbox</h1>
+          <div className="app__loading" role="status" aria-live="polite">
+            Loading your notes…
+          </div>
+        </main>
+        {overlays}
+      </>
     );
   }
 
@@ -225,21 +306,26 @@ const App = () => {
      built for the previous workspace, including its search index, rather than
      trusting each one to reset itself. */
   return (
-    <AppReady
-      key={scopeKey(scope)}
-      store={store}
-      conversationStore={conversationStore}
-      bookStore={bookStore}
-      provenanceStore={provenanceStore}
-      scope={scope}
-      guard={guard}
-      folderState={folderState}
-      folderName={folderName}
-      connectError={connectError}
-      onConnect={connectFolder}
-      onReconnect={reconnectFolder}
-      onDisconnect={disconnectFolder}
-    />
+    <>
+      <AppReady
+        key={scopeKey(scope)}
+        store={store}
+        conversationStore={conversationStore}
+        bookStore={bookStore}
+        provenanceStore={provenanceStore}
+        scope={scope}
+        guard={guard}
+        folderState={folderState}
+        folderName={folderName}
+        connectError={connectError}
+        onConnect={connectFolder}
+        onReconnect={reconnectFolder}
+        onDisconnect={disconnectFolder}
+        backend={backend}
+        onLoaded={onLoaded}
+      />
+      {overlays}
+    </>
   );
 };
 
@@ -320,6 +406,8 @@ interface NoteStageProps {
   saveStatusFor: (id: string) => SaveStatus | null;
   onRetrySave: (id: string) => void;
   saveMessageFor: (id: string) => string | null;
+  /** Set while the workspace is read-only: the id of the reason to point at. */
+  readOnlyReasonId: string | null;
 }
 
 interface NoteStageEditorProps extends NoteStageProps {
@@ -348,6 +436,7 @@ const NoteStage = ({
   saveMessageFor,
   isNew,
   onDone,
+  readOnlyReasonId,
 }: NoteStageEditorProps) => {
   const { id } = useParams();
   const note = notes.find((n) => n.id === id) ?? null;
@@ -378,6 +467,7 @@ const NoteStage = ({
       saveStatus={saveStatusFor(note.id)}
       onRetrySave={() => onRetrySave(note.id)}
       saveMessage={saveMessageFor(note.id)}
+      readOnlyReasonId={readOnlyReasonId}
     />
   );
 };
@@ -555,7 +645,11 @@ interface AppReadyProps {
   connectError: string | null;
   onConnect: () => void;
   onReconnect: () => void;
-  onDisconnect: () => void;
+  onDisconnect: () => void | Promise<void>;
+  /** The workspace list and switching. Absent in tests of one workspace. */
+  backend?: UseStorageBackendResult;
+  /** Called once the notes have loaded, so a switch can say it finished. */
+  onLoaded?: () => void;
 }
 
 export const AppReady = ({
@@ -571,6 +665,8 @@ export const AppReady = ({
   onConnect,
   onReconnect,
   onDisconnect,
+  backend,
+  onLoaded,
 }: AppReadyProps) => {
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -606,6 +702,7 @@ export const AppReady = ({
     error,
     storeKind,
     createDraft,
+    createNote,
     discardNote,
     updateNote,
     setNoteFormat,
@@ -619,19 +716,103 @@ export const AppReady = ({
     retrySave,
     saveMessageFor,
     loadReport,
-  } = useNotes(store);
+    unsavedNotes,
+    holdPending,
+  } = useNotes(store, { onAccessLost: backend?.reportAccessLost });
   /* A rendered link to another document opens it in the app (notes-04 D5). */
   const resolveDocument = useMemo(() => documentResolver(notes), [notes]);
 
   const storageAvailable = storeKind === "local" ? store.isAvailable() : true;
 
+  /* Notes 02: one workspace at a time, and every way out of it asks first
+     when something is unsaved (D6, D7). */
+  const access = backend?.access ?? "readwrite";
+  const readOnlyId = useId();
+  const readOnlyReasonId = access === "readwrite" ? null : readOnlyId;
+  const workspaceLabel =
+    backend?.workspaceName ??
+    (storeKind === "folder" ? folderName : BROWSER_ONLY_LABEL);
+  const switching = useWorkspaceSwitch({
+    workspaceId: scope?.workspaceId ?? BROWSER_ONLY_WORKSPACE_ID,
+    workspaceName: workspaceLabel ?? BROWSER_ONLY_LABEL,
+    browserOnly: storeKind !== "folder",
+    unsavedNotes,
+    flushPending,
+    retrySave,
+    holdPending,
+    saveMessageFor,
+    switchTo: backend?.switchTo ?? (async () => "cancelled"),
+    disconnect: async () => {
+      await onDisconnect();
+    },
+    workspaceDb: backend?.workspaceDb ?? (async () => null),
+  });
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [identity, setIdentity] = useState<IdentityQuestion | null>(null);
+  /* Settings goes the same way as the panel, so its Connect and Disconnect
+     ask about unsaved notes too. */
+  const connectFromSettings = useCallback(() => {
+    if (!backend) return onConnect();
+    void backend.pickFolder().then(async (pick) => {
+      if (pick.kind !== "picked") return;
+      const { openPickedFolder } =
+        await import("./components/WorkspaceOverlays");
+      await openPickedFolder(pick.handle, {
+        backend,
+        requestSwitch: switching.requestSwitch,
+        askIdentity: setIdentity,
+      });
+    });
+  }, [backend, switching, onConnect]);
+  const disconnectFromSettings = useCallback(() => {
+    if (backend)
+      void switching.requestSwitch({ disconnect: true }, "the workspace list");
+    else void onDisconnect();
+  }, [backend, switching, onDisconnect]);
+
+  const [accessAlert, setAccessAlert] = useState<string | null>(null);
+  const regain = useCallback(async () => {
+    if (!backend) return;
+    setAccessAlert(null);
+    const granted = await backend.regainAccess();
+    if (!granted) {
+      setAccessAlert("Folder access was not granted. Nothing was changed.");
+      return;
+    }
+    for (const n of unsavedNotes()) if (n.failed) retrySave(n.id);
+  }, [backend, unsavedNotes, retrySave]);
+
+  useEffect(() => {
+    if (notesLoaded) onLoaded?.();
+  }, [notesLoaded, onLoaded]);
+
+  /* Counted on every open, which is cheap; the notice itself loads only when
+     there is something to show (D7, D13). */
+  const [draftsDb, setDraftsDb] = useState<WorkspaceDb | null>(null);
+  const openWorkspaceDb = backend?.workspaceDb;
+  const workspaceId = scope?.workspaceId;
+  useEffect(() => {
+    if (!openWorkspaceDb || workspaceId === undefined) return;
+    let cancelled = false;
+    void openWorkspaceDb().then(async (db) => {
+      if (!db) return;
+      const count = await db.countDrafts(workspaceId).catch(() => 0);
+      if (!cancelled && count > 0) setDraftsDb(db);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [openWorkspaceDb, workspaceId]);
+  const clearDrafts = useCallback(() => setDraftsDb(null), []);
+
   const provenance = useProvenance(provenanceStore, notes, notesLoaded);
   const provenanceView = useProvenanceView(provenance.doc, notes);
   const [importOpen, setImportOpen] = useState(false);
   const importWritable =
-    storeKind === "folder"
+    readOnlyReasonId === null &&
+    (storeKind === "folder"
       ? folderState !== "needs-reconnect" && folderState !== "denied"
-      : storageAvailable;
+      : storageAvailable);
   const importDisabledReason =
     provenance.status === "error"
       ? COPY.importProvenanceError
@@ -902,6 +1083,7 @@ export const AppReady = ({
      until the first keystroke, so New then Done leaves nothing behind. */
   const handleCreateNote = useCallback(
     (format: NoteFormat = "prose") => {
+      if (readOnlyReasonId !== null) return;
       void flushPending();
       let prev = selectedNoteId;
       const earlier = draftRef.current;
@@ -922,7 +1104,15 @@ export const AppReady = ({
       openingEditorRef.current = true;
       navigate(noteEditPath(note.id));
     },
-    [flushPending, selectedNoteId, notes, discardNote, createDraft, navigate],
+    [
+      flushPending,
+      selectedNoteId,
+      notes,
+      discardNote,
+      createDraft,
+      navigate,
+      readOnlyReasonId,
+    ],
   );
 
   useEffect(() => {
@@ -1410,12 +1600,30 @@ export const AppReady = ({
                 onAddNoteToBook={handleRequestAddToBook}
                 onDeleteNote={handleDeleteNote}
                 onToggleNoteFormat={handleToggleNoteFormat}
-                onConnectFolder={onConnect}
+                onConnectFolder={connectFromSettings}
                 onReconnectFolder={onReconnect}
-                onDisconnectFolder={onDisconnect}
+                onDisconnectFolder={disconnectFromSettings}
                 theme={theme}
                 onToggleTheme={toggleTheme}
                 loadReport={loadReport}
+                workspaceButton={
+                  backend ? (
+                    <WorkspaceButton
+                      name={workspaceLabel}
+                      expanded={panelOpen}
+                      onOpen={() => setPanelOpen(true)}
+                    />
+                  ) : null
+                }
+                readOnly={
+                  readOnlyReasonId === null
+                    ? null
+                    : {
+                        id: readOnlyReasonId,
+                        text: READ_ONLY_REASON,
+                        onReconnect: () => void regain(),
+                      }
+                }
               />
 
               {/* Resolved from the id every render rather than captured when the
@@ -1448,6 +1656,47 @@ export const AppReady = ({
                   <div className="stage__banner" role="status">
                     {COPY.storageUnavailable}
                   </div>
+                )}
+
+                {/* Buffers and failed saves stay where they are; nothing falls
+                back to browser storage (D4, AC8). */}
+                {access === "lost" && (
+                  <div
+                    className="stage__banner stage__banner--warn"
+                    role="alert"
+                  >
+                    <span>{ACCESS_LOST_TEXT}</span>
+                    <button
+                      type="button"
+                      className="stage__banner-dismiss"
+                      onClick={() => void regain()}
+                    >
+                      Reconnect folder
+                    </button>
+                  </div>
+                )}
+                {accessAlert && (
+                  <div
+                    className="stage__banner stage__banner--warn"
+                    role="alert"
+                  >
+                    {accessAlert}
+                  </div>
+                )}
+
+                {draftsDb && scope && (
+                  <Suspense fallback={null}>
+                    <RecoveryDrafts
+                      workspaceId={scope.workspaceId}
+                      db={draftsDb}
+                      notes={notes}
+                      readOnlyReasonId={readOnlyReasonId}
+                      updateNote={updateNote}
+                      createNote={createNote}
+                      saveStatusFor={saveStatusFor}
+                      onEmpty={clearDrafts}
+                    />
+                  </Suspense>
                 )}
 
                 {/* AC 60. Skipping unreadable chats without saying so leaves the
@@ -1546,6 +1795,7 @@ export const AppReady = ({
                             saveStatusFor={saveStatusFor}
                             onRetrySave={retrySave}
                             saveMessageFor={saveMessageFor}
+                            readOnlyReasonId={readOnlyReasonId}
                           />
                         }
                       />
@@ -1620,6 +1870,8 @@ export const AppReady = ({
                     onNewQuestion={startDraft}
                     onDeleteConversation={handleDeleteConversation}
                     onClose={closePane}
+                    workspaceName={backend ? workspaceLabel : null}
+                    notice={readOnlyReasonId === null ? null : ASK_NOT_SAVED}
                   >
                     {/* Mounted here rather than under a Route, which is what used
                     to make this fragile. The old '/' and '/chat/:id' routes
@@ -1632,6 +1884,19 @@ export const AppReady = ({
                 </>
               )}
             </>
+          )}
+          {backend && (panelOpen || identity || switching.ask) && (
+            <Suspense fallback={null}>
+              <WorkspaceOverlays
+                backend={backend}
+                panelOpen={panelOpen}
+                supported={isFolderStoreSupported()}
+                setPanelOpen={setPanelOpen}
+                identity={identity}
+                setIdentity={setIdentity}
+                switching={switching}
+              />
+            </Suspense>
           )}
           {importOpen && provenance.doc && (
             <Suspense fallback={null}>

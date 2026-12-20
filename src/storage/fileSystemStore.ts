@@ -1,5 +1,6 @@
 import type { Note } from "../types";
-import type { LoadReport, NotesStore } from "./types";
+import { errorName } from "../workspace/types";
+import type { LoadReport, NotePutResult, NotesStore } from "./types";
 import { noteFilename, normaliseDate, serialiseNote } from "./markdown";
 import {
   MAX_DOCUMENT_BYTES,
@@ -59,8 +60,19 @@ import { NOTES_DIR, isFolderStoreSupported } from "./folderSupport";
 
 export { NOTES_DIR, isFolderStoreSupported };
 
+export interface FolderStoreOptions {
+  /** Opens directories without creating them and never writes the registry. */
+  readOnly?: boolean;
+}
+
+/* A read-only workspace has nothing to create, so a missing notes/ reads as
+   no notes. Any other error is a load error, never an empty list. */
+const missingWhenReadOnly = (readOnly: boolean, error: unknown): boolean =>
+  readOnly && errorName(error) === "NotFoundError";
+
 export const createFileSystemStore = (
   root: FileSystemDirectoryHandle,
+  { readOnly = false }: FolderStoreOptions = {},
 ): NotesStore => {
   const filenamesById = new Map<string, string>();
   /* Ids that belong to an ordinary Markdown file. A note without its source
@@ -73,7 +85,7 @@ export const createFileSystemStore = (
      are retried. Opening never throws: an unreadable file starts empty. */
   let registryOpen: Promise<DocumentRegistry> | null = null;
   const sessionRegistry = (): Promise<DocumentRegistry> =>
-    (registryOpen ??= openRegistry(root));
+    (registryOpen ??= openRegistry(root, readOnly));
 
   /* Resolved once and kept. Concurrent callers may each ask for it before the
      first resolves, which is harmless: getDirectoryHandle with create is
@@ -83,7 +95,7 @@ export const createFileSystemStore = (
   let notesDir: FileSystemDirectoryHandle | null = null;
   const dir = async (): Promise<FileSystemDirectoryHandle> => {
     if (notesDir) return notesDir;
-    notesDir = await root.getDirectoryHandle(NOTES_DIR, { create: true });
+    notesDir = await root.getDirectoryHandle(NOTES_DIR, { create: !readOnly });
     return notesDir;
   };
 
@@ -166,7 +178,14 @@ export const createFileSystemStore = (
   const listOnce = async (
     onBatch?: (notes: Note[]) => void,
   ): Promise<Note[]> => {
-    const handle = await dir();
+    let handle: FileSystemDirectoryHandle;
+    try {
+      handle = await dir();
+    } catch (error) {
+      if (!missingWhenReadOnly(readOnly, error)) throw error;
+      report = { files: [], otherIgnored: 0, notice: null };
+      return [];
+    }
     // Opened first, so ids handed out in a batch are the ones the list keeps.
     const registry = await sessionRegistry();
 
@@ -346,7 +365,7 @@ export const createFileSystemStore = (
      and only if the file is still exactly what was read. */
   const putDocument = async (
     note: Note & { source: DocumentSource },
-  ): Promise<void> => {
+  ): Promise<NotePutResult> => {
     const envelope = await envelopeFor(note);
     const bytes = await currentBytes(envelope.path);
     if (!bytes || bytesFingerprint(bytes) !== envelope.bytesFingerprint)
@@ -355,19 +374,18 @@ export const createFileSystemStore = (
     const written = serialiseDocument(envelope, note.body);
     await writeFile(envelope.path, written);
     const text = envelope.bom ? written.slice(1) : written;
-    loadedFrom.set(
-      note.source,
-      readEnvelope(
-        envelope.path,
-        text,
-        envelope.bom,
-        bytesFingerprint(new TextEncoder().encode(written)),
-      ),
+    const next = readEnvelope(
+      envelope.path,
+      text,
+      envelope.bom,
+      bytesFingerprint(new TextEncoder().encode(written)),
     );
+    loadedFrom.set(note.source, next);
     filenamesById.set(note.id, envelope.path);
+    return { revision: next.revision };
   };
 
-  const put = async (note: Note): Promise<void> => {
+  const put = async (note: Note): Promise<void | NotePutResult> => {
     if (note.source?.kind === "markdown")
       return putDocument({ ...note, source: note.source });
     if (markdownIds.has(note.id))
