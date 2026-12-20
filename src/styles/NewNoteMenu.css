@@ -90,3 +90,29 @@
   flex: 0 0 auto;
   color: var(--color-text-secondary);
 }
+
+.new-note__separator {
+  height: 1px;
+  margin: var(--space-1) var(--space-2);
+  background: var(--color-border);
+}
+
+.new-note__item[aria-disabled="true"] {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.new-note__item[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
+/* Wide enough to say why, without stretching the menu for the common case. */
+.new-note__reason {
+  max-width: 220px;
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-2)
+    calc(var(--space-3) + 16px + var(--space-2));
+  font-size: var(--fs-xs);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+}

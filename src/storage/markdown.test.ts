@@ -293,3 +293,32 @@ describe("note format", () => {
     expect(result.ok && result.note.format).toBeUndefined();
   });
 });
+
+describe("createdAtUnknown (AI 03)", () => {
+  it("round-trips a note whose source never gave a date", () => {
+    const note = { ...mk(), dateUnknown: true as const };
+    const text = serialiseNote(note);
+    expect(text).toContain("createdAtUnknown: true\n---");
+    const parsed = parseNote(text);
+    expect(parsed.ok && parsed.note).toEqual(note);
+  });
+
+  it("serialises a note with a date byte-identically to before", () => {
+    const note = mk({ body: "Line one.\n\nLine two." });
+    expect(serialiseNote(note)).toBe(
+      [
+        "---",
+        "id: abc123",
+        'title: "Title"',
+        "tags: []",
+        "createdAt: 2026-01-01T00:00:00.000Z",
+        "updatedAt: 2026-01-02T00:00:00.000Z",
+        "---",
+        "",
+        "Line one.\n\nLine two.",
+      ].join("\n"),
+    );
+    const parsed = parseNote(serialiseNote(note));
+    expect(parsed.ok && "dateUnknown" in parsed.note).toBe(false);
+  });
+});

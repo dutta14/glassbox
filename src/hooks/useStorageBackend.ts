@@ -13,6 +13,8 @@ import {
   createFolderBookStore,
   createLocalBookStore,
 } from "../storage/bookStore";
+import type { ProvenanceStore } from "../provenance/store";
+import { lazyProvenanceStore } from "../provenance/lazy";
 import { createLocalStorageStore } from "../storage/localStorageStore";
 import {
   createFileSystemStore,
@@ -29,6 +31,7 @@ import type { AdoptionJournal } from "../workspace/journal";
 import {
   createWorkspaceGuard,
   scopeBookStore,
+  scopeProvenanceStore,
   scopeConversationStore,
   scopeNotesStore,
   type WorkspaceGuard,
@@ -93,6 +96,8 @@ export interface UseStorageBackendResult {
   conversationStore: ConversationStore | null;
   /** Always the same workspace as `store`. Built together, never set apart. */
   bookStore: BookStore | null;
+  /** Where imported notes came from. Always the same workspace as `store`. */
+  provenanceStore: ProvenanceStore | null;
   /** Identifies the open workspace and the swap that opened it. */
   scope: WorkspaceScope | null;
   guard: WorkspaceGuard;
@@ -135,6 +140,7 @@ interface ActiveWorkspace {
   store: NotesStore;
   conversationStore: ConversationStore;
   bookStore: BookStore;
+  provenanceStore: ProvenanceStore;
   scope: WorkspaceScope;
 }
 
@@ -147,6 +153,13 @@ const buildBrowserWorkspace = (
   return {
     store: scopeNotesStore(createLocalStorageStore(), scope, guard),
     bookStore: scopeBookStore(createLocalBookStore(), scope, guard),
+    provenanceStore: scopeProvenanceStore(
+      lazyProvenanceStore("local", (m) =>
+        m.createLocalProvenanceStore(scope.workspaceId),
+      ),
+      scope,
+      guard,
+    ),
     // The browser copy stays unstamped: a conversation stamped
     // "browser-only" would later read as claimed by another workspace and
     // block its own adoption.
@@ -162,6 +175,13 @@ const buildFolderWorkspace = (
 ): ActiveWorkspace => ({
   store: scopeNotesStore(createFileSystemStore(handle), scope, guard),
   bookStore: scopeBookStore(createFolderBookStore(handle), scope, guard),
+  provenanceStore: scopeProvenanceStore(
+    lazyProvenanceStore("folder", (m) =>
+      m.createFolderProvenanceStore(handle, scope.workspaceId),
+    ),
+    scope,
+    guard,
+  ),
   conversationStore: scopeConversationStore(
     createFolderConversationStore(handle),
     scope,
@@ -465,6 +485,7 @@ export const useStorageBackend = (): UseStorageBackendResult => {
       store: active?.store ?? null,
       conversationStore: active?.conversationStore ?? null,
       bookStore: active?.bookStore ?? null,
+      provenanceStore: active?.provenanceStore ?? null,
       scope: active?.scope ?? null,
       guard,
       gate,

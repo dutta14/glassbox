@@ -156,7 +156,9 @@ const ReasoningPanelContent = ({
           <ul className="reason__list">
             {shown.map((c) => {
               const note = notes.find((n) => n.id === c.noteId);
-              const date = formatDate(note?.createdAt);
+              const date = formatDate(
+                note?.dateUnknown ? undefined : note?.createdAt,
+              );
               return (
                 <li key={`${c.noteId}-${c.position}`}>
                   {c.noteTitle.trim() || COPY.untitled}

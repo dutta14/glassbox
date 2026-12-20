@@ -20,7 +20,10 @@ export const noteMatches = (note: Note, query: string): boolean => {
   );
 };
 
+/* An import with no source date holds its import time in createdAt, which is
+   not when it was written, so it is never shown or sorted as a date. */
 const time = (note: Note): number => {
+  if (note.dateUnknown) return Number.NEGATIVE_INFINITY;
   const t = new Date(note.createdAt).getTime();
   return Number.isNaN(t) ? Number.NEGATIVE_INFINITY : t;
 };
@@ -81,8 +84,9 @@ export const bodySnippet = (note: Note, query: string): string | null => {
   );
 };
 
-/** "June 15, 2026", or empty when the date cannot be read. */
+/** "June 15, 2026", or empty when the date cannot be read or is unknown. */
 export const fullDateOf = (note: Note): string => {
+  if (note.dateUnknown) return "";
   const d = new Date(note.createdAt);
   return Number.isNaN(d.getTime())
     ? ""

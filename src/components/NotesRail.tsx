@@ -141,6 +141,10 @@ interface NotesRailProps {
       reading pane can show the same results the rail lists. */
   onSearchChange?: (query: string | null) => void;
   onCreate: (format: NoteFormat) => void;
+  /** Opens the Markdown import (AI 03). */
+  onImport?: () => void;
+  /** Why import is unavailable, shown on the menu item. */
+  importDisabledReason?: string | null;
   /** Something other than the open note was started while the editor is open,
       so the app can save and close the editor first. It names the tab the
       reader is going to, or null when no tab is involved. */
@@ -175,6 +179,8 @@ export const NotesRail = ({
   onSelect,
   onSearchChange,
   onCreate,
+  onImport,
+  importDisabledReason = null,
   onLeaveWriting,
   newPostCount = 0,
   onSelectBook,
@@ -614,6 +620,8 @@ export const NotesRail = ({
                       chosen(false);
                       onCreate(format);
                     }}
+                    onImport={onImport}
+                    importDisabledReason={importDisabledReason}
                   />
 
                   <button

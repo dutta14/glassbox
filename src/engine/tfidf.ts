@@ -1,20 +1,61 @@
 import type { Chunk, Note, ScoredChunk } from "../types";
+import {
+  contentRevision,
+  fingerprint,
+  normaliseLineEndings,
+} from "../provenance/evidence";
 import { tokenize } from "./tokenize";
 
-/** Splits a note into paragraph-sized chunks so retrieval points at a passage, not a whole note. */
-export const chunkNote = (note: Note): Chunk[] => {
-  const paragraphs = note.body
-    .split(/\n{2,}/)
-    .map((p) => p.replace(/[ \t]+/g, " ").trim())
-    .filter(Boolean);
+interface Paragraph {
+  text: string;
+  locator: { start: number; end: number } | undefined;
+}
 
-  const source = paragraphs.length > 0 ? paragraphs : [note.title];
+/* The locator convention, "para-v1": UTF-16 offsets into the body after
+   CRLF and CR became LF, covering the paragraph's own characters before
+   whitespace was collapsed. Line endings are normalised before splitting, so
+   a CRLF body chunks exactly like its LF copy. */
+const paragraphsOf = (note: Note): Paragraph[] => {
+  const body = normaliseLineEndings(note.body);
+  const found: Paragraph[] = [];
+  const separator = /\n{2,}/g;
+  let start = 0;
+  const take = (end: number) => {
+    const raw = body.slice(start, end);
+    const text = raw.replace(/[ \t]+/g, " ").trim();
+    if (!text) return;
+    const lead = raw.length - raw.trimStart().length;
+    found.push({
+      text,
+      locator: { start: start + lead, end: start + raw.trimEnd().length },
+    });
+  };
+  for (const match of body.matchAll(separator)) {
+    take(match.index);
+    start = match.index + match[0].length;
+  }
+  take(body.length);
+  return found.length > 0 ? found : [{ text: note.title, locator: undefined }];
+};
 
-  return source.map((text, position) => ({
+/**
+ * Splits a note into paragraph-sized chunks so retrieval points at a passage,
+ * not a whole note. Each chunk carries the identity a citation needs to be
+ * checked later: the note's content revision, its authorship metadata
+ * revision, the chunker version, where the passage sits and a hash of it.
+ */
+export const chunkNote = (note: Note, metaRevision = 0): Chunk[] => {
+  const revision = contentRevision(note);
+  return paragraphsOf(note).map(({ text, locator }, position) => ({
     noteId: note.id,
     noteTitle: note.title,
     position,
     text,
+    revision,
+    metaRevision,
+    chunker: "para-v1",
+    ...(locator ? { locator } : {}),
+    spanHash: fingerprint(text),
   }));
 };
 
@@ -31,8 +72,13 @@ const termFrequencies = (terms: readonly string[]): Map<string, number> => {
   return tf;
 };
 
-export const buildIndex = (notes: Note[]): TfIdfIndex => {
-  const chunks = notes.flatMap(chunkNote);
+export const buildIndex = (
+  notes: Note[],
+  metaRevisionOf: (noteId: string) => number = () => 0,
+): TfIdfIndex => {
+  const chunks = notes.flatMap((note) =>
+    chunkNote(note, metaRevisionOf(note.id)),
+  );
   // The note title is folded into each chunk's scoring text so a note titled
   // "Postgres indexing" still matches a postgres query when the body never
   // repeats the word. chunk.text stays clean for display.

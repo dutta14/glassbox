@@ -19,6 +19,11 @@ import {
   type RequestScope,
 } from "./request";
 import { decide, eligibleByNote, excerptOf, GATE, POOL_SIZE } from "./select";
+import { EXCLUDED_TAGS } from "../provenance/evidence";
+import type { AuthorshipInfo } from "../provenance/types";
+
+/** Authorship by note id, from the provenance store. A note without an entry is unknown. */
+export type AuthorshipMap = ReadonlyMap<string, AuthorshipInfo>;
 
 export {
   GATE,
@@ -36,8 +41,13 @@ const formatDate = (iso: string): string => {
     : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 };
 
-/** The date a note is measured by, or null when it is missing or unreadable. */
+/**
+ * The date a note is measured by, or null when it is missing or unreadable.
+ * A note whose source never said when it was written has no creation date to
+ * measure, even though createdAt holds its import time.
+ */
 const basisTime = (note: Note): number | null => {
+  if (DATE_BASIS === "created" && note.dateUnknown) return null;
   const t = new Date(
     DATE_BASIS === "created" ? note.createdAt : note.updatedAt,
   ).getTime();
@@ -46,12 +56,11 @@ const basisTime = (note: Note): number | null => {
 
 const listTitles = (notes: Note[]): string =>
   notes
-    .map(
-      (n) =>
-        `${n.title.trim() || COPY.untitled} (${formatDate(
-          DATE_BASIS === "created" ? n.createdAt : n.updatedAt,
-        )})`,
-    )
+    .map((n) => {
+      const t = basisTime(n);
+      const date = t === null ? "" : formatDate(new Date(t).toISOString());
+      return `${n.title.trim() || COPY.untitled} (${date})`;
+    })
     .join("\n");
 
 interface AnswerParts {
@@ -65,9 +74,19 @@ interface AnswerParts {
   results?: ScoredChunk[];
   sources?: ScoredChunk[];
   decisions?: CandidateDecision[];
+  /** Shown passages with no owner-authorship declaration, when the question
+      claims the writing as the asker's own. */
+  undeclared?: number;
 }
 
-const limitationsFor = (request: StructuredRequest): string[] => {
+/* First-person authorship: the asker is claiming the passages as their own,
+   which is exactly what an archive cannot vouch for. */
+const SELF_ATTRIBUTION = /\b(?:I wrote|did I write|my own words)\b/i;
+
+const limitationsFor = (
+  request: StructuredRequest,
+  undeclared = 0,
+): string[] => {
   const lines: string[] = [
     COPY.keywordDisclaimer,
     COPY.poolLimit,
@@ -77,6 +96,7 @@ const limitationsFor = (request: StructuredRequest): string[] => {
     lines.push(
       COPY.dateLimit(describeInterval(request.date), request.date.timeZone),
     );
+  if (undeclared > 0) lines.push(COPY.selfAttributionLimit(undeclared));
   return lines;
 };
 
@@ -117,7 +137,7 @@ const answer = (parts: AnswerParts): Answer => {
     kind: parts.kind,
     request: parts.request,
     ...(parts.decisions ? { decisions: parts.decisions } : {}),
-    limitations: limitationsFor(parts.request),
+    limitations: limitationsFor(parts.request, parts.undeclared),
     ...(parts.request.date
       ? { interval: describeInterval(parts.request.date) }
       : {}),
@@ -125,7 +145,9 @@ const answer = (parts: AnswerParts): Answer => {
 };
 
 /**
- * The tag that takes a note out of the answerable corpus.
+ * The original tag that takes a note out of the answerable corpus. Kept as a
+ * name for it; the full set, which adds the owner's own `no-ask`, is
+ * EXCLUDED_TAGS.
  *
  * Some writing in the library was not written by the person who owns it. It is
  * kept, because it is part of the record, but this product answers by quoting
@@ -133,6 +155,7 @@ const answer = (parts: AnswerParts): Answer => {
  * they were theirs would be the worst thing it could do.
  */
 export const EXCLUDED_TAG = "ai-generated";
+export { EXCLUDED_TAGS };
 
 /**
  * The notes a question may be answered from.
@@ -144,7 +167,7 @@ export const EXCLUDED_TAG = "ai-generated";
  * assemble an answer that saw an excluded note.
  */
 export const answerable = (notes: Note[]): Note[] =>
-  notes.filter((note) => !note.tags.includes(EXCLUDED_TAG));
+  notes.filter((note) => !note.tags.some((tag) => EXCLUDED_TAGS.has(tag)));
 
 /**
  * The notes a request's scope admits: its tag and its half-open date interval
@@ -274,11 +297,24 @@ const notFoundReason = (top: ScoredChunk | undefined): string => {
 
 const SHOWN = 3;
 
+/** Records declared authorship on each decision. Never filters by it. */
+const withAuthorship = (
+  decisions: CandidateDecision[],
+  authorship: AuthorshipMap | undefined,
+): CandidateDecision[] =>
+  authorship
+    ? decisions.map((d) => ({
+        ...d,
+        authorship: authorship.get(d.chunk.noteId)?.classification ?? "unknown",
+      }))
+    : decisions;
+
 /** Runs a structured request. Pure: everything it reads is passed in. */
 export const execute = (
   request: StructuredRequest,
   notes: Note[],
   index: TfIdfIndex,
+  authorship?: AuthorshipMap,
 ): Answer => {
   const corpus = answerable(notes);
 
@@ -357,7 +393,7 @@ export const execute = (
     });
 
   const results = rankScoped(request, corpus, index, POOL_SIZE);
-  const decisions = decide(results);
+  const decisions = withAuthorship(decide(results), authorship);
   const eligible = eligibleByNote(decisions, SHOWN);
   const base = {
     request,
@@ -379,6 +415,10 @@ export const execute = (
   const withMeaning = decisions.map((d) =>
     d.eligible ? { ...d, meaningTerms: meaningTermsOf(d, request, index) } : d,
   );
+  const undeclared =
+    authorship && SELF_ATTRIBUTION.test(request.raw)
+      ? eligible.filter((d) => d.authorship !== "owner").length
+      : 0;
 
   /* Shown as candidates, never as the answer: sources stays empty, so
      nothing downstream can mistake one of them for a supported reply. */
@@ -392,6 +432,7 @@ export const execute = (
         ? "the question asks for a reason, which shared terms cannot establish"
         : "passages from different notes share the same words with similar strength",
       decisions: withMeaning,
+      undeclared,
     });
 
   // The answer IS the passage. No connector prose is added, because any sentence
@@ -408,6 +449,7 @@ export const execute = (
         : `quoted the first eligible passage, rank ${eligible[0].rank}; higher ranks failed the gate`,
     sources,
     decisions: withMeaning,
+    undeclared,
   });
 };
 
@@ -422,10 +464,15 @@ export const route = (
   index: TfIdfIndex,
   clock: Clock | Date = systemClock(),
   scope?: RequestScope,
+  authorship?: AuthorshipMap,
 ): Answer => {
   const resolved = clock instanceof Date ? systemClock(clock) : clock;
-  return execute(interpret(raw, resolved, scope), notes, index);
+  return execute(interpret(raw, resolved, scope), notes, index, authorship);
 };
 
-export const createIndex = (notes: Note[]): TfIdfIndex =>
-  buildIndex(answerable(notes));
+/** Without an authorship map every chunk is indexed at metaRevision 0. */
+export const createIndex = (
+  notes: Note[],
+  authorship?: AuthorshipMap,
+): TfIdfIndex =>
+  buildIndex(answerable(notes), (id) => authorship?.get(id)?.metaRevision ?? 0);

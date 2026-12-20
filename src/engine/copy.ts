@@ -46,6 +46,23 @@ export const COPY = {
   poolLimit: "Keyword pool: top 5 candidates.",
   authorshipLimit:
     "Authorship isn't recorded for these notes; notes tagged ai-generated are excluded.",
+  /* AI 03. Declared authorship is recorded, never verified, and a question
+     that claims the writing as the asker's own is told so. */
+  selfAttributionLimit: (n: number) =>
+    `Glassbox doesn't verify who wrote a note. ${n} of these passages ${
+      n === 1 ? "has" : "have"
+    } no owner-authorship declaration.`,
+  /* Saved answers whose note moved on since (AI 03). Never re-targeted. */
+  evidenceChanged:
+    "This note has changed since this answer. The quoted version isn't kept.",
+  evidenceDeleted: "The note this came from was deleted.",
+  evidenceExcluded: "This note is now kept out of Ask.",
+  openCurrentVersion: "Open current version",
+  importMarkdown: "Import Markdown",
+  importUnavailable: "Import is unavailable: ",
+  importProvenanceError: "the import record couldn't be read.",
+  importNotWritable: "this workspace can't be written to.",
+  dateUnknown: "Date unknown",
   dateLimit: (interval: string, timeZone: string) =>
     `Dates: ${interval}, by the day each note was created, to the day, in ${timeZone}. Notes without a readable date are left out.`,
   /* Qualitative on purpose. The old labels said "confidence" and showed a

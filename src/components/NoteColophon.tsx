@@ -1,5 +1,8 @@
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import type { Note } from "../types";
+import type { ImportRecord } from "../provenance/types";
+import { ProvenanceContext } from "../hooks/useProvenance";
+import { COPY } from "../engine/copy";
 import { readingTime } from "../utils/readingTime";
 import "../styles/NoteEditor.css";
 
@@ -23,6 +26,37 @@ const formatWritten = (iso: string): string => {
   });
 };
 
+const formatSourceDate = (iso: string): string =>
+  new Date(iso).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+
+const CLASSIFICATION: Record<
+  ImportRecord["authorship"]["classification"],
+  string
+> = {
+  owner: "Owner-authored",
+  other: "Other author",
+  unknown: "Unknown",
+};
+
+/* Contract: specs/roadmap-architecture/ai-03-safe-archive-import.md (D9).
+   Only for imported notes; a note written here has no provenance line. */
+const ProvenanceLine = ({ record }: { record: ImportRecord }) => {
+  const { sourceDate, authorship } = record;
+  const date = sourceDate
+    ? `${formatSourceDate(sourceDate.value)} (${sourceDate.type} · ${sourceDate.origin})`
+    : "Unknown";
+  return (
+    <p className="editor__provenance">
+      Imported from {record.source.path} · Source date: {date} · Authorship:{" "}
+      {CLASSIFICATION[authorship.classification]} ({authorship.origin})
+    </p>
+  );
+};
+
 interface NoteColophonProps {
   note: Note;
   /** Trails the reading time on the same line, as the feed's Edit link does. */
@@ -38,34 +72,48 @@ interface NoteColophonProps {
    correcting a typo in it this afternoon does not make it a poem from this
    afternoon. The rail orders on createdAt for the same reason, so the foot of
    the note agrees with the list it came from. */
-export const NoteColophon = ({ note, action }: NoteColophonProps) => (
-  <footer className="editor__colophon">
-    <p className="editor__written">
-      Written{" "}
-      <time dateTime={note.createdAt}>{formatWritten(note.createdAt)}</time>
-      <span className="editor__meta-separator" aria-hidden="true">
-        {" · "}
-      </span>
-      <span className="editor__reading-time">
-        {readingTime(note.body)} min read
-      </span>
-      {action && (
-        <>
-          <span className="editor__meta-separator" aria-hidden="true">
-            {" · "}
-          </span>
-          {action}
-        </>
+export const NoteColophon = ({ note, action }: NoteColophonProps) => {
+  const record = useContext(ProvenanceContext)?.recordFor(note.id);
+  return (
+    <footer className="editor__colophon">
+      <p className="editor__written">
+        {/* createdAt holds the import time when the source gave no date, and
+          that time is not when the note was written. */}
+        {note.dateUnknown ? (
+          COPY.dateUnknown
+        ) : (
+          <>
+            Written{" "}
+            <time dateTime={note.createdAt}>
+              {formatWritten(note.createdAt)}
+            </time>
+          </>
+        )}
+        <span className="editor__meta-separator" aria-hidden="true">
+          {" · "}
+        </span>
+        <span className="editor__reading-time">
+          {readingTime(note.body)} min read
+        </span>
+        {action && (
+          <>
+            <span className="editor__meta-separator" aria-hidden="true">
+              {" · "}
+            </span>
+            {action}
+          </>
+        )}
+      </p>
+      {note.tags.length > 0 && (
+        <div className="editor__tags" role="group" aria-label="Tags">
+          {note.tags.map((tag) => (
+            <span key={tag} className="tag">
+              {tag}
+            </span>
+          ))}
+        </div>
       )}
-    </p>
-    {note.tags.length > 0 && (
-      <div className="editor__tags" role="group" aria-label="Tags">
-        {note.tags.map((tag) => (
-          <span key={tag} className="tag">
-            {tag}
-          </span>
-        ))}
-      </div>
-    )}
-  </footer>
-);
+      {record && <ProvenanceLine record={record} />}
+    </footer>
+  );
+};

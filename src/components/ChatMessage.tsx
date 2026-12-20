@@ -91,7 +91,7 @@ export const ChatMessage = ({
               <CandidateCard
                 key={`${decision.chunk.noteId}-${decision.chunk.position}`}
                 decision={decision}
-                dateIso={note?.createdAt}
+                dateIso={note?.dateUnknown ? undefined : note?.createdAt}
                 noteExists={note !== undefined}
                 full={!clarifying && i === 0}
                 onOpen={() => onJumpToNote(decision.chunk.noteId)}

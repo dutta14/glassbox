@@ -13,17 +13,23 @@ const parse = (iso: string): Date | null => {
   return Number.isNaN(d.getTime()) ? null : d;
 };
 
+/* A note whose source never gave a date holds its import time in createdAt,
+   which is not when it was written. It is undated, not filed under the
+   import year. */
+const dateOf = (note: Note): Date | null =>
+  note.dateUnknown ? null : parse(note.createdAt);
+
 /** Year of createdAt in the reader's own calendar, or UNDATED when the stamp
-    is missing or unreadable. */
+    is missing, unreadable, or not the date of the writing. */
 export const yearKeyOf = (note: Note): string => {
-  const d = parse(note.createdAt);
+  const d = dateOf(note);
   return d ? String(d.getFullYear()) : UNDATED;
 };
 
 /** "June 15". The year is the heading above the row, so it is left off. Empty
     for a note with no valid date, so its row simply has no date line. */
 export const monthDayOf = (note: Note): string => {
-  const d = parse(note.createdAt);
+  const d = dateOf(note);
   return d
     ? d.toLocaleDateString(undefined, { month: "long", day: "numeric" })
     : "";

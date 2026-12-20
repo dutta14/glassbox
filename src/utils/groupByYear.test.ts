@@ -49,3 +49,21 @@ describe("date helpers", () => {
     expect(monthDayOf(mk("a", "nope"))).toBe("");
   });
 });
+
+describe("notes whose source gave no date (AI 03)", () => {
+  const undated = {
+    ...mk("u", "2026-05-01T12:00:00"),
+    dateUnknown: true as const,
+  };
+
+  it("files them under Undated, not under the year they were imported", () => {
+    const groups = groupByYear([undated, mk("a", "2026-02-01T12:00:00")]);
+    expect(groups.map((g) => g.key)).toEqual(["2026", "Undated"]);
+    expect(groups[1].notes.map((n) => n.id)).toEqual(["u"]);
+  });
+
+  it("gives them no day line", () => {
+    expect(yearKeyOf(undated)).toBe("Undated");
+    expect(monthDayOf(undated)).toBe("");
+  });
+});

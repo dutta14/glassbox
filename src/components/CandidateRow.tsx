@@ -1,4 +1,6 @@
+import { useContext } from "react";
 import type { CandidateDecision } from "../types";
+import { ProvenanceContext } from "../hooks/useProvenance";
 import { COPY } from "../engine/copy";
 import { tierFor } from "../engine/router";
 import { verdictOf } from "../utils/answerView";
@@ -25,6 +27,8 @@ export const CandidateRow = ({
   onOpen,
 }: CandidateRowProps) => {
   const { chunk, rank, eligible } = decision;
+  // The same evidence rules as CandidateCard (AI 03, D7).
+  const evidence = useContext(ProvenanceContext)?.statusOf(chunk) ?? "legacy";
   const rawTitle = chunk.noteTitle.trim();
   const title = rawTitle || "Untitled note";
   const verdict = verdictOf(decision);
@@ -54,9 +58,16 @@ export const CandidateRow = ({
           </span>
           <span className="candidate__coverage">{shares}</span>
         </div>
-        <p className="candidate__snippet">
-          {truncate(chunk.text, SNIPPET_MAX)}
-        </p>
+        {evidence === "deleted" ? (
+          <p className="candidate__snippet">{COPY.evidenceDeleted}</p>
+        ) : evidence === "excluded" ? (
+          <p className="candidate__snippet">{COPY.evidenceExcluded}</p>
+        ) : (
+          <p className="candidate__snippet">
+            {truncate(chunk.text, SNIPPET_MAX)}
+            {evidence === "changed" && ` ${COPY.evidenceChanged}`}
+          </p>
+        )}
       </button>
     </li>
   );

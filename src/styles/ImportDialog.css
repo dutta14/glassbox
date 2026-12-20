@@ -1,0 +1,517 @@
+/* Contract: specs/roadmap-architecture/ai-03-safe-archive-import.md (D9).
+   Wider than the other dialogs because the preview is a table the owner
+   reads across; below 768px each row becomes a card. */
+
+.import-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.import-dialog {
+  --color-focus-spacer: var(--color-surface-alt);
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-lg);
+  width: 100%;
+  max-width: 72rem;
+  max-height: calc(100vh - var(--space-4) * 2);
+  overflow-y: auto;
+  padding: var(--space-5);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.4);
+}
+
+.import-dialog__phase {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.import-dialog__eyebrow {
+  margin: 0;
+  font: var(--fw-medium) var(--fs-xs) var(--font-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.import-dialog__heading {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-normal);
+  line-height: var(--leading-tight);
+  color: var(--color-text);
+}
+
+.import-dialog__heading:focus {
+  outline: none;
+}
+
+.import-dialog__lede,
+.import-dialog__fixed,
+.import-dialog__muted {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
+
+.import-dialog__lede {
+  color: var(--color-text-secondary);
+}
+
+.import-dialog__fixed {
+  color: var(--color-text);
+}
+
+.import-dialog__muted {
+  color: var(--color-text-muted);
+}
+
+.import-dialog__pickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The input stays in the label, so clicking the label opens the picker and
+   the input's own name comes from the label's text. It is visually hidden
+   but still focusable; the label shows its focus. */
+.import-dialog__file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.import-dialog__picker,
+.import-dialog__button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-4);
+  font: var(--fw-medium) var(--fs-sm) var(--font-sans);
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border-light);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.import-dialog__picker {
+  position: relative;
+}
+
+.import-dialog__picker:hover,
+.import-dialog__button:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+
+.import-dialog__picker:focus-within,
+.import-dialog__button:focus-visible,
+.import-dialog__link:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.import-dialog__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.import-dialog__button--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--color-text-on-accent);
+}
+
+.import-dialog__button--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.import-dialog__link {
+  padding: 0;
+  margin-left: var(--space-2);
+  font: inherit;
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.import-dialog__progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.import-dialog__table-wrap {
+  overflow-x: auto;
+}
+
+.import-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  color: var(--color-text);
+}
+
+.import-table th {
+  padding: var(--space-2) var(--space-2);
+  font-weight: var(--fw-normal);
+  text-align: left;
+  color: var(--color-text-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.import-table td {
+  padding: var(--space-3) var(--space-2);
+  vertical-align: top;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.import-table td > span {
+  display: block;
+}
+
+.import-table__row[data-focused] {
+  background: var(--color-surface-raised);
+}
+
+.import-table__source {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.import-table__source input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.import-table__name {
+  overflow-wrap: anywhere;
+}
+
+.import-table__reason,
+.import-table__sub {
+  font-size: var(--fs-xs);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+}
+
+.import-table__reason {
+  padding-left: calc(13px + var(--space-2));
+}
+
+.import-table__action {
+  display: inline !important;
+}
+
+/* A text badge: the word carries the status, the colour only echoes it. The
+   tints are translucent, so each is laid over the page surface; on a focused
+   (raised) row it would otherwise darken below text contrast. */
+.import-status {
+  display: inline-block !important;
+  padding: 2px var(--space-2);
+  font-size: var(--fs-xs);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+}
+
+.import-status--ready {
+  color: var(--color-positive);
+  background:
+    linear-gradient(var(--color-positive-light), var(--color-positive-light)),
+    var(--color-surface);
+  border-color: transparent;
+}
+
+.import-status--review {
+  color: var(--color-warning);
+  background:
+    linear-gradient(var(--color-warning-light), var(--color-warning-light)),
+    var(--color-surface);
+  border-color: transparent;
+}
+
+.import-status--unreadable {
+  color: var(--color-negative);
+  background:
+    linear-gradient(var(--color-negative-light), var(--color-negative-light)),
+    var(--color-surface);
+  border-color: transparent;
+}
+
+.import-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  font-size: var(--fs-sm);
+  color: var(--color-text);
+}
+
+.import-detail__heading {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+
+.import-detail__heading:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.import-detail__subheading {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--color-text-muted);
+}
+
+.import-detail__grid {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.import-detail__facts {
+  margin: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.import-detail__facts dt {
+  font-size: var(--fs-xs);
+  color: var(--color-text-muted);
+}
+
+.import-detail__facts dd {
+  margin: 0 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.import-detail__choices,
+.import-detail__conversion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.import-detail__conversion ul {
+  margin: 0;
+  padding-left: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+.import-detail__group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.import-detail__group legend {
+  margin-bottom: var(--space-1);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--color-text-muted);
+}
+
+.import-detail__group label,
+.import-detail__check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2rem;
+  cursor: pointer;
+}
+
+.import-detail__group input,
+.import-detail__check input {
+  accent-color: var(--accent);
+}
+
+.import-detail__warning {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--color-warning);
+}
+
+.import-detail__original summary {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  border-radius: var(--radius-sm);
+}
+
+.import-detail__original summary:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.import-detail__original pre {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  max-height: 16rem;
+  overflow: auto;
+  font: var(--fs-xs) / var(--leading-normal) var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--color-surface);
+  border-radius: var(--radius);
+}
+
+.import-dialog__notice {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text);
+  background: var(--color-surface-quote);
+  border-left: 3px solid var(--color-border-strong);
+}
+
+.import-dialog__notice--warning {
+  border-left-color: var(--color-warning);
+}
+
+.import-dialog__footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.import-dialog__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--fs-sm);
+}
+
+.import-dialog__summary p {
+  margin: 0;
+}
+
+.import-dialog__footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.import-report {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+}
+
+.import-report__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.import-report__row .import-table__sub {
+  grid-column: 1 / -1;
+}
+
+.import-report__outcome {
+  color: var(--color-text-secondary);
+}
+
+.import-report__row[data-outcome="failed"] .import-report__outcome,
+.import-report__row[data-outcome="pending"] .import-report__outcome {
+  color: var(--color-negative);
+}
+
+/* Below 768px the table is read as cards: the header row hides and each cell
+   carries its column name. The detail panel is placed inside the focused
+   card's own row by the component, so it follows the card. */
+@media (max-width: 767px) {
+  .import-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .import-table,
+  .import-table tbody,
+  .import-table tr,
+  .import-table td {
+    display: block;
+  }
+
+  .import-table__row {
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    margin-bottom: var(--space-2);
+  }
+
+  .import-table td {
+    padding: var(--space-1) 0;
+    border-bottom: 0;
+  }
+
+  .import-table td:not(:first-child)::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--fs-xs);
+    color: var(--color-text-muted);
+  }
+
+  .import-table__detail-row td {
+    padding: 0 0 var(--space-3);
+  }
+}
+
+@media (min-width: 768px) {
+  .import-dialog {
+    padding: var(--space-6);
+  }
+
+  .import-dialog__footer {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+
+@media (min-width: 992px) {
+  .import-detail__grid {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-dialog__picker,
+  .import-dialog__button {
+    transition: none;
+  }
+}

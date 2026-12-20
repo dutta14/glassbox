@@ -315,6 +315,21 @@ describe("ChatPanel — the archive line", () => {
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
   });
 
+  it("keeps an import with no source date out of the span", () => {
+    renderChatPanel({
+      messages: [],
+      notes: [
+        mkNote("n1", "Dated", "2011-05-01T12:00:00.000Z"),
+        {
+          ...mkNote("n2", "Imported", "2026-05-01T12:00:00.000Z"),
+          dateUnknown: true,
+        },
+      ],
+    });
+
+    expect(screen.getByText("2 notes, 2011.")).toBeInTheDocument();
+  });
+
   it("says nothing about a span when no note has a readable date", () => {
     renderChatPanel({
       messages: [],

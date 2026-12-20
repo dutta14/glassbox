@@ -202,3 +202,32 @@ describe("search", () => {
     expect(results.map((r) => r.noteId)).toEqual(["1"]);
   });
 });
+
+describe("chunk evidence identity (AI 03)", () => {
+  it("records where each paragraph sits in the body, before whitespace was collapsed", () => {
+    const note = makeNote({ body: "  First   one.\n\n\nSecond\tone.  " });
+    const chunks = chunkNote(note);
+    expect(chunks.map((c) => c.text)).toEqual(["First one.", "Second one."]);
+    expect(
+      chunks.map((c) => note.body.slice(c.locator!.start, c.locator!.end)),
+    ).toEqual(["First   one.", "Second\tone."]);
+    expect(chunks.every((c) => c.chunker === "para-v1")).toBe(true);
+  });
+
+  it("chunks a CRLF body exactly like its LF copy", () => {
+    const lf = chunkNote(makeNote({ body: "a b\n\nc d" }));
+    const crlf = chunkNote(makeNote({ body: "a b\r\n\r\nc d" }));
+    expect(crlf).toEqual(lf);
+  });
+
+  it("stamps the note's revision and the metadata revision it was given", () => {
+    const [chunk] = chunkNote(makeNote({ body: "x" }), 4);
+    expect(chunk.revision).toMatch(/^[0-9a-f]{16}$/);
+    expect(chunk.metaRevision).toBe(4);
+  });
+
+  it("has no locator on the title fallback chunk", () => {
+    const [chunk] = chunkNote(makeNote({ title: "Only", body: "" }));
+    expect(chunk.locator).toBeUndefined();
+  });
+});

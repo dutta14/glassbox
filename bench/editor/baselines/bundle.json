@@ -57,6 +57,25 @@
           "gzipBytes": 15364
         }
       ]
+    },
+    {
+      "date": "2026-12-20T07:05:24.882Z",
+      "commit": "47caf67",
+      "node": "v22.21.0",
+      "justification": "AI 03 (#41): boot-path provenance (evidence status on saved answers, useProvenance, colophon provenance line, revision-stamped chunks, importNotes, Import Markdown menu item). The import dialog and parser are lazy chunks.",
+      "jsGzipBytes": 148201,
+      "cssGzipBytes": 15469,
+      "totalGzipBytes": 163670,
+      "files": [
+        {
+          "path": "assets/index-1g1QQiw_.css",
+          "gzipBytes": 15469
+        },
+        {
+          "path": "assets/index-CyrjV05K.js",
+          "gzipBytes": 148201
+        }
+      ]
     }
   ]
 }
