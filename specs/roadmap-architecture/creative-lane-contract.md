@@ -3,11 +3,13 @@
 Fourth swimlane for the Glassbox roadmap. Lane key `creative`, display name "Creative practice". Ten milestones. All PROPOSED, none implemented. Files live flat in `specs/roadmap/` as `creative-NN-<slug>.md`.
 
 ## Why this lane exists (decided by Anindya)
+
 Glassbox is meant to be a creative space for one writer who makes a mix of essays and long-form writing, verse, fiction and journaling. Two stated problems: **starting** (a blank page and no momentum) and **finishing** (writes two chapters, then loses momentum on the book). The lane treats both as one problem: sustaining momentum across a long project. It sits alongside Notes, AI and Editor lanes and reuses them; it is a practice layer, not a feature pile.
 
 Design stance (every spec must respect it): no streaks, no guilt counters, no notifications, no gamification, no telemetry, no generated text. Encouragement is shown only in the app, in plain words, on the writer's own initiative or at app open. Everything the lane stores about a writer's work is user-authored or plainly derived, visible, portable and deletable.
 
 ## Current codebase facts (read-only grounding; do not contradict)
+
 - React 19 + TypeScript + Vite. Notes are one Markdown file each with optional YAML frontmatter in a user-chosen folder (File System Access API, Chrome/Edge only). No sync, no mobile.
 - Books already exist: "Books are ordered sequences of existing notes" (src/hooks/useBooks.ts, BooksPage, BookStage, BookContentsPanel, BookIndex). A book holds note ids (chapters); notes hold nothing about the book. Chapters can have optional numbering. Deleting a book never touches a chapter. A dangling chapter id (note deleted outside the app) is a missing chapter, not a crash. Notes 07 calls these ordered "collections"; in this lane use "book" for the app object, "chapter" for a member note, and say "book (collection)" once in Creative 01.
 - Verse is a reserved tag (Notes 06). Notes 09 owns focus and resume of reading/writing sessions; this lane must not duplicate it, and must say which parts it extends.
@@ -16,6 +18,7 @@ Design stance (every spec must respect it): no streaks, no guilt counters, no no
 - Notes 10 owns a portable-state inventory and recovery drills: any new persisted state in this lane must be added to that inventory by name, live in the workspace folder as ordinary files (JSON or Markdown, human-readable, documented), and rebuild or degrade safely if missing or corrupt. Browser-only hidden state is not allowed for anything a writer authored.
 
 ## Terms (use exactly)
+
 - "workspace" = a chosen folder (a glassbox in UI). "document" = one .md file. "book" = an ordered sequence of documents. "chapter" = a document in a book. "buffer" = unsaved text. "committed revision" = on disk.
 - "breadcrumb" = one short user-authored line saying what to do next, stored with the book (or a single document outside a book). Plain text, 280 characters max, never generated.
 - "chapter status" = one of 'Idea', 'Drafting', 'Drafted', 'Revising', 'Done'. Default 'Idea' for a placeholder, 'Drafting' for a chapter with text. The writer sets it; the app never changes it silently, though it may suggest ('Mark as Drafted?') after a sitting.
@@ -31,30 +34,34 @@ Design stance (every spec must respect it): no streaks, no guilt counters, no no
 - Creative 05 extends Notes 05 criterion 2 (a warm-up is the only document type whose first save is app-named). Creative 08 never treats a book with a complete state as quiet; Creative 09 writes that state and never offers a check-in to a complete book. Creative 10 draws on the Notes 10 inventory without requiring its delivery.
 
 ## Proposed budgets (Creative 10 validates; others cite by number). Reference machine and corpus as in the Editor lane contract (5,000 notes, one 20,000-word document, indexes ready).
+
 - C1 start screen interactive <= 1 s after the workspace is ready, with no model or network work.
 - C2 book map renders <= 150 ms for a 100-chapter book.
 - C3 seed selection <= 500 ms p95 over 5,000 notes with the retrieval index ready; falls back to a visible 'Seeds are unavailable while the index is building' state, never blocks typing.
 - C4 snapshot create <= 200 ms and snapshot comparison <= 1 s for a 20,000-word document.
 - C5 export of a 100-chapter book <= 5 s without freezing typing.
-Keystroke latency budgets P1-P7 from the Editor lane still apply; this lane must not regress them.
+  Keystroke latency budgets P1-P7 from the Editor lane still apply; this lane must not regress them.
 
 ## Accessibility and input bar (every milestone)
+
 WCAG 2.1 AA, keyboard-only operable, visible focus, screen-reader names and live-region announcements for status changes, timers and goal progress (never auto-announcing every second), IME composition never hijacked, prefers-reduced-motion respected, light and dark themes, usable at 320 px width. Timers and goals must be pausable and dismissible, with no flashing or countdown pressure by default. Copy is calm and plain; no exclamation marks, streak language, or comparison to other people.
 
 ## Milestones (fixed file names and titles)
+
 Phase Crawl 01-03, Walk 04-07, Run 08-10.
-| # | File | Title | Prerequisites |
-|---|---|---|---|
-| 01 | creative-01-book-map.md | See how far each book has come | Notes 07, Notes 05 |
-| 02 | creative-02-breadcrumb-and-resume.md | Leave a breadcrumb and resume from it | Creative 01, Notes 09 |
-| 03 | creative-03-start-screen.md | Start from a page that is already open | Creative 02, Editor 09 |
-| 04 | creative-04-seeds-from-your-archive.md | Begin from a passage you once wrote | Creative 03, AI 01, AI 02, Notes 04 |
-| 05 | creative-05-warm-up-mode.md | Warm up without committing to a piece | Creative 03, Notes 05 |
-| 06 | creative-06-sitting-goals.md | Set a small goal for this sitting | Creative 01, Creative 02 |
-| 07 | creative-07-draft-snapshots.md | Keep and compare drafts | Notes 05, Notes 08, Creative 01 |
-| 08 | creative-08-stall-check-in.md | Return after a quiet stretch | Creative 02, Creative 04, AI 10 |
-| 09 | creative-09-finish-and-export.md | Finish a book and take it with you | Creative 01, Creative 07 |
-| 10 | creative-10-practice-gate.md | Certify that the practice works | Creative 01-09 |
+
+| #   | File                                   | Title                                  | Prerequisites                       |
+| --- | -------------------------------------- | -------------------------------------- | ----------------------------------- |
+| 01  | creative-01-book-map.md                | See how far each book has come         | Notes 07, Notes 05                  |
+| 02  | creative-02-breadcrumb-and-resume.md   | Leave a breadcrumb and resume from it  | Creative 01, Notes 09               |
+| 03  | creative-03-start-screen.md            | Start from a page that is already open | Creative 02, Editor 09              |
+| 04  | creative-04-seeds-from-your-archive.md | Begin from a passage you once wrote    | Creative 03, AI 01, AI 02, Notes 04 |
+| 05  | creative-05-warm-up-mode.md            | Warm up without committing to a piece  | Creative 03, Notes 05               |
+| 06  | creative-06-sitting-goals.md           | Set a small goal for this sitting      | Creative 01, Creative 02            |
+| 07  | creative-07-draft-snapshots.md         | Keep and compare drafts                | Notes 05, Notes 08, Creative 01     |
+| 08  | creative-08-stall-check-in.md          | Return after a quiet stretch           | Creative 02, Creative 04, AI 10     |
+| 09  | creative-09-finish-and-export.md       | Finish a book and take it with you     | Creative 01, Creative 07            |
+| 10  | creative-10-practice-gate.md           | Certify that the practice works        | Creative 01-09                      |
 
 Milestone summaries:
 01 Book map over the existing Books: chapter statuses, per-book progress ('6 of 14 chapters Drafted or Done', word totals using the shared word count, which this milestone defines and tests), placeholder chapters in any order, reorder without losing status, dangling-chapter handling, status stored in the book record in the workspace folder, never in note frontmatter, never visible to retrieval. Foundation for the rest. Budget C2.
@@ -69,6 +76,7 @@ Milestone summaries:
 10 Release gate: re-run accessibility audit, IME matrix, Chrome/Edge verification, regression of Notes 05 guarantees and Editor budgets; verify C1-C5; verify the portable-state inventory entries and recovery drills for every new file kind; a personal-use evidence protocol (the owner records, in a plain Markdown log in the workspace, sittings, starts from the start screen and chapters moved to Drafted over a four-week trial, with no telemetry); honest-claims rule: it may be claimed that the app offers these tools, never that it makes anyone finish.
 
 ## Spec format (mirror existing specs exactly)
+
 Read `specs/roadmap/editor-04-wikilinks.md` and `specs/roadmap/notes-09-focus-and-resume.md` for tone and structure first.
 H1: `# [Creative · Crawl 01/10] <Title>` (Crawl, Walk or Run; two-digit NN/10; literal square brackets; middle dot).
 Then a bold line: `**Creative practice lane · Crawl · Milestone 01 of 10 · Proposed**`
