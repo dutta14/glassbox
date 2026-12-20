@@ -92,6 +92,7 @@ import {
   type WorkspaceGuard,
   type WorkspaceScope,
 } from "./workspace/scope";
+import { useDocumentIndex } from "./docindex/useDocumentIndex";
 import { NotFound } from "./components/NotFound";
 import { DocumentLinksContext, documentResolver } from "./document/links";
 import "./styles/App.css";
@@ -778,6 +779,8 @@ export const AppReady = ({
     onAccessLost: backend?.reportAccessLost,
     onCommitted: (id) => committedRef.current(id),
   });
+  /* Editor 03: the derived index loads on idle once the list has (D14). */
+  useDocumentIndex(scope, notesLoaded);
   /* The editor opens new documents as well as saved ones; the feed, the rail
      and Ask only ever see saved ones (D7). */
   const editableNotes = useMemo(

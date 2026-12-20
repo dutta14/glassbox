@@ -171,6 +171,25 @@
           "gzipBytes": 149118
         }
       ]
+    },
+    {
+      "date": "2026-12-20T18:36:05.320Z",
+      "commit": "ee40cf5",
+      "node": "v22.21.0",
+      "justification": "Editor 03 (#53): derived document index; headings scanner on initial route",
+      "jsGzipBytes": 150134,
+      "cssGzipBytes": 15767,
+      "totalGzipBytes": 165901,
+      "files": [
+        {
+          "path": "assets/index-BbwilIcc.css",
+          "gzipBytes": 15767
+        },
+        {
+          "path": "assets/index-GuahnmqZ.js",
+          "gzipBytes": 150134
+        }
+      ]
     }
   ]
 }

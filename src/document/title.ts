@@ -1,110 +1,36 @@
 // Contract: specs/roadmap-architecture/notes-04-ordinary-markdown.md (D2)
+// Contract: specs/roadmap-architecture/editor-03-document-index.md (D2, O1)
 
 import type { FrontMatterValue } from "./frontmatter";
+import { flattenInline, scanBlocks } from "./headings";
 import type { Diagnostic, TitleSource } from "./types";
+
+export { flattenInline };
 
 export const UNTITLED_DOCUMENT = "Untitled document";
 
-const ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: "\u00a0",
-};
-
-const decodeEntities = (text: string): string =>
-  text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
-    if (name[0] === "#") {
-      const code =
-        name[1] === "x" || name[1] === "X"
-          ? parseInt(name.slice(2), 16)
-          : parseInt(name.slice(1), 10);
-      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
-    }
-    return ENTITIES[name.toLowerCase()] ?? whole;
-  });
-
-/** Heading Markdown as the plain words a reader sees. */
-export const flattenInline = (text: string): string =>
-  decodeEntities(
-    text
-      .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-      .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-      .replace(/\[([^\]]*)\]\[[^\]]*\]/g, "$1")
-      .replace(/<((?:https?|mailto):[^>\s]+)>/gi, "$1")
-      .replace(/(`+)([^`]*?)\1/g, "$2")
-      .replace(/(\*\*|\*|~~)(?=\S)(.*?\S)\1/g, "$2")
-      .replace(/(^|\W)(__|_)(?=\S)(.*?\S)\2(?!\w)/g, "$1$3")
-      .replace(/\\([!-/:-@[-`{-~])/g, "$1"),
-  )
-    .replace(/\s+/g, " ")
-    .trim();
-
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
-const ATX = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
-const SETEXT_1 = /^ {0,3}=+[ \t]*$/;
-const SETEXT_2 = /^ {0,3}-+[ \t]*$/;
-const INDENTED = /^(?: {4}|\t)/;
-const BLOCK_START = /^ {0,3}(?:>|[-*+][ \t]|\d{1,9}[.)][ \t]|<)/;
-
 /**
- * The first level-1 heading outside fenced and indented code, ATX or setext,
- * as plain text. Null when there is none.
+ * The first level-1 heading, ATX or setext, as plain text, found by the
+ * lane's heading scanner (Editor 03, owner decision O1). Null when there is
+ * none. Headings in code, HTML blocks, blockquotes and list items do not
+ * count, and an empty H1 is passed over.
  */
 export const firstHeading = (body: string): string | null => {
-  const lines = body.split("\n");
-  let fence: string | null = null;
-  let paragraph: string[] = [];
-  for (const line of lines) {
-    if (fence !== null) {
-      const close = FENCE_CLOSE.exec(line);
-      if (close && close[1][0] === fence[0] && close[1].length >= fence.length)
-        fence = null;
-      continue;
-    }
-    if (line.trim() === "") {
-      paragraph = [];
-      continue;
-    }
-    if (paragraph.length === 0 && INDENTED.test(line)) continue;
-    const open = FENCE.exec(line);
-    if (
-      open &&
-      !(open[1][0] === "`" && line.slice(open[0].length).includes("`"))
-    ) {
-      fence = open[1];
-      paragraph = [];
-      continue;
-    }
-    const atx = ATX.exec(line);
-    if (atx) {
-      paragraph = [];
-      if (atx[1].length === 1) {
-        const text = flattenInline(atx[2] ?? "");
-        if (text !== "") return text;
-      }
-      continue;
-    }
-    if (paragraph.length > 0 && SETEXT_1.test(line)) {
-      const text = flattenInline(paragraph.join(" "));
-      if (text !== "") return text;
-      paragraph = [];
-      continue;
-    }
-    if (paragraph.length > 0 && SETEXT_2.test(line)) {
-      paragraph = [];
-      continue;
-    }
-    if (BLOCK_START.test(line)) {
-      paragraph = [];
-      continue;
-    }
-    paragraph.push(line);
-  }
-  return null;
+  let found: string | null = null;
+  scanBlocks(
+    body,
+    {
+      heading: ({ level, raw }) => {
+        if (level !== 1) return false;
+        const text = flattenInline(raw);
+        if (text === "") return false;
+        found = text;
+        return true;
+      },
+    },
+    { frontMatter: false },
+  );
+  return found;
 };
 
 export interface ResolvedTitle {

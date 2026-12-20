@@ -92,7 +92,7 @@ export const BUDGETS: readonly BudgetDef[] = [
     thresholds: [{ stat: "p95", limit: 15000, unit: "ms" }],
     markers: { start: "workspace opened", end: "index reports complete" },
     minRuns: MIN_RUNS,
-    applicability: absent("Editor 03", "No derived index exists yet"),
+    applicability: { available: true },
   },
   {
     id: "P4",
@@ -102,7 +102,7 @@ export const BUDGETS: readonly BudgetDef[] = [
     thresholds: [{ stat: "p95", limit: 200, unit: "ms" }],
     markers: { start: "save committed", end: "index updated" },
     minRuns: MIN_RUNS,
-    applicability: absent("Editor 03", "No index exists yet"),
+    applicability: { available: true },
   },
   {
     id: "P5",

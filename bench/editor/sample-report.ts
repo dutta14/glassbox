@@ -66,6 +66,9 @@ export const sampleReport = (): BenchReport => {
     if (def.id === "P2") return measured("P2", [100, 110, 120], "Pass", null);
     if (def.id === "P3a")
       return measured("P3a", [900, 1000, 1100], "Pass", null);
+    if (def.id === "P3b")
+      return measured("P3b", [4000, 4500, 5000], "Pass", null);
+    if (def.id === "P4") return measured("P4", [20, 25, 30], "Pass", null);
     return absentResult(def);
   });
   const inputMethods = [

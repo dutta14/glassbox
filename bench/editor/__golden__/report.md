@@ -2,7 +2,7 @@
 
 Tier: absolute · Subject: textarea · Generated: 2026-03-01T12:00:00.000Z
 
-**Gate: Not measured · exit 2 · not measured because of a failure: P1 · Not measured: P3b P4 P5 P6 P7**
+**Gate: Not measured · exit 2 · not measured because of a failure: P1 · Not measured: P5 P6 P7**
 
 > This run was not made on the designated reference machine. Its numbers describe this machine only and are not evidence that the reference-machine budgets hold.
 
@@ -33,8 +33,8 @@ Synthetic, seeded corpus.
 | P1-small | Keystroke-to-paint, 20,000-word document, 200-note library (diagnostic, not judged) | Not judged (P1: p95 ≤ 50 ms · p99 ≤ 100 ms) | 30.0 | 120.0 | 120.0 | 30 | Not measured: Diagnostic, not judged: P1 is defined over the 5,000-note corpus; this row uses a 200-note library |
 | P2 | Open a 5,000-word note to editable | p95 ≤ 300 ms | 110.0 | 120.0 | 120.0 | 30 | Pass |
 | P3a | Documents list usable over 5,000 notes | p95 ≤ 3 s | 1000.0 | 1100.0 | 1100.0 | 30 | Pass |
-| P3b | Background index complete, typing unaffected | p95 ≤ 15 s | n/a | n/a | n/a | 0 | Not measured: No derived index exists yet (Editor 03) |
-| P4 | Incremental reindex after one save | p95 ≤ 200 ms | n/a | n/a | n/a | 0 | Not measured: No index exists yet (Editor 03) |
+| P3b | Background index complete, typing unaffected | p95 ≤ 15 s | 4500.0 | 5000.0 | 5000.0 | 30 | Pass |
+| P4 | Incremental reindex after one save | p95 ≤ 200 ms | 25.0 | 30.0 | 30.0 | 30 | Pass |
 | P5 | Command palette keystroke-to-results | p95 ≤ 100 ms | n/a | n/a | n/a | 0 | Not measured: No command palette exists yet (Editor 08) |
 | P6 | Backlinks panel, 200 backlinks | p95 ≤ 150 ms | n/a | n/a | n/a | 0 | Not measured: No backlinks panel exists yet (Editor 05) |
 | P7 | Lazy-loaded editor chunk, gzip | ≤ 300 KB | n/a | n/a | n/a | 0 | Not measured: No lazy editor chunk exists yet: the textarea ships in the initial route (Editor 02) |
@@ -88,6 +88,32 @@ Per-run p95 across 3 runs: min 40.0, mean 42.0, max 44.0, variance 4.00, stdev 2
 | --- | --- | --- | --- | --- |
 | start | 10 | 1000.0 | 1100.0 | 1100.0 |
 | middle | 10 | 1000.0 | 1100.0 | 1100.0 |
+
+- Fixed sample used by the golden test.
+
+**P3b detail**
+
+Markers: start = workspace opened; end = index reports complete.
+Samples per run: 500.
+Per-run p95 across 3 runs: min 40.0, mean 42.0, max 44.0, variance 4.00, stdev 2.0 ms.
+
+| Position | Runs | p50 ms | p95 ms | p99 ms |
+| --- | --- | --- | --- | --- |
+| start | 10 | 4500.0 | 5000.0 | 5000.0 |
+| middle | 10 | 4500.0 | 5000.0 | 5000.0 |
+
+- Fixed sample used by the golden test.
+
+**P4 detail**
+
+Markers: start = save committed; end = index updated.
+Samples per run: 500.
+Per-run p95 across 3 runs: min 40.0, mean 42.0, max 44.0, variance 4.00, stdev 2.0 ms.
+
+| Position | Runs | p50 ms | p95 ms | p99 ms |
+| --- | --- | --- | --- | --- |
+| start | 10 | 25.0 | 30.0 | 30.0 |
+| middle | 10 | 25.0 | 30.0 | 30.0 |
 
 - Fixed sample used by the golden test.
 

@@ -17,7 +17,7 @@ describe("renderMarkdown", () => {
 
   it("never renders Not measured as a pass", () => {
     const md = renderMarkdown(sampleReport());
-    const row = md.split("\n").find((l) => l.startsWith("| P4 "));
+    const row = md.split("\n").find((l) => l.startsWith("| P5 "));
     expect(row).toMatch(/Not measured: /);
     expect(row).not.toMatch(/Pass/);
   });

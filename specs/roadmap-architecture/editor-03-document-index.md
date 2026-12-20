@@ -333,3 +333,161 @@ P3b's scenario uses the browser-only corpus injection that exists; a folder-back
 | O6  | Rebuild after a reload mid-rebuild: resume from where it stopped, or start over? | Start over (D12). Simpler, and a full build fits in P3b's 15 s.                                              |
 
 ## Build notes
+
+### Owner decisions
+
+The owner accepted every recommended default.
+
+- **O1, unify the title rule.** `firstHeading` in `title.ts` now uses `scanHeadings` from `src/document/headings.ts`. The titles that change are covered in `headings.test.ts`:
+  - **Falls back** to the next real heading, or the file stem: a heading-shaped line inside a list-item continuation, inside a multi-line HTML block, or under a lazy blockquote continuation line that would otherwise read as setext.
+  - **Now a title:** a setext heading whose text starts with inline HTML (`<span>T</span>` over `===`). The HTML tags are not stripped.
+- **O2, main-thread slicing.** Work runs in 8 ms slices on the main thread. P1 did not regress, so there is no Worker.
+- **O3, browser revisions.** A browser record's revision is a fingerprint of its title, tags and body, computed in `derive.ts`. The browser store and `contentRevision` are unchanged.
+- **O4, settings only.** Progress shows only in the workspace settings Index panel. Prefixes are edited behind a disclosure.
+- **O5, hashtags in code count.** `bodyTags` is reused unchanged.
+- **O6, a reload restarts the rebuild.** A `state: "building"` meta record found at open starts the build over (D12).
+
+### Deviations
+
+| What changed                                                                                                                                                                                                                                                                                                | Why                                                                                                                              |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `extractLinks` lives in a new lazy module, `src/document/linkExtract.ts`, not in `links.ts`.                                                                                                                                                                                                                | `links.ts` is on the initial route, so the extractor would have added to the eager bundle.                                       |
+| `headings.ts` is eager, not lazy.                                                                                                                                                                                                                                                                           | O1 makes `title.ts` → `envelope.ts` depend on it. It is small, and the total stays well inside budget.                           |
+| The scheduler adds a 300 ms quiet period after `keydown`, `pointerdown` and `input`, on top of D14's pauses. Committed saves (the urgent upsert queue) skip it through a new `urgent` option.                                                                                                               | It enforces "no index work during typing". The skip keeps P4 under 200 ms.                                                       |
+| `wake()` never runs work in the caller's stack. It posts through `yieldToMain`, or through `yieldUrgent` (a microtask) while a committed save is queued; see the P4 investigation below. The slice loop also stops when `blockedFor()` becomes non-null.                                                    | No index work runs inside a store call or a key handler, and a saved row does not wait behind the app's own post-save re-render. |
+| The settings modal's focus trap now includes `summary` and skips controls inside a closed `<details>`. The two focus-wrap tests in `SettingsModal.test.tsx` now wait for the lazy Index section, whose "Edit excluded prefixes" summary is the new last control. A third test covers the opened disclosure. | Without this, Tab from the summary left the dialog, and the trap's "last" was the hidden Save button.                            |
+| Reference-style Markdown links (`[x][ref]` with a definition) are recorded as well as inline ones.                                                                                                                                                                                                          | D4 said inline only, but reference links are ordinary Markdown (Notes 04) and cost one extra pass.                               |
+| `front-matter` is a not-indexed reason only for an unclosed `---` block.                                                                                                                                                                                                                                    | Valid front matter that fails YAML parsing still yields headings and links, so the document is indexed.                          |
+| An empty heading gets `slug: null`, per D3, and consumes no suffix.                                                                                                                                                                                                                                         | —                                                                                                                                |
+| `INDEX_COPY` lives in `src/components/documentIndexCopy.ts`, not in `DocumentIndexPanel.tsx` (D17).                                                                                                                                                                                                         | oxlint's `only-export-components` rule would warn.                                                                               |
+| Extra copy strings: "Index starting…" (idle), "Cancel rebuild", "Edit excluded prefixes", "One prefix per line", "Save", and the singular "1 document".                                                                                                                                                     | States the contract did not name.                                                                                                |
+| The Not indexed list is hidden when it is empty. The live region does not announce on mount, only on transitions to ready, stale or memory-only.                                                                                                                                                            | —                                                                                                                                |
+| The feed API is `attach(scope, listener)` (returns detach) plus `activate(scope)`.                                                                                                                                                                                                                          | It makes D8's foreign-scope drop explicit at the boundary.                                                                       |
+| The orphan sweep (D9) runs in `api.startDocumentIndex` at idle. It keeps names whose id appears in `openWorkspaceDb().listLocations()` or is the browser-only workspace id.                                                                                                                                 | —                                                                                                                                |
+| A reopened browser workspace shows "building" while it verifies fingerprints.                                                                                                                                                                                                                               | Browser records have no stored revision to compare cheaply.                                                                      |
+| Excluded prefixes are stored in the meta record.                                                                                                                                                                                                                                                            | Per D13.                                                                                                                         |
+| Cancel parks the backlog; upserts from saves continue. The status returns to `building` with `rebuilding: false`. The backlog resumes on Rebuild or on the next open.                                                                                                                                       | —                                                                                                                                |
+| P4 makes three saves per run of the 5,000-word `openNote` and reads the `glassbox:index-update` measure.                                                                                                                                                                                                    | —                                                                                                                                |
+| P1 is not measured separately "while P3b runs". P1-small opens a fresh page, so its samples already overlap the initial 200-note build.                                                                                                                                                                     | —                                                                                                                                |
+| `src/docindex/api.test.ts` covers the workspace-switch read isolation case.                                                                                                                                                                                                                                 | The App-level list put this under App tests; it is cheaper and more direct at the API seam.                                      |
+
+### Checks
+
+| Check                                          | Result                                                                                                                                                               |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx tsc -b`                                   | Pass                                                                                                                                                                 |
+| oxlint                                         | 26 warnings (limit 30)                                                                                                                                               |
+| `npm run format:check`                         | Pass                                                                                                                                                                 |
+| Vitest, full suite                             | 2,590 tests in 177 files. The five App-level files that timed out under load pass when run serially.                                                                 |
+| `bench/editor` Vitest                          | Pass                                                                                                                                                                 |
+| `npm run bench:editor:validate`                | Pass                                                                                                                                                                 |
+| `npm run test:storybook`                       | 100 passed. New `DocumentIndexPanel` stories: Ready, ReadyWithNotIndexed, Building, Rebuilding, Stale, MemoryOnly, ConfirmOpen, Narrow (320 px), Dark, BuildingDark. |
+| Playwright, full suite                         | 91 passed when run before the last fixes.                                                                                                                            |
+| Playwright, touched specs after the last fixes | `document-index`, `rail`, `documents`, `editor-one` and `ask` pass. `rail` flaked once under load and passed when rerun serially.                                    |
+| `npm run eval:retrieval`                       | Identical to the comparator: Recall@5 0.738, MRR 0.682. Its "not evaluated" gate line was there before this change.                                                  |
+
+### Bundle
+
+The initial route is **165,896 B gzip**: 1,011 B over the 164,885 B baseline, against a 167,957 B cap. Lazy chunks (gzip -9):
+
+| Chunk                                                   | Size         |
+| ------------------------------------------------------- | ------------ |
+| Index chunk (`api`, indexer, db, derive, `linkExtract`) | about 6.4 KB |
+| `DocumentIndexPanel` JS                                 | about 2.0 KB |
+| `DocumentIndexPanel` CSS                                | 699 B        |
+
+`check-bundle` exits 1 on any growth over the stored baseline, as designed. The baseline was not updated (`--update` was not used).
+
+### Bench
+
+These are smoke runs, done back-to-back on the same loaded machine against base `ee40cf5` (a worktree build of the same commit, before this branch's changes). All figures are p50 / p95 / p99 in ms.
+
+200 notes, 20 runs, final build, with the branch run using `--compare` against the base report:
+
+| Row      | Base                  | Branch                | Compare gate |
+| -------- | --------------------- | --------------------- | ------------ |
+| P1-small | 20.3 / 31.9 / 42.3    | 19.8 / 31.8 / 35.1    | Pass (−0%)   |
+| P2       | 112.1 / 131.1 / 152.7 | 96.8 / 128.7 / 129.6  | Pass (−2%)   |
+| P3a      | 141.8 / 159.1 / 165.1 | 140.9 / 166.6 / 170.3 | Pass (+5%)   |
+| P3b      | —                     | 261.3 / 290.4 / 296.9 | Not gated    |
+| P4       | —                     | 0.9 / 1.5 / 1.6       | Not gated    |
+
+The gate exited 0. Two earlier pairs, before the P4 fix below, showed the same P1, P2 and P3a picture.
+
+5,000 notes, 3 runs, branch, final build:
+
+| Row                 | Result        | Budget |
+| ------------------- | ------------- | ------ |
+| P3b                 | 2,230 / 2,240 | 15 s   |
+| P4                  | 0.9 / 1.3     | 200 ms |
+| P2 (for reference)  | 7,799 / 8,047 | —      |
+| P3a (for reference) | 884 / 1,005   | —      |
+
+At 5,000 notes the base build has P2 at about 8.7–9.7 s p50 and P3a at about 1.0 s. That is the same order as the branch, so it is pre-existing and not from the index.
+
+**P4 investigation.** The first 5,000-note run gave P4 a p95 of 272–301 ms. Long-animation-frame attribution showed why:
+
+- The save's click task is about 590 ms. Within it, the put resolves, the index stamps the save time, and then React's synchronous re-render for the click runs. At 5,000 notes that re-render takes about 230 ms.
+- Every keystroke at 5,000 notes costs a similar 230 ms long task on the base build too: 31 long tasks with a median of 233 ms on base, against 29 with a median of 230 ms on the branch.
+- An index wake posted as a task, even at `user-blocking` priority through `postTask`, could only run after that re-render.
+
+The fix:
+
+- The scheduler's host now has `yieldUrgent`. In the browser it is a resolved promise, so the wait is one microtask.
+- `wake()` uses it only while a committed save is queued. The row is then derived once the store call has fully returned, which is still not inside the caller's stack, but before the app's own continuation.
+- Later slices still yield with `scheduler.yield()` or `MessageChannel`, and still stop at 8 ms.
+- The cost added to the save's continuation is one `deriveRow`, about 1 ms for the 5,000-word note.
+
+Test: "runs a committed save's work once the caller's stack unwinds, not inside it".
+
+### Snapshot changes
+
+- `bench/editor/__golden__/report.md` changed: P3b and P4 rows are now measured, not absent.
+- No Playwright screenshots changed.
+
+### Limitations
+
+- A folder-backed P3b is not timed (R4). P3b and P4 use browser-only records.
+- P3b and P4 at 5,000 notes are measured only in a 3-run smoke, not in the absolute tier.
+- At 5,000 notes, every keystroke and save costs about 230 ms of app re-render on base and branch alike. That is outside this milestone, but it is what a full-tier P1 will show.
+- `flattenInline` does not strip inline HTML from heading text.
+- A line that starts with `<!--` opens an HTML block, so any links on that line are dropped.
+- Because of O5, `bodyTags` reads `#Totals` inside `[[Budget#Totals]]` as a tag, exactly as the rail already does.
+- In jsdom without `fake-indexeddb`, the index runs memory-only.
+
+### Review fixes
+
+1. **A stale listing could beat a save (HIGH).** A `list()` that started while a `put()` was writing could carry the old bytes and still win. That happened either way round: the snapshot overwrote the newer row, or the upsert was dropped as "older" because the put started first. The feed's buffer pruning did the same.
+   - **Fix:** `CommitEvent.seq` is now one counter with two meanings. A snapshot takes it when `list()` starts, as before. A write now takes it when it resolves, where D8 said "when the call starts".
+   - **Why that works:** a listing can only reflect writes that resolved before it started. With these stamps the existing higher-`seq`-wins comparisons apply the same "dirty wins" rule as `useNotes` reconcile, in the indexer (snapshot, upsert, remove and the forget sweep) and in the feed buffer.
+   - **Also:**
+     - The feed buffer no longer keeps a snapshot older than one it already holds.
+     - A snapshot's per-file read failure no longer drops the row of a file saved after that listing started.
+   - **Trade-off:** two overlapping writes to the same note are ordered by when they resolve. The app's save chain already serialises writes per note.
+   - **Tests:**
+     - `indexer.test.ts` "keeps the saved headings when the stale listing arrives …" runs through the real decorator and feed, three ways: the upsert first, the snapshot first, and both buffered before attach.
+     - `indexer.test.ts` also gains "lets a listing that started after the save resolved win" and "ignores a stale listing's read failure for a file saved since".
+     - `feed.test.ts` gains "stamps a listing when it starts and a write when it resolves" and "keeps a buffered write stamped after a snapshot that arrives later".
+2. **A rename that left the old file dropped its row (MEDIUM).** `applyUpsert` forgot the previous key whenever the note id moved to a new key. A rename that leaves the old file keeps the same id at both paths (`fileSystemStore`), so the still-present old file lost its row.
+   - **Fix:** that safety net is removed. The old key goes only on the feed's explicit `remove` event, which is sent when `oldRemoved` is true. Any other drift is corrected by the next snapshot.
+   - **Tests:** "keeps both keys when a rename left the old file under the same note id" now uses the same id for both paths and checks that the total is 2.
+3. **"Index ready" was not announced after a Rebuild (MEDIUM, a11y).** The live region kept "Index ready" through building, so a second "Index ready" was not a text change and screen readers stayed silent.
+   - **Fix:** entering a state without a message (building, idle) empties the region.
+   - **Tests:** `DocumentIndexPanel.test.tsx` "announces ready again after a rebuild, clearing the region while it builds" checks ready, then empty, then ready.
+
+Every new test failed on the pre-fix code and passes now.
+
+Checks after the fixes:
+
+| Check                                           | Result                                                                |
+| ----------------------------------------------- | --------------------------------------------------------------------- |
+| `npx tsc -b`                                    | Pass                                                                  |
+| oxlint                                          | 26 warnings, 0 errors                                                 |
+| `npm run format:check`                          | Pass                                                                  |
+| Vitest, full suite                              | 2,597 tests in 177 files, no timeouts                                 |
+| `npm run test:storybook`                        | 100 passed                                                            |
+| `npm run bench:editor:validate`                 | 2 passed                                                              |
+| `e2e/document-index`, `documents`, `editor-one` | 12 passed (temporary config on port 5323, since deleted)              |
+| Initial route                                   | **165,901 B gzip**, under the 167,957 B cap. `--update` was not used. |
+
+The bench was not re-run. The fixes change only event stamps, one map operation and the panel's live text, so there is no new main-thread work.

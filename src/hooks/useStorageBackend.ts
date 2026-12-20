@@ -1,5 +1,6 @@
 // Contract: specs/roadmap-architecture/notes-01-workspace-adoption.md
 // Contract: specs/roadmap-architecture/notes-02-switch-workspaces.md (D1-D6, D8, D9)
+// Contract: specs/roadmap-architecture/editor-03-document-index.md (D8)
 import {
   useCallback,
   useEffect,
@@ -52,6 +53,7 @@ import {
   type WorkspaceScope,
 } from "../workspace/scope";
 import { errorName, type SourceInventory } from "../workspace/types";
+import { indexFeedStore } from "../docindex/feed";
 
 /**
  * State of the folder feature.
@@ -208,7 +210,9 @@ const buildBrowserWorkspace = (
   const conversations = createLocalConversationStore();
   const scoped = scopeConversationStore(conversations, scope, guard);
   return {
-    store: scopeNotesStore(createLocalStorageStore(), scope, guard),
+    store: indexFeedStore(
+      scopeNotesStore(createLocalStorageStore(), scope, guard),
+    ),
     bookStore: scopeBookStore(createLocalBookStore(), scope, guard),
     provenanceStore: scopeProvenanceStore(
       lazyProvenanceStore("local", (m) =>
@@ -233,10 +237,9 @@ const buildFolderWorkspace = (
   guard: WorkspaceGuard,
   readOnly: boolean,
 ): Omit<ActiveWorkspace, "entryId" | "handle" | "name" | "readOnly"> => {
-  const store = scopeNotesStore(
-    lazyFileSystemStore(handle, { readOnly }),
-    scope,
-    guard,
+  // Editor 03 D8: inside the scope, outside the read-only refusal.
+  const store = indexFeedStore(
+    scopeNotesStore(lazyFileSystemStore(handle, { readOnly }), scope, guard),
   );
   const bookStore = scopeBookStore(
     createFolderBookStore(handle, { readOnly }),

@@ -25,7 +25,7 @@ describe("computeGate", () => {
     const g = computeGate(base());
     expect(g.exitCode).toBe(0);
     expect(g.verdict).toBe("Pass");
-    expect(g.notMeasuredIds).toContain("P4");
+    expect(g.notMeasuredIds).toContain("P5");
     expect(g.failedIds).toEqual([]);
   });
 
