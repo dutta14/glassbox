@@ -38,6 +38,25 @@
           "gzipBytes": 15235
         }
       ]
+    },
+    {
+      "date": "2026-12-20T05:32:05.888Z",
+      "commit": "7989ba3",
+      "node": "v22.21.0",
+      "justification": "AI 01 (#39): structured request, local-calendar date engine, per-candidate selection, and the Ask pane's clarify, scope and candidate-card UI. The Ask pane ships in the initial route; lazy-loading it is a separate optimisation.",
+      "jsGzipBytes": 144088,
+      "cssGzipBytes": 15364,
+      "totalGzipBytes": 159452,
+      "files": [
+        {
+          "path": "assets/index-BA_Qnipo.js",
+          "gzipBytes": 144088
+        },
+        {
+          "path": "assets/index-D-yWLdtU.css",
+          "gzipBytes": 15364
+        }
+      ]
     }
   ]
 }
