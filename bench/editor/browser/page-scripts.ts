@@ -235,3 +235,34 @@ export const waitForStill = (
     };
     requestAnimationFrame(tick);
   });
+
+/**
+ * Resolves with the `startTime` of the `count`th entry named `name` (a mark),
+ * or its duration (a measure). Editor 03's index records both.
+ */
+export const waitForEntry = (args: {
+  name: string;
+  count: number;
+  timeoutMs: number;
+}): Promise<number> =>
+  new Promise((resolve, reject) => {
+    const started = performance.now();
+    const tick = () => {
+      const entries = performance.getEntriesByName(args.name);
+      const entry = entries[args.count - 1];
+      if (entry !== undefined) {
+        resolve(
+          entry.entryType === "measure" ? entry.duration : entry.startTime,
+        );
+      } else if (performance.now() - started > args.timeoutMs) {
+        reject(
+          new Error(
+            `${args.name}: ${entries.length} of ${args.count} entries after ${args.timeoutMs} ms`,
+          ),
+        );
+      } else {
+        setTimeout(tick, 16);
+      }
+    };
+    tick();
+  });

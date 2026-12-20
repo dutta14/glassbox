@@ -38,6 +38,8 @@ import {
 } from "./scenarios/p1-keystroke.ts";
 import { runP2 } from "./scenarios/p2-open.ts";
 import { runP3a } from "./scenarios/p3-documents.ts";
+import { runP3b } from "./scenarios/p3-index.ts";
+import { runP4 } from "./scenarios/p4-reindex.ts";
 import {
   SCHEMA_VERSION,
   type A11yRow,
@@ -68,6 +70,8 @@ export interface Scenarios {
   "P1-small": BudgetScenario;
   P2: BudgetScenario;
   P3a: BudgetScenario;
+  P3b: BudgetScenario;
+  P4: BudgetScenario;
   ime: (
     browser: Browser,
     origin: string,
@@ -87,6 +91,8 @@ export const REAL_SCENARIOS: Scenarios = {
   "P1-small": runP1Small,
   P2: runP2,
   P3a: runP3a,
+  P3b: runP3b,
+  P4: runP4,
   ime: runImeMatrix,
   a11y: runA11yMatrix,
 };
@@ -121,7 +127,7 @@ export interface RunOutcome {
 
 const SUBJECT = "textarea";
 /** In the order they run: P1-small first, because it is quick. */
-const AVAILABLE = ["P1-small", "P1", "P2", "P3a"] as const;
+const AVAILABLE = ["P1-small", "P1", "P2", "P3a", "P3b", "P4"] as const;
 type AvailableId = (typeof AVAILABLE)[number];
 
 export const sampleSizes = (o: CliOptions, noteCount: number): SampleSizes => {
@@ -173,6 +179,7 @@ const limitations = (tier: CliOptions["tier"], machine: MachineInfo) => [
   "The corpus is synthetic and seeded. Real libraries have different shapes; P1 types lowercase ASCII prose only.",
   "P1 is measured over the whole corpus, as the budget defines, but by default with 1 run per position, not 30: today's app re-renders every rail item on each keystroke, so 30 full-library runs take hours on a laptop. P1 is therefore Not measured unless a run uses --p1-full-runs 30. P1-small, the same scenario over a 200-note library, is shown beside it as a diagnostic and is never a P1 verdict.",
   "P3a serves the corpus from memory through the app's own localStorage.getItem, because 5,000 notes are far past the localStorage quota; the hand-over time is measured and subtracted.",
+  "P3b and P4 time the document index over Browser-only records, the path the harness can inject; folder workspaces, file reads and file diagnostics are not timed (Editor 03, R4). P1 is not measured while P3b runs; P1-small opens a fresh page, so its first keystrokes overlap the 200-note index build.",
   "Text contrast is measured on rendered text runs; placeholder text and non-text UI contrast are not checked.",
   ...(machine.referenceMachine
     ? []
@@ -221,7 +228,7 @@ const stoppedReason = (timeout: string): string =>
   `Not run: ${timeout}, so measuring stopped and the browser was closed rather than overlap with its leftover work`;
 
 /**
- * Runs P1-small, P1, P2 and P3a, each under its own timeout. A timeout cannot
+ * Runs P1-small, P1, P2, P3a, P3b and P4, each under its own timeout. A timeout cannot
  * cancel the scenario's own promise, so after one nothing else is measured:
  * the remaining rows are Not measured and the caller closes the browser.
  */
@@ -602,7 +609,7 @@ export const runBench = async (
     // regression fails twice.
     if (draftCtx && comparison.regressions.some((r) => r.verdict === "Fail")) {
       deps.log(
-        "Regression on the first attempt; measuring P1-small, P1, P2 and P3a once more",
+        "Regression on the first attempt; measuring P1-small, P1, P2, P3a, P3b and P4 once more",
       );
       retried = true;
       budgets = (await measureBudgets(draftCtx, deps.scenarios, timeoutMs))
@@ -618,7 +625,7 @@ export const runBench = async (
       limitations: retried
         ? [
             ...draft.limitations,
-            "The first attempt regressed against the baseline, so P1-small, P1, P2 and P3a were measured once more; these are the second attempt's numbers.",
+            "The first attempt regressed against the baseline, so P1-small, P1, P2, P3a, P3b and P4 were measured once more; these are the second attempt's numbers.",
           ]
         : draft.limitations,
     };

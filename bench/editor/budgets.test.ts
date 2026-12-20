@@ -44,7 +44,7 @@ describe("budgets as data", () => {
   });
 
   it("gives every absent subject an owner and a reason", () => {
-    for (const id of ["P3b", "P4", "P5", "P6", "P7"]) {
+    for (const id of ["P5", "P6", "P7"]) {
       const r = absentResult(budgetById(id));
       expect(r.verdict).toBe("Not measured");
       expect(r.cause).toBe("absent-subject");

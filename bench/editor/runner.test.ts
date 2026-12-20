@@ -28,7 +28,7 @@ const fakeBrowser = { close: async () => {} } as unknown as Browser;
 
 /** A scenario that reports `ms` for every sample, with as many runs as asked. */
 const steady =
-  (id: "P1" | "P1-small" | "P2" | "P3a", ms: number) =>
+  (id: "P1" | "P1-small" | "P2" | "P3a" | "P3b" | "P4", ms: number) =>
   async (ctx: ScenarioContext): Promise<BudgetResult> => {
     const runs =
       id === "P1"
@@ -50,6 +50,8 @@ const fastScenarios = (): Scenarios => ({
   "P1-small": steady("P1-small", 10),
   P2: steady("P2", 100),
   P3a: steady("P3a", 1000),
+  P3b: steady("P3b", 4000),
+  P4: steady("P4", 20),
   ime: async () => [],
   a11y: async () => [],
 });
@@ -147,7 +149,7 @@ describe("runBench failure states", () => {
       }),
     );
     expect(report.gate.exitCode).toBe(2);
-    for (const id of ["P1", "P1-small", "P2", "P3a"]) {
+    for (const id of ["P1", "P1-small", "P2", "P3a", "P3b", "P4"]) {
       expect(budget(report, id).verdict).toBe("Not measured");
       expect(budget(report, id).reason).toMatch(/corpus is missing/);
     }
@@ -222,7 +224,7 @@ describe("runBench failure states", () => {
     expect(budget(report, "P1").reason).toMatch(/timed out/);
     expect(budget(report, "P1-small").verdict).toBe("Not measured");
     expect(budget(report, "P1-small").stats).not.toBeNull();
-    for (const id of ["P2", "P3a"]) {
+    for (const id of ["P2", "P3a", "P3b", "P4"]) {
       expect(budget(report, id).verdict).toBe("Not measured");
       expect(budget(report, id).cause).toBe("failure");
       expect(budget(report, id).reason).toMatch(/measuring stopped/);

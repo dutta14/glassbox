@@ -1,7 +1,9 @@
 // Contract: specs/roadmap-architecture/notes-02-switch-workspaces.md (D2, D3, D4, D12)
+// Contract: specs/roadmap-architecture/editor-03-document-index.md (D9)
 import type { LocationEntry, WorkspaceDb } from "../storage/workspaceDb";
 import { hasIdentityJournal, readManifest } from "./manifest";
 import { isNotFound } from "./types";
+import { deleteDocumentIndex } from "../docindex/feed";
 import { folderIsGone, queryAccess, type Access } from "./access";
 
 export { folderIsGone, queryAccess, type Access } from "./access";
@@ -214,6 +216,8 @@ export const forgetLocation = async (
 ): Promise<void> => {
   if (entry.entryId === currentEntryId) return;
   await db.removeLocation(entry.entryId);
+  // Editor 03 D9: the derived index goes with it, best effort.
+  if (entry.workspaceId) void deleteDocumentIndex(entry.workspaceId);
   if (discardDrafts && entry.workspaceId) {
     for (const draft of await db.listDrafts(entry.workspaceId))
       await db.removeDraft(draft.workspaceId, draft.noteId);

@@ -120,8 +120,9 @@ describe("SettingsModal", () => {
     setup();
 
     const close = screen.getByRole("button", { name: "Close settings" });
-    const dark = screen.getByRole("button", { name: "Dark" });
-    dark.focus();
+    // The index section loads lazily and holds the last control.
+    const last = await screen.findByText("Edit excluded prefixes");
+    last.focus();
 
     await user.tab();
 
@@ -132,11 +133,25 @@ describe("SettingsModal", () => {
     const user = userEvent.setup();
     setup();
 
+    const last = await screen.findByText("Edit excluded prefixes");
     screen.getByRole("button", { name: "Close settings" }).focus();
 
     await user.tab({ shift: true });
 
-    expect(screen.getByRole("button", { name: "Dark" })).toHaveFocus();
+    expect(last).toHaveFocus();
+  });
+
+  it("wraps focus from the last control of an opened disclosure", async () => {
+    const user = userEvent.setup();
+    setup();
+
+    await user.click(await screen.findByText("Edit excluded prefixes"));
+    screen.getByRole("button", { name: "Save" }).focus();
+    await user.tab();
+
+    expect(
+      screen.getByRole("button", { name: "Close settings" }),
+    ).toHaveFocus();
   });
 
   it("passes the theme through to the appearance control", () => {

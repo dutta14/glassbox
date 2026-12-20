@@ -1,10 +1,13 @@
-import { useEffect, useId, useRef } from "react";
+import { lazy, Suspense, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { FolderState } from "../hooks/useStorageBackend";
 import type { Theme } from "../hooks/useTheme";
 import { StorageControl } from "./StorageControl";
 import { ThemeToggle } from "./ThemeToggle";
 import "../styles/SettingsModal.css";
+
+// Editor 03 D16: the index panel and the read API load with the section.
+const DocumentIndexPanel = lazy(() => import("./DocumentIndexPanel"));
 
 interface SettingsModalProps {
   open: boolean;
@@ -20,7 +23,7 @@ interface SettingsModalProps {
 }
 
 const FOCUSABLE =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'button:not([disabled]), summary, [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export const SettingsModal = ({
   open,
@@ -69,7 +72,12 @@ export const SettingsModal = ({
       if (!root) return;
       const focusables = Array.from(
         root.querySelectorAll<HTMLElement>(FOCUSABLE),
-      ).filter((el) => !el.hasAttribute("inert"));
+      ).filter(
+        (el) =>
+          !el.hasAttribute("inert") &&
+          // Controls inside a closed disclosure cannot take focus.
+          !el.closest("details:not([open]) > :not(summary)"),
+      );
       if (focusables.length === 0) return;
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
@@ -147,6 +155,13 @@ export const SettingsModal = ({
         <section className="settings-modal__section">
           <h3 className="settings-modal__section-title">Appearance</h3>
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+        </section>
+
+        <section className="settings-modal__section">
+          <h3 className="settings-modal__section-title">Index</h3>
+          <Suspense fallback={null}>
+            <DocumentIndexPanel />
+          </Suspense>
         </section>
       </div>
     </div>,
