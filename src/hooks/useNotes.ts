@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { Note, NoteFormat } from "../types";
 import type { LoadReport, NotesStore } from "../storage/types";
 import { newNote, parseTags } from "../storage/notes";
@@ -126,6 +132,34 @@ export interface DeleteOptions {
   beforeRemove?: () => Promise<void>;
 }
 
+/** A note whose latest text is not yet confirmed by its store (Notes 02, D7). */
+export interface UnsavedNote {
+  id: string;
+  title: string;
+  /** The text on screen, which is what a recovery draft keeps. */
+  note: Note;
+  failed: boolean;
+  /** `updatedAt` of the version its store last confirmed, if any. */
+  savedUpdatedAt: string | null;
+  /** The document revision its store last confirmed, for a Markdown document. */
+  savedRevision: string | null;
+}
+
+export interface FlushResult {
+  failed: { id: string; reason: WriteFailure }[];
+}
+
+export interface NewNoteContent {
+  title?: string;
+  body?: string;
+  format?: NoteFormat;
+}
+
+export interface UseNotesOptions {
+  /** Called when a write is refused for permission, so access can be marked lost. */
+  onAccessLost?: () => void;
+}
+
 export interface ExternalConflict {
   id: string;
   title: string;
@@ -143,7 +177,11 @@ export interface UseNotesResult {
   error: string | null;
   storeLabel: string;
   storeKind: NotesStore["kind"];
-  createNote: (format?: NoteFormat) => Note;
+  /**
+   * A new note, written through autosave. Content given here is part of the
+   * note from the start, so it needs no follow-up edit (Notes 02, Restore draft).
+   */
+  createNote: (init?: NoteFormat | NewNoteContent) => Note;
   /**
    * A note that exists only on screen until its first edit. Nothing is written
    * for it, so abandoning it leaves no file behind. Edits make it a real note.
@@ -175,8 +213,19 @@ export interface UseNotesResult {
   /** Notes whose on-disk copy changed while a local edit was in flight. */
   externalConflicts: ExternalConflict[];
   dismissConflict: (id: string) => void;
-  /** Writes every edit still waiting on its autosave timer, now. */
-  flushPending: () => Promise<void>;
+  /**
+   * Writes every edit still waiting on its autosave timer, now, and waits for
+   * each against the store it was queued for. Reports the notes still failed.
+   */
+  flushPending: () => Promise<FlushResult>;
+  /** Current-workspace notes with a queued, running or failed write. */
+  unsavedNotes: () => UnsavedNote[];
+  /**
+   * Pauses queued edits. Settle with true to drop them so they are never
+   * written, or false to queue them again. A write already running cannot be
+   * recalled and finishes in its own store.
+   */
+  holdPending: (ids: readonly string[]) => (discard: boolean) => void;
   /** Null for a note that has not been edited since it was opened. */
   saveStatusFor: (id: string) => SaveStatus | null;
   /** Writes the note's current text again after a failed save. */
@@ -208,9 +257,23 @@ interface NoteWriteState {
   running: Promise<void> | null;
   /** The last write was refused. The text is only on screen until it lands. */
   failed: boolean;
+  /** Why the last write was refused, when it was. */
+  failure: WriteFailure | null;
 }
 
-export const useNotes = (store: NotesStore): UseNotesResult => {
+const writeFailureOf = (err: unknown): WriteFailure => {
+  const kind = classifyFsError(err);
+  return kind === "denied" ? "permission" : kind;
+};
+
+export const useNotes = (
+  store: NotesStore,
+  options: UseNotesOptions = {},
+): UseNotesResult => {
+  const onAccessLostRef = useRef(options.onAccessLost);
+  useLayoutEffect(() => {
+    onAccessLostRef.current = options.onAccessLost;
+  });
   const [notes, setNotes] = useState<Note[]>([]);
   const [status, setStatus] = useState<NotesStatus>("loading");
   const [loaded, setLoaded] = useState(false);
@@ -252,6 +315,10 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
   storeRef.current = store;
   const notesRef = useRef<Note[]>(notes);
   notesRef.current = notes;
+  /* The last version each store confirmed, which is what a recovery draft is
+     based on (Notes 02, D7). */
+  const savedUpdatedAt = useRef<Map<string, string>>(new Map());
+  const savedRevision = useRef<Map<string, string>>(new Map());
 
   /* Reads through the ref rather than closing over the store, so the identity
      is stable for the whole session. An effect that fetches an image depends
@@ -325,16 +392,32 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
         }
         markSave(state, "saving");
         let failed = false;
+        let failure: WriteFailure | null = null;
         let message: string | null = null;
-        state.running = state.store.put(note).catch((err: unknown) => {
-          failed = true;
-          if (err instanceof DocumentChangedOnDisk)
-            message = CHANGED_ON_DISK_MESSAGE;
-          console.error("Failed to save note", err);
-        });
+        let revision: string | undefined;
+        state.running = state.store.put(note).then(
+          (result) => {
+            revision = result?.revision;
+          },
+          (err: unknown) => {
+            failed = true;
+            failure = writeFailureOf(err);
+            if (err instanceof DocumentChangedOnDisk)
+              message = CHANGED_ON_DISK_MESSAGE;
+            console.error("Failed to save note", err);
+          },
+        );
         await state.running;
         state.running = null;
         state.failed = failed;
+        state.failure = failure;
+        if (failure === "permission" && state.store === storeRef.current)
+          onAccessLostRef.current?.();
+        if (!failed && state.store === storeRef.current) {
+          savedUpdatedAt.current.set(note.id, note.updatedAt);
+          if (revision !== undefined)
+            savedRevision.current.set(note.id, revision);
+        }
         if (!failed && note.source?.newline === "mixed")
           message = NEWLINES_NORMALISED_MESSAGE;
         markMessage(state, message);
@@ -358,6 +441,7 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
           pending: null,
           running: null,
           failed: false,
+          failure: null,
         };
         writeStates.current.set(note.id, state);
       }
@@ -377,7 +461,7 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
     [flushState, markSave],
   );
 
-  const flushAllPending = useCallback(async (): Promise<void> => {
+  const flushAllPending = useCallback(async (): Promise<FlushResult> => {
     const states = [...detachedStates.current, ...writeStates.current.values()];
     for (const state of states) {
       if (state.timer !== null) {
@@ -386,7 +470,61 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
       }
       await flushState(state);
     }
+    return {
+      failed: states
+        .filter((state) => state.failed && state.store === storeRef.current)
+        .map((state) => ({ id: state.id, reason: state.failure ?? "other" })),
+    };
   }, [flushState]);
+
+  const unsavedNotes = useCallback((): UnsavedNote[] => {
+    const unsaved: UnsavedNote[] = [];
+    for (const state of writeStates.current.values()) {
+      if (state.store !== storeRef.current || !isDirty(state.id)) continue;
+      const note =
+        notesRef.current.find((n) => n.id === state.id) ?? state.pending;
+      if (note === null) continue;
+      unsaved.push({
+        id: state.id,
+        title: note.title,
+        note,
+        failed: state.failed,
+        savedUpdatedAt: savedUpdatedAt.current.get(state.id) ?? null,
+        savedRevision:
+          savedRevision.current.get(state.id) ?? note.source?.revision ?? null,
+      });
+    }
+    return unsaved;
+  }, [isDirty]);
+
+  const holdPending = useCallback(
+    (ids: readonly string[]): ((discard: boolean) => void) => {
+      const held: NoteWriteState[] = [];
+      for (const id of ids) {
+        const state = writeStates.current.get(id);
+        if (!state || state.store !== storeRef.current) continue;
+        if (state.timer !== null) {
+          window.clearTimeout(state.timer);
+          state.timer = null;
+        }
+        held.push(state);
+      }
+      // Bound to the states, which may since have been detached by a switch.
+      // A detached one is dropped either way: its workspace is no longer open.
+      return (discard) => {
+        for (const state of held) {
+          if (state.timer !== null) continue;
+          if (discard || state.store !== storeRef.current) state.pending = null;
+          else if (state.pending !== null)
+            state.timer = window.setTimeout(() => {
+              state.timer = null;
+              void flushState(state);
+            }, AUTOSAVE_MS);
+        }
+      };
+    },
+    [flushState],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -426,6 +564,14 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
           setStatus("ready");
         });
         if (cancelled) return;
+        savedUpdatedAt.current = new Map(
+          existing.map((n) => [n.id, n.updatedAt]),
+        );
+        savedRevision.current = new Map(
+          existing.flatMap((n) =>
+            n.source?.revision ? [[n.id, n.source.revision] as const] : [],
+          ),
+        );
         setNotes(sortByCreated(existing));
         setLoadReport(store.lastLoadReport?.() ?? null);
         setStatus("ready");
@@ -545,8 +691,18 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
   );
 
   const createNote = useCallback(
-    (format: NoteFormat = "prose"): Note => {
-      const note = newNote(format === "prose" ? {} : { format });
+    (init: NoteFormat | NewNoteContent = {}): Note => {
+      const {
+        title,
+        body,
+        format = "prose",
+      } = typeof init === "string" ? { format: init } : init;
+      const note = newNote({
+        title,
+        body,
+        tags: body ? extractTagsFromBody(body) : [],
+        ...(format === "prose" ? {} : { format }),
+      });
       setNotes((prev) => sortByCreated([note, ...prev]));
       scheduleWrite(note);
       return note;
@@ -744,13 +900,17 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
             pending: null,
             running: null,
             failed: false,
+            failure: null,
           };
           writeStates.current.set(note.id, state);
         }
         let failure: unknown = null;
-        state.running = bound.put(note).catch((err: unknown) => {
-          failure = err ?? new Error("Write failed");
-        });
+        state.running = bound.put(note).then(
+          () => undefined,
+          (err: unknown) => {
+            failure = err ?? new Error("Write failed");
+          },
+        );
         await state.running;
         state.running = null;
         if (failure !== null) {
@@ -825,6 +985,8 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
     externalConflicts,
     dismissConflict,
     flushPending: flushAllPending,
+    unsavedNotes,
+    holdPending,
     saveStatusFor,
     retrySave,
     saveMessageFor,

@@ -1,0 +1,284 @@
+/* Contract: specs/roadmap-architecture/notes-02-switch-workspaces.md (D7, D12) */
+
+.workspaces-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: var(--color-scrim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+}
+
+/* A full-height sheet on small screens; anchored under the masthead above. */
+.workspaces-backdrop--panel {
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+}
+
+.workspaces,
+.switch-dialog {
+  --color-focus-spacer: var(--color-surface-alt);
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border-light);
+  color: var(--color-text);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-lg);
+}
+
+.workspaces {
+  width: 100%;
+  overflow-y: auto;
+}
+
+@media (min-width: 768px) {
+  .workspaces-backdrop--panel {
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: var(--space-12) var(--space-4) var(--space-4);
+  }
+
+  .workspaces {
+    max-width: 30rem;
+    max-height: calc(100vh - var(--space-16));
+    border-radius: var(--radius-lg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspaces,
+  .switch-dialog {
+    animation: workspaces-in 150ms var(--ease-out);
+  }
+}
+
+@keyframes workspaces-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.switch-dialog {
+  max-width: 30rem;
+  width: 100%;
+  max-height: calc(100vh - var(--space-6) * 2);
+  overflow-y: auto;
+  border-radius: var(--radius-lg);
+}
+
+.workspaces__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.workspaces__eyebrow {
+  margin: 0;
+  font: var(--fw-semibold) var(--fs-xs) var(--font-sans);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.workspaces__title,
+.switch-dialog__title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  line-height: var(--leading-tight);
+}
+
+.workspaces__subtitle,
+.workspaces__footer,
+.switch-dialog__footer,
+.workspaces__row-hint,
+.workspaces__row-status {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-secondary);
+}
+
+.workspaces__footer,
+.switch-dialog__footer {
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+}
+
+.switch-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-secondary);
+}
+
+.switch-dialog__body p {
+  margin: 0;
+}
+
+.switch-dialog__body strong {
+  color: var(--color-text);
+  font-weight: var(--fw-semibold);
+}
+
+.workspaces__note,
+.switch-dialog__alert {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-light);
+  font-size: var(--fs-sm);
+  line-height: var(--leading-normal);
+}
+
+.workspaces__note--warn,
+.switch-dialog__alert {
+  background: var(--color-negative-light);
+  border-color: var(--color-negative);
+  color: var(--color-text);
+}
+
+.workspaces__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.workspaces__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.workspaces__row-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.workspaces__row-name {
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+
+.workspaces__badge {
+  font: var(--fw-medium) var(--fs-xs) var(--font-sans);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-positive-light);
+  color: var(--color-positive);
+}
+
+.workspaces__badge--pending {
+  background: var(--accent-lighter);
+  color: var(--color-text);
+}
+
+.workspaces__row-actions,
+.workspaces__actions,
+.switch-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.workspaces__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+  font-size: var(--fs-sm);
+}
+
+.workspaces__confirm p {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.workspaces__confirm-title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+.workspaces__confirm-title:focus {
+  outline: none;
+}
+
+.workspaces__confirm-title:focus-visible {
+  box-shadow: var(--shadow-focus);
+}
+
+.workspaces__button,
+.workspaces__close {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  font: var(--fw-medium) var(--fs-sm) var(--font-sans);
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border-light);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.workspaces__button:hover:not(:disabled),
+.workspaces__close:hover {
+  background: var(--color-surface-hover);
+}
+
+.workspaces__button:focus-visible,
+.workspaces__close:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.workspaces__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.workspaces__button--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--color-text-on-accent);
+}
+
+.workspaces__button--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.workspaces__button--quiet {
+  border-color: transparent;
+  color: var(--color-text-secondary);
+}
+
+.workspaces__button--destructive {
+  border-color: var(--color-negative);
+  color: var(--color-negative);
+}

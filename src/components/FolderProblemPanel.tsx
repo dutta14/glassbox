@@ -23,6 +23,9 @@ const titleFor = (problem: FolderProblem): string => {
   if (problem.subject === "journal") {
     return "This folder's adoption record cannot be used";
   }
+  if (problem.subject === "identity") {
+    return "This folder's copy did not finish";
+  }
   return problem.kind === "denied"
     ? "Glassbox cannot read this folder"
     : "This folder could not be read";

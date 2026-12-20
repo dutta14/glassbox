@@ -26,6 +26,8 @@ interface NoteListItemProps {
   onRequestDelete: () => void;
   onToggleFormat: () => void;
   onAddToBook?: () => void;
+  /** Set when the workspace is read-only: the id of the notice saying why. */
+  lockedReasonId?: string | null;
 }
 
 export const NoteListItem = ({
@@ -41,6 +43,7 @@ export const NoteListItem = ({
   onRequestDelete,
   onToggleFormat,
   onAddToBook,
+  lockedReasonId = null,
 }: NoteListItemProps) => {
   const title = note.title.trim() || COPY.untitled;
   const metaId = `note-meta-${note.id}`;
@@ -103,6 +106,7 @@ export const NoteListItem = ({
         onToggleFormat={onToggleFormat}
         formatLockedReason={lockedReason(note.source)}
         onAddToBook={onAddToBook}
+        lockedReasonId={lockedReasonId}
       />
     </li>
   );

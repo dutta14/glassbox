@@ -10,6 +10,8 @@ interface NewNoteMenuProps {
   onImport?: () => void;
   /** Why import can't be used right now. The item stays visible, with it. */
   importDisabledReason?: string | null;
+  /** Set when nothing can be created: the id of the notice saying why. */
+  disabledReasonId?: string | null;
 }
 
 /**
@@ -25,6 +27,7 @@ export const NewNoteMenu = ({
   onCreate,
   onImport,
   importDisabledReason = null,
+  disabledReasonId = null,
 }: NewNoteMenuProps) => {
   const [open, setOpen] = useState(false);
   const importReasonId = useId();
@@ -63,6 +66,8 @@ export const NewNoteMenu = ({
           type="button"
           className="notes-rail__entry notes-rail__new new-note__primary"
           aria-label="New note"
+          disabled={disabledReasonId !== null}
+          aria-describedby={disabledReasonId ?? undefined}
           onClick={() => onCreate("prose")}
         >
           New
@@ -75,6 +80,8 @@ export const NewNoteMenu = ({
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label="New note options"
+          disabled={disabledReasonId !== null}
+          aria-describedby={disabledReasonId ?? undefined}
           onClick={() => setOpen(!open)}
         >
           <svg

@@ -46,6 +46,11 @@ interface NoteEditorProps {
   onRetrySave?: () => void;
   /** Said beside the save status: why a save was refused, or what it changed. */
   saveMessage?: string | null;
+  /**
+   * The id of the notice saying why the workspace cannot be changed. Set,
+   * the note is shown but not editable (notes-02 D4).
+   */
+  readOnlyReasonId?: string | null;
 }
 
 const SAVE_STATUS_TEXT: Record<SaveStatus, string> = {
@@ -186,6 +191,7 @@ export const NoteEditor = ({
   saveStatus,
   onRetrySave,
   saveMessage = null,
+  readOnlyReasonId = null,
 }: NoteEditorProps) => {
   const scrollRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
@@ -516,11 +522,14 @@ export const NoteEditor = ({
           value={note.title}
           /* A Markdown document's title is read from its file and never
              written back (notes-04 D7), so it is shown, not edited. */
-          readOnly={titleLocked}
-          aria-describedby={titleLocked ? titleNoteId : undefined}
+          readOnly={titleLocked || readOnlyReasonId !== null}
+          aria-describedby={
+            titleLocked ? titleNoteId : (readOnlyReasonId ?? undefined)
+          }
           onKeyDown={handleTitleKeyDown}
           onChange={(e) => {
-            if (!titleLocked) handleTitleChange(e.target.value);
+            if (!titleLocked && readOnlyReasonId === null)
+              handleTitleChange(e.target.value);
           }}
         />
         {titleLocked && note.source && (
@@ -592,9 +601,13 @@ export const NoteEditor = ({
             aria-label="Note body"
             placeholder={COPY.placeholderBody}
             value={note.body}
+            readOnly={readOnlyReasonId !== null}
+            aria-describedby={readOnlyReasonId ?? undefined}
             onFocus={() => setEditing(true)}
             onBlur={() => setEditing(false)}
-            onChange={(e) => onChangeBody(e.target.value)}
+            onChange={(e) => {
+              if (readOnlyReasonId === null) onChangeBody(e.target.value);
+            }}
           />
         </div>
         <NoteColophon note={note} />

@@ -114,6 +114,25 @@
           "gzipBytes": 150820
         }
       ]
+    },
+    {
+      "date": "2026-12-20T12:53:42.488Z",
+      "commit": "1e637ea",
+      "node": "v22.21.0",
+      "justification": "Notes 02 (#30): workspaces switcher, recents, permissions, drafts (+2,745 B, under 3 KB budget)",
+      "jsGzipBytes": 153367,
+      "cssGzipBytes": 15958,
+      "totalGzipBytes": 169325,
+      "files": [
+        {
+          "path": "assets/index-BwYYzIXm.js",
+          "gzipBytes": 153367
+        },
+        {
+          "path": "assets/index-CCyaHjBN.css",
+          "gzipBytes": 15958
+        }
+      ]
     }
   ]
 }

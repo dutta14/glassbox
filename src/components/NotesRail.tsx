@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import type { Book, Note, NoteFormat } from "../types";
 import { NoteListItem } from "./NoteListItem";
 import { BookListItem } from "./BookListItem";
@@ -176,7 +176,23 @@ interface NotesRailProps {
   onToggleTheme: () => void;
   /** What the last read of the folder could not load (notes-04 D6). */
   loadReport?: LoadReport | null;
+  /** The masthead's workspace control (notes-02 D12). */
+  workspaceButton?: ReactNode;
+  /**
+   * Set while the workspace cannot be changed. Every disabled control points
+   * at this one notice for its reason (notes-02 D4).
+   */
+  readOnly?: RailReadOnly | null;
 }
+
+export interface RailReadOnly {
+  /** The notice's id, for aria-describedby on each disabled control. */
+  id: string;
+  text: string;
+  onReconnect: () => void;
+}
+
+export const SCOPE_NOTE = "Search & Ask: this workspace only";
 
 /* Only needed once someone asks what went wrong, so it stays out of the first
    load (notes-04 D7). */
@@ -210,7 +226,10 @@ export const NotesRail = ({
   theme,
   onToggleTheme,
   loadReport = null,
+  workspaceButton = null,
+  readOnly = null,
 }: NotesRailProps) => {
+  const lockedId = readOnly?.id ?? null;
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState(readCollapsed);
@@ -572,7 +591,10 @@ export const NotesRail = ({
         {railShown && (
           <>
             <div className="notes-rail__mast">
-              <div className="notes-rail__brand">Glassbox</div>
+              <div className="notes-rail__identity">
+                <div className="notes-rail__brand">Glassbox</div>
+                {workspaceButton}
+              </div>
               <button
                 ref={closeButtonRef}
                 type="button"
@@ -607,6 +629,18 @@ export const NotesRail = ({
               </button>
             </div>
             <p className="notes-rail__tagline">{COPY.railTagline}</p>
+            {readOnly && (
+              <div className="notes-rail__readonly">
+                <p id={readOnly.id}>{readOnly.text}</p>
+                <button
+                  type="button"
+                  className="notes-rail__readonly-action"
+                  onClick={readOnly.onReconnect}
+                >
+                  Reconnect folder
+                </button>
+              </div>
+            )}
 
             <div className="notes-rail__links">
               {searchOpen ? (
@@ -644,6 +678,7 @@ export const NotesRail = ({
                     }}
                     onImport={onImport}
                     importDisabledReason={importDisabledReason}
+                    disabledReasonId={lockedId}
                   />
 
                   <button
@@ -741,6 +776,7 @@ export const NotesRail = ({
                           onRequestDelete={() => setPendingDelete(note)}
                           onToggleFormat={() => onToggleNoteFormat(note.id)}
                           onAddToBook={() => onAddNoteToBook(note.id)}
+                          lockedReasonId={lockedId}
                         />
                       ))}
                     </ul>
@@ -820,6 +856,7 @@ export const NotesRail = ({
                                   onToggleNoteFormat(note.id)
                                 }
                                 onAddToBook={() => onAddNoteToBook(note.id)}
+                                lockedReasonId={lockedId}
                               />
                             ))}
                           </ul>
@@ -855,6 +892,7 @@ export const NotesRail = ({
                             setOpenMenuId(open ? book.id : null)
                           }
                           onRequestDelete={() => setPendingBookDelete(book)}
+                          lockedReasonId={lockedId}
                         />
                       ))}
                     </ul>
@@ -865,6 +903,8 @@ export const NotesRail = ({
                       ref={newBookToggleRef}
                       type="button"
                       className="notes-rail__newbook"
+                      disabled={lockedId !== null}
+                      aria-describedby={lockedId ?? undefined}
                       onClick={() => {
                         onLeaveWriting?.("collections");
                         setOpenMenuId(null);
@@ -901,6 +941,9 @@ export const NotesRail = ({
             </div>
 
             <footer className="notes-rail__footer">
+              {workspaceButton && (
+                <p className="notes-rail__notice">{SCOPE_NOTE}</p>
+              )}
               {problems.notice && (
                 <p className="notes-rail__notice">{problems.notice}</p>
               )}

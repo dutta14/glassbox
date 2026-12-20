@@ -6,6 +6,7 @@ import type {
   Trace,
 } from "../types";
 import type { ConversationStore, ConversationListResult } from "./types";
+import { errorName } from "../workspace/types";
 
 export const CHATS_DIR = "chats";
 export const CONVERSATIONS_KEY = "glassbox.conversations.v1";
@@ -92,6 +93,7 @@ const sortByUpdatedAtDesc = (conversations: Conversation[]): Conversation[] =>
 
 export const createFolderConversationStore = (
   root: FileSystemDirectoryHandle,
+  { readOnly = false }: { readOnly?: boolean } = {},
 ): ConversationStore => {
   const filenamesById = new Map<string, string>();
 
@@ -103,7 +105,7 @@ export const createFolderConversationStore = (
   let chatsDir: FileSystemDirectoryHandle | null = null;
   const dir = async (): Promise<FileSystemDirectoryHandle> => {
     if (chatsDir) return chatsDir;
-    chatsDir = await root.getDirectoryHandle(CHATS_DIR, { create: true });
+    chatsDir = await root.getDirectoryHandle(CHATS_DIR, { create: !readOnly });
     return chatsDir;
   };
 
@@ -138,7 +140,15 @@ export const createFolderConversationStore = (
   const list = async (): Promise<ConversationListResult> => {
     const conversations: Conversation[] = [];
     let skipped = 0;
-    const handle = await dir();
+    let handle: FileSystemDirectoryHandle;
+    try {
+      handle = await dir();
+    } catch (error) {
+      // Read-only creates nothing, so a missing folder is simply empty.
+      if (readOnly && errorName(error) === "NotFoundError")
+        return { conversations: [], skipped: 0 };
+      throw error;
+    }
 
     for await (const entry of handle.values()) {
       if (entry.kind !== "file") continue;

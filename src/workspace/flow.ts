@@ -17,7 +17,7 @@ import {
  * do. A problem never leads to an empty replacement workspace.
  */
 export interface FolderProblem {
-  subject: "manifest" | "journal" | "folder";
+  subject: "manifest" | "journal" | "folder" | "identity";
   kind: "malformed" | "unsupported" | "unreadable" | "denied";
   folderName: string;
   /** The recovery sentence, shown as the lead. */

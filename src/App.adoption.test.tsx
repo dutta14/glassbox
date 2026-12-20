@@ -10,7 +10,12 @@ import {
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import App from "./App";
-import * as handleStore from "./storage/handleStore";
+import * as workspaceDbModule from "./storage/workspaceDb";
+import {
+  createMemoryWorkspaceDb,
+  locationFor,
+  type MemoryWorkspaceDb,
+} from "./test/memoryWorkspaceDb";
 import * as folderSupport from "./storage/folderSupport";
 import { BOOKS_KEY } from "./storage/bookStore";
 import { CONVERSATIONS_KEY } from "./storage/conversationStore";
@@ -27,7 +32,8 @@ import {
   setBrowserConversations,
   setBrowserNotes,
 } from "./test/workspaceFixtures";
-import { createManifest, MANIFEST_PATH } from "./workspace/manifest";
+import { MANIFEST_PATH } from "./workspace/manifest";
+import { createManifest } from "./workspace/manifestWrite";
 import { JOURNAL_PATH, readJournal } from "./workspace/journal";
 import { noteFilename } from "./storage/markdown";
 
@@ -134,17 +140,23 @@ const BROWSER_NOTES = [
 let setItem: ReturnType<typeof vi.spyOn>;
 let removeItem: ReturnType<typeof vi.spyOn>;
 let saveHandle: ReturnType<typeof vi.spyOn>;
+let db: MemoryWorkspaceDb;
+
+/* The folder this browser remembers as current. */
+const rememberCurrent = (root: FileSystemDirectoryHandle): void => {
+  const entry = locationFor(root);
+  db.locations.set(entry.entryId, entry);
+  db.current = entry.entryId;
+};
 
 describe("Notes 01 through the app", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.restoreAllMocks();
     vi.spyOn(folderSupport, "isFolderStoreSupported").mockReturnValue(true);
-    vi.spyOn(handleStore, "loadDirectoryHandle").mockResolvedValue(null);
-    saveHandle = vi
-      .spyOn(handleStore, "saveDirectoryHandle")
-      .mockResolvedValue(undefined);
-    vi.spyOn(handleStore, "clearDirectoryHandle").mockResolvedValue(undefined);
+    db = createMemoryWorkspaceDb();
+    vi.spyOn(workspaceDbModule, "openWorkspaceDb").mockResolvedValue(db);
+    saveHandle = vi.spyOn(db, "commitOpen");
     window.location.hash = "";
   });
 
@@ -203,7 +215,9 @@ describe("Notes 01 through the app", () => {
       expect(screen.getAllByText(/Morning pages/)).not.toHaveLength(0);
       expect(screen.getAllByText(/Reading list/)).not.toHaveLength(0);
       expect(saveHandle).toHaveBeenCalledOnce();
-      expect(saveHandle).toHaveBeenCalledWith(workspace.root);
+      expect(saveHandle).toHaveBeenCalledWith(
+        expect.objectContaining({ handle: workspace.root }),
+      );
     });
 
     it("can be done with the keyboard alone, and a blocked Enter says why instead of acting", async () => {
@@ -510,9 +524,7 @@ describe("Notes 01 through the app", () => {
         const workspace = createMemoryFs("Archive");
         workspace.seed(MANIFEST_PATH, text);
         grant(workspace);
-        vi.spyOn(handleStore, "loadDirectoryHandle").mockResolvedValue(
-          workspace.root,
-        );
+        rememberCurrent(workspace.root);
         const user = userEvent.setup();
         renderApp();
 
@@ -564,9 +576,7 @@ describe("Notes 01 through the app", () => {
 
   describe("permission to the folder is not granted", () => {
     const remember = (workspace: MemoryFs): void => {
-      vi.spyOn(handleStore, "loadDirectoryHandle").mockResolvedValue(
-        workspace.root,
-      );
+      rememberCurrent(workspace.root);
     };
 
     it.each([
@@ -915,9 +925,7 @@ describe("Notes 01 through the app", () => {
       const snapshot = workspace.snapshot();
       workspace.clearMutations();
       grant(workspace);
-      vi.spyOn(handleStore, "loadDirectoryHandle").mockResolvedValue(
-        workspace.root,
-      );
+      rememberCurrent(workspace.root);
       watchBrowserWrites();
       const user = userEvent.setup();
       renderApp();

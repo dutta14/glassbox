@@ -12,12 +12,13 @@ import type { NotesStore } from "./types";
  */
 export const lazyFileSystemStore = (
   root: FileSystemDirectoryHandle,
+  options: { readOnly?: boolean } = {},
 ): NotesStore => {
   let loaded: NotesStore | null = null;
   let pending: Promise<NotesStore> | null = null;
   const get = () =>
     (pending ??= import("./fileSystemStore").then((m) => {
-      loaded = m.createFileSystemStore(root);
+      loaded = m.createFileSystemStore(root, options);
       return loaded;
     }));
   return {
