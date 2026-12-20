@@ -63,7 +63,7 @@ Each Markdown report has fixed sections: Corpus and revision, Budgets, Input met
 
 ## Baselines
 
-`baselines/` is append-only. `--record` refuses to overwrite a file. It also refuses a run where something produced no numbers at all (no browser, a timeout). A row with numbers but too few runs, such as P1 with one full-library run, is recorded with its Not measured verdict and reason. `bundle.json` only grows, through `node scripts/check-bundle.mjs --update "<justification>"`. To replace a baseline, delete it in its own reviewed commit and record a new one. A comparison needs the same schema, tier and corpus checksum, and any other baseline is refused.
+`baselines/` is append-only. `--record` refuses to overwrite a file. It also refuses a run where something produced no numbers at all (no browser, a timeout). A row with numbers but too few runs, such as P1 with one full-library run, is recorded with its Not measured verdict and reason. `bundle.json` only grows, through `node scripts/check-bundle.mjs --update "<justification>"`. Record bundle entries only from a clean `npm ci` build: a local `node_modules` that has drifted from `package-lock.json` changes the bundle (entry 1 was 68 B off CI for this reason, and entry 2 corrects it). To replace a baseline, delete it in its own reviewed commit and record a new one. A comparison needs the same schema, tier and corpus checksum, and any other baseline is refused.
 
 ## Limits
 

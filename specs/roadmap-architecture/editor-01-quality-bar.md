@@ -127,3 +127,8 @@ Recorded as `bench/editor/baselines/textarea-e639bf6-20261220-absolute.json` (+ 
 - No run on the reference machine. The baseline describes a shared Apple M1 laptop.
 - Native IME and screen-reader passes are all `Not tested` in `ime/manual-passes.json` and `a11y/manual-passes.json`.
 - P1 itself has no verdict: only 1 of the 30 required full-library runs was made on this machine.
+
+### CI follow-up (PR #80)
+
+- The first CI run failed the P7 check: Linux built an initial route 68 B larger (153,876 B) than the recorded 153,808 B. A clean `npm ci` build on the Mac also gave 153,876 B, so the cause was a local `node_modules` that had drifted from the lockfile, not the platform. `bundle.json` entry 2 (appended, entry 1 kept) records the clean figure. Rule: record bundle entries only from `npm ci` builds. The absolute baseline's timings came from the drifted install; the 68 B difference is immaterial to them, and that is noted here rather than re-running the 46-minute run.
+- `bench-baselines.yml` can only be dispatched once it exists on `main`, so `smoke-ci.json` is recorded from a follow-up branch after this PR merges. Until then the smoke comparison reports `Not measured: no CI baseline recorded`.
