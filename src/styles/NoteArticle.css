@@ -38,3 +38,36 @@
 .note-article .editor__body {
   min-height: 0;
 }
+
+/* The file as written, for a document read from a folder (notes-04 D5). It
+   keeps the writer's spacing and scrolls sideways rather than reflowing. */
+.note-article__source {
+  margin: 0;
+  padding: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: var(--leading-normal);
+  white-space: pre;
+  overflow-x: auto;
+  background: var(--color-surface-alt);
+  border-radius: var(--radius);
+  color: var(--color-text);
+}
+
+.note-article__source-toggle {
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: var(--color-text-muted);
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.note-article__source-toggle:hover,
+.note-article__source-toggle:focus-visible {
+  color: var(--color-text);
+}

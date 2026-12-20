@@ -18,6 +18,8 @@ import { BookIndex } from "./BookIndex";
 import type { BookIndexChapter, BookIndexEditing } from "./BookIndex";
 import { BookContentsPanel } from "./BookContentsPanel";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { DocumentBody } from "./DocumentBody";
+import { useNoteReading } from "../hooks/useNoteReading";
 import "../styles/BookStage.css";
 
 interface BookStageProps {
@@ -62,6 +64,39 @@ const proseParagraphs = (body: string): string[] =>
     .split(/\n{2,}/)
     .map((para) => para.replace(/\s*\n\s*/g, " ").trim())
     .filter((para) => para !== "");
+
+/* A prose chapter is rendered Markdown (notes-04 D5), its lines run together
+   as the book always set them. The plain paragraphs stand in until the
+   renderer arrives. Pictures show as their alt text: a book page has no
+   folder reader of its own. */
+const ProseChapter = ({ note }: { note: Note }) => {
+  const reading = useNoteReading({ body: note.body, format: "prose" });
+  const paragraphs = (
+    <div className="book-chapter__body">
+      {proseParagraphs(note.body).map((para, p) => (
+        <p key={p} className="book-chapter__paragraph">
+          {para}
+        </p>
+      ))}
+    </div>
+  );
+  return (
+    <DocumentBody
+      reading={{
+        ...reading,
+        image: null,
+        readOffset: 0,
+        readBody: note.body,
+        cap: 0,
+      }}
+      headingOffset={2}
+      omitFirstHeading={note.source?.titleSource === "first heading"}
+      softBreaks="space"
+      fallback={paragraphs}
+      className="book-chapter__body"
+    />
+  );
+};
 
 const prefersReducedMotion = (): boolean =>
   typeof window.matchMedia === "function" &&
@@ -507,13 +542,7 @@ export const BookStage = ({
                               {note.body}
                             </div>
                           ) : (
-                            <div className="book-chapter__body">
-                              {proseParagraphs(note.body).map((para, p) => (
-                                <p key={p} className="book-chapter__paragraph">
-                                  {para}
-                                </p>
-                              ))}
-                            </div>
+                            <ProseChapter note={note} />
                           ))}
 
                         {/* Remembered on the way out, so Esc or Back from the

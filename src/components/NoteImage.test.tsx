@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { NoteImage } from "./NoteImage";
 
 /* jsdom implements neither, and the component's whole job is to turn bytes
@@ -12,15 +13,19 @@ beforeEach(() => {
   created.length = 0;
   revoked.length = 0;
   let next = 0;
-  vi.stubGlobal("URL", {
-    ...URL,
-    createObjectURL: vi.fn(() => {
+  /* A subclass rather than a plain object, so `new URL()` still parses: a
+     web address is classified before anything is shown (notes-04 D5). */
+  class FakeURL extends URL {
+    static createObjectURL = vi.fn(() => {
       const url = `blob:fake/${(next += 1)}`;
       created.push(url);
       return url;
-    }),
-    revokeObjectURL: vi.fn((url: string) => revoked.push(url)),
-  });
+    });
+    static revokeObjectURL = vi.fn((url: string) => {
+      revoked.push(url);
+    });
+  }
+  vi.stubGlobal("URL", FakeURL);
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -58,8 +63,11 @@ describe("a picture stored beside the notes", () => {
     expect(revoked).toEqual([created[0]]);
   });
 
-  it("does not ask the folder for a picture that is already a web address", async () => {
+  /* Notes 04 D5: a web address is never fetched on its own. The reader sees
+     what and where it is and loads it with a button. */
+  it("does not ask the folder for a web address, and loads it only when asked", async () => {
     const readAsset = vi.fn(async () => blob());
+    const user = userEvent.setup();
 
     render(
       <NoteImage
@@ -69,12 +77,16 @@ describe("a picture stored beside the notes", () => {
       />,
     );
 
-    await waitFor(() =>
-      expect(document.querySelector("img.note-image")).toHaveAttribute(
-        "src",
-        "https://example.com/sketch.jpg",
-      ),
-    );
+    expect(document.querySelector("img")).toBeNull();
+    expect(
+      await screen.findByRole("group", { name: "Image from example.com" }),
+    ).toHaveTextContent("Sketch");
+
+    await user.click(await screen.findByRole("button", { name: "Load image" }));
+
+    const img = document.querySelector("img.note-image");
+    expect(img).toHaveAttribute("src", "https://example.com/sketch.jpg");
+    expect(img).toHaveAttribute("referrerpolicy", "no-referrer");
     expect(readAsset).not.toHaveBeenCalled();
   });
 });

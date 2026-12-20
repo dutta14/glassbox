@@ -50,7 +50,9 @@ export const defaultChoice = (row: PreviewRow): RowChoice => ({
 /** Whether a row will write a note. A changed source writes only on Update. */
 export const willWrite = (row: PreviewRow, choice: RowChoice): boolean =>
   row.selectable &&
-  (row.changed ? choice.changeAction === "update" : choice.selected);
+  (row.changed
+    ? choice.changeAction === "update" && row.changed.updateLocked === null
+    : choice.selected);
 
 const sameAuthorship = (a: Authorship, b: Authorship): boolean =>
   a.classification === b.classification &&

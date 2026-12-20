@@ -60,7 +60,7 @@ import { ChatPanel } from "./components/ChatPanel";
 import { AdoptionGate } from "./components/AdoptionGate";
 import { FolderProblemPanel } from "./components/FolderProblemPanel";
 import { FolderUnavailable } from "./components/FolderUnavailable";
-import { isFolderStoreSupported } from "./storage/fileSystemStore";
+import { isFolderStoreSupported } from "./storage/folderSupport";
 import { workspaceKey } from "./workspace/identity";
 import {
   scopeKey,
@@ -68,6 +68,7 @@ import {
   type WorkspaceScope,
 } from "./workspace/scope";
 import { NotFound } from "./components/NotFound";
+import { DocumentLinksContext, documentResolver } from "./document/links";
 import "./styles/App.css";
 
 /* The import dialog and the importer behind it are only needed once someone
@@ -318,6 +319,7 @@ interface NoteStageProps {
   onOpenCollection: (bookId: string, noteId: string) => void;
   saveStatusFor: (id: string) => SaveStatus | null;
   onRetrySave: (id: string) => void;
+  saveMessageFor: (id: string) => string | null;
 }
 
 interface NoteStageEditorProps extends NoteStageProps {
@@ -343,6 +345,7 @@ const NoteStage = ({
   onOpenCollection,
   saveStatusFor,
   onRetrySave,
+  saveMessageFor,
   isNew,
   onDone,
 }: NoteStageEditorProps) => {
@@ -374,6 +377,7 @@ const NoteStage = ({
       onDone={onDone}
       saveStatus={saveStatusFor(note.id)}
       onRetrySave={() => onRetrySave(note.id)}
+      saveMessage={saveMessageFor(note.id)}
     />
   );
 };
@@ -613,7 +617,11 @@ export const AppReady = ({
     flushPending,
     saveStatusFor,
     retrySave,
+    saveMessageFor,
+    loadReport,
   } = useNotes(store);
+  /* A rendered link to another document opens it in the app (notes-04 D5). */
+  const resolveDocument = useMemo(() => documentResolver(notes), [notes]);
 
   const storageAvailable = storeKind === "local" ? store.isAvailable() : true;
 
@@ -981,7 +989,8 @@ export const AppReady = ({
   const handleToggleNoteFormat = useCallback(
     (id: string) => {
       const note = notes.find((n) => n.id === id);
-      if (!note) return;
+      // A Markdown document's format is not written (notes-04 D7).
+      if (!note || note.source?.metadataLocked) return;
       setNoteFormat(
         id,
         (note.format ?? "prose") === "verse" ? "prose" : "verse",
@@ -1336,308 +1345,314 @@ export const AppReady = ({
 
   return (
     <ProvenanceContext.Provider value={provenanceView}>
-      <div className="app">
-        <a className="skip-link" href="#stage">
-          Skip to main workspace
-        </a>
+      <DocumentLinksContext.Provider value={resolveDocument}>
+        <div className="app">
+          <a className="skip-link" href="#stage">
+            Skip to main workspace
+          </a>
 
-        {status === "loading" && (
-          <div className="app__loading" role="status" aria-live="polite">
-            Loading your notes…
-          </div>
-        )}
+          {status === "loading" && (
+            <div className="app__loading" role="status" aria-live="polite">
+              Loading your notes…
+            </div>
+          )}
 
-        {status === "error" && (
-          <div className="app__error" role="alert">
-            <p>Could not load your notes.</p>
-            {error && <p className="app__error-detail">{error}</p>}
-            {/* The rail, and the settings that disconnect a folder, are not
+          {status === "error" && (
+            <div className="app__error" role="alert">
+              <p>Could not load your notes.</p>
+              {error && <p className="app__error-detail">{error}</p>}
+              {/* The rail, and the settings that disconnect a folder, are not
               drawn in this state. Without a way out here, a folder that fails
               to load would fail the same way on every launch. */}
-            {folderState === "connected" && (
-              <>
-                <p>
-                  Nothing in the folder was changed. Disconnect it to choose
-                  another folder or the Browser-only workspace.
-                </p>
-                <button
-                  type="button"
-                  className="app__error-action"
-                  onClick={() => void onDisconnect()}
-                >
-                  Disconnect this folder
-                </button>
-              </>
-            )}
-          </div>
-        )}
+              {folderState === "connected" && (
+                <>
+                  <p>
+                    Nothing in the folder was changed. Disconnect it to choose
+                    another folder or the Browser-only workspace.
+                  </p>
+                  <button
+                    type="button"
+                    className="app__error-action"
+                    onClick={() => void onDisconnect()}
+                  >
+                    Disconnect this folder
+                  </button>
+                </>
+              )}
+            </div>
+          )}
 
-        {status === "ready" && (
-          <>
-            <NotesRail
-              notes={notes}
-              selectedNoteId={selectedNoteId}
-              folderState={folderState}
-              folderName={folderName}
-              connectError={connectError}
-              onSelect={handleSelectNote}
-              onSearchChange={handleSearchChange}
-              onCreate={handleCreateNote}
-              onImport={
-                provenance.status === "none"
-                  ? undefined
-                  : () => setImportOpen(true)
-              }
-              importDisabledReason={importDisabledReason}
-              onLeaveWriting={handleLeaveWriting}
-              newPostCount={newPostCount}
-              books={books}
-              selectedBookId={selectedBookId}
-              bookNameByNoteId={bookNameByNoteId}
-              onSelectBook={handleSelectBook}
-              onDeleteBook={handleDeleteBook}
-              onCreateBook={handleCreateCollection}
-              onAddNoteToBook={handleRequestAddToBook}
-              onDeleteNote={handleDeleteNote}
-              onToggleNoteFormat={handleToggleNoteFormat}
-              onConnectFolder={onConnect}
-              onReconnectFolder={onReconnect}
-              onDisconnectFolder={onDisconnect}
-              theme={theme}
-              onToggleTheme={toggleTheme}
-            />
+          {status === "ready" && (
+            <>
+              <NotesRail
+                notes={notes}
+                selectedNoteId={selectedNoteId}
+                folderState={folderState}
+                folderName={folderName}
+                connectError={connectError}
+                onSelect={handleSelectNote}
+                onSearchChange={handleSearchChange}
+                onCreate={handleCreateNote}
+                onImport={
+                  provenance.status === "none"
+                    ? undefined
+                    : () => setImportOpen(true)
+                }
+                importDisabledReason={importDisabledReason}
+                onLeaveWriting={handleLeaveWriting}
+                newPostCount={newPostCount}
+                books={books}
+                selectedBookId={selectedBookId}
+                bookNameByNoteId={bookNameByNoteId}
+                onSelectBook={handleSelectBook}
+                onDeleteBook={handleDeleteBook}
+                onCreateBook={handleCreateCollection}
+                onAddNoteToBook={handleRequestAddToBook}
+                onDeleteNote={handleDeleteNote}
+                onToggleNoteFormat={handleToggleNoteFormat}
+                onConnectFolder={onConnect}
+                onReconnectFolder={onReconnect}
+                onDisconnectFolder={onDisconnect}
+                theme={theme}
+                onToggleTheme={toggleTheme}
+                loadReport={loadReport}
+              />
 
-            {/* Resolved from the id every render rather than captured when the
+              {/* Resolved from the id every render rather than captured when the
               menu was clicked, so an edit to the title while the modal is open
               shows the note's real name. A note deleted underneath it resolves
               to null and the modal closes rather than naming something gone. */}
-            <AddToBookModal
-              open={addToBookNote !== null}
-              noteTitle={addToBookNote?.title.trim() || COPY.untitled}
-              books={books}
-              currentBookId={
-                addToBookNote
-                  ? (bookByNoteId.get(addToBookNote.id)?.id ?? null)
-                  : null
-              }
-              onClose={() => setAddToBookNoteId(null)}
-              onAddToBook={handleAddToBook}
-              onCreateBook={handleCreateBookWithNote}
-            />
+              <AddToBookModal
+                open={addToBookNote !== null}
+                noteTitle={addToBookNote?.title.trim() || COPY.untitled}
+                books={books}
+                currentBookId={
+                  addToBookNote
+                    ? (bookByNoteId.get(addToBookNote.id)?.id ?? null)
+                    : null
+                }
+                onClose={() => setAddToBookNoteId(null)}
+                onAddToBook={handleAddToBook}
+                onCreateBook={handleCreateBookWithNote}
+              />
 
-            <main
-              id="stage"
-              className="stage"
-              aria-label="Main workspace"
-              tabIndex={-1}
-            >
-              <h1 className="sr-only">Glassbox: ask your notes</h1>
+              <main
+                id="stage"
+                className="stage"
+                aria-label="Main workspace"
+                tabIndex={-1}
+              >
+                <h1 className="sr-only">Glassbox: ask your notes</h1>
 
-              {!storageAvailable && (
-                <div className="stage__banner" role="status">
-                  {COPY.storageUnavailable}
-                </div>
-              )}
+                {!storageAvailable && (
+                  <div className="stage__banner" role="status">
+                    {COPY.storageUnavailable}
+                  </div>
+                )}
 
-              {/* AC 60. Skipping unreadable chats without saying so leaves the
+                {/* AC 60. Skipping unreadable chats without saying so leaves the
                 rail looking like a complete list that is quietly short. This
                 is status rather than alert: nothing the user just did caused
                 it, and it is already true by the time they see the app. */}
-              {skippedChatCount > 0 && (
-                <div
-                  className="stage__banner stage__banner--warn"
-                  role="status"
-                >
-                  <span>
-                    {skippedChatCount === 1
-                      ? "1 chat could not be loaded. Your notes are unaffected."
-                      : `${skippedChatCount} chats could not be loaded. Your notes are unaffected.`}
-                  </span>
-                </div>
-              )}
-
-              {externalConflicts.map((c) => {
-                const isNew = !seenConflictIdsRef.current.has(c.id);
-                if (isNew) seenConflictIdsRef.current.add(c.id);
-                return (
+                {skippedChatCount > 0 && (
                   <div
-                    key={c.id}
                     className="stage__banner stage__banner--warn"
-                    role={isNew ? "alert" : "status"}
+                    role="status"
                   >
                     <span>
-                      &ldquo;{c.title}&rdquo; changed on disk while you were
-                      editing it. Your unsaved edits are kept.
+                      {skippedChatCount === 1
+                        ? "1 chat could not be loaded. Your notes are unaffected."
+                        : `${skippedChatCount} chats could not be loaded. Your notes are unaffected.`}
                     </span>
-                    <button
-                      type="button"
-                      className="stage__banner-dismiss"
-                      onClick={() => dismissConflict(c.id)}
-                      aria-label={`Dismiss warning for ${c.title}`}
-                    >
-                      Dismiss
-                    </button>
                   </div>
-                );
-              })}
+                )}
 
-              <div className="stage__panels">
-                {showSearchFeed ? (
-                  <NoteFeed
-                    list={searchResults}
-                    query={searchQuery}
-                    currentId={selectedNoteId}
-                    scrollRequest={scrollRequest}
-                    bookByNoteId={bookByNoteId}
-                    readAsset={readAsset}
-                    onCurrentChange={handleFeedCurrentChange}
-                    onOpenCollection={handleOpenCollection}
-                  />
-                ) : (
-                  <Routes>
-                    <Route
-                      path="/"
-                      element={
-                        <HomeRoute
-                          posts={posts}
-                          readAsset={readAsset}
-                          workspaceId={scope?.workspaceId}
-                        />
-                      }
+                {externalConflicts.map((c) => {
+                  const isNew = !seenConflictIdsRef.current.has(c.id);
+                  if (isNew) seenConflictIdsRef.current.add(c.id);
+                  return (
+                    <div
+                      key={c.id}
+                      className="stage__banner stage__banner--warn"
+                      role={isNew ? "alert" : "status"}
+                    >
+                      <span>
+                        &ldquo;{c.title}&rdquo; changed on disk while you were
+                        editing it. Your unsaved edits are kept.
+                      </span>
+                      <button
+                        type="button"
+                        className="stage__banner-dismiss"
+                        onClick={() => dismissConflict(c.id)}
+                        aria-label={`Dismiss warning for ${c.title}`}
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  );
+                })}
+
+                <div className="stage__panels">
+                  {showSearchFeed ? (
+                    <NoteFeed
+                      list={searchResults}
+                      query={searchQuery}
+                      currentId={selectedNoteId}
+                      scrollRequest={scrollRequest}
+                      bookByNoteId={bookByNoteId}
+                      readAsset={readAsset}
+                      onCurrentChange={handleFeedCurrentChange}
+                      onOpenCollection={handleOpenCollection}
                     />
-                    {/* Conversations used to be places you could link to. They are
+                  ) : (
+                    <Routes>
+                      <Route
+                        path="/"
+                        element={
+                          <HomeRoute
+                            posts={posts}
+                            readAsset={readAsset}
+                            workspaceId={scope?.workspaceId}
+                          />
+                        }
+                      />
+                      {/* Conversations used to be places you could link to. They are
                     not any more: Ask opens beside whatever you are reading
                     rather than replacing it, and a pane is not a location.
                     Old links still resolve rather than dying, they just land
                     home, and the stored chats themselves are untouched. */}
-                    <Route
-                      path="/chat/:id"
-                      element={<Navigate to="/" replace />}
-                    />
-                    <Route
-                      path="/note/:id"
-                      element={
-                        <NoteRoute
-                          notes={notes}
-                          posts={posts}
-                          scrollToOffset={pendingScrollOffset}
-                          onUpdateNote={updateNote}
-                          onScrollHandled={() => setPendingScrollOffset(null)}
-                          onSelectNote={handleSelectNote}
-                          onEditNote={handleEditNote}
-                          onCloseEditor={handleCloseEditor}
-                          draftId={draftId}
-                          onOpenCollection={handleOpenCollection}
-                          scrollRequest={scrollRequest}
-                          onCurrentChange={handleFeedCurrentChange}
-                          readAsset={readAsset}
-                          bookByNoteId={bookByNoteId}
-                          saveStatusFor={saveStatusFor}
-                          onRetrySave={retrySave}
-                        />
-                      }
-                    />
-                    {/* Any path that is not the draft, a chat, or a note is sent
+                      <Route
+                        path="/chat/:id"
+                        element={<Navigate to="/" replace />}
+                      />
+                      <Route
+                        path="/note/:id"
+                        element={
+                          <NoteRoute
+                            notes={notes}
+                            posts={posts}
+                            scrollToOffset={pendingScrollOffset}
+                            onUpdateNote={updateNote}
+                            onScrollHandled={() => setPendingScrollOffset(null)}
+                            onSelectNote={handleSelectNote}
+                            onEditNote={handleEditNote}
+                            onCloseEditor={handleCloseEditor}
+                            draftId={draftId}
+                            onOpenCollection={handleOpenCollection}
+                            scrollRequest={scrollRequest}
+                            onCurrentChange={handleFeedCurrentChange}
+                            readAsset={readAsset}
+                            bookByNoteId={bookByNoteId}
+                            saveStatusFor={saveStatusFor}
+                            onRetrySave={retrySave}
+                            saveMessageFor={saveMessageFor}
+                          />
+                        }
+                      />
+                      {/* Any path that is not the draft, a chat, or a note is sent
                     home rather than shown as an error, matching the finance
                     app's catch-all. A dead /chat/<id> or /note/<id> still
                     resolves to a calm "not found" inside its own route, because
                     those paths match above and never reach this line. */}
-                    <Route
-                      path="/book/:id"
-                      element={
-                        <BookStageRoute
-                          books={books}
-                          notes={notes}
-                          booksLoaded={booksLoaded}
-                          onReorder={reorderChapters}
-                          onRemoveChapter={removeChapter}
-                          onSetNumbered={setChapterNumbered}
-                          onSetStory={setStoryStart}
-                          onApplyStories={setStories}
-                          onRename={(bookId, title) => {
-                            void renameBook(bookId, title);
-                          }}
-                          positionFor={readingPositionFor}
-                          onReadChapter={rememberReadingPosition}
-                          openAt={openAt}
-                          onOpenedAtChapter={handleOpenedAtChapter}
-                        />
-                      }
-                    />
-                    {/* Before the catch-all, or it would redirect away. */}
-                    <Route
-                      path="/books"
-                      element={
-                        <Library
-                          notes={notes}
-                          books={books}
-                          onOpenSpine={(spine) => {
-                            if (spine.kind === "book")
-                              handleSelectBook(spine.id);
-                          }}
-                          onCreate={handleCreateBook}
-                        />
-                      }
-                    />
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                  </Routes>
-                )}
-              </div>
+                      <Route
+                        path="/book/:id"
+                        element={
+                          <BookStageRoute
+                            books={books}
+                            notes={notes}
+                            booksLoaded={booksLoaded}
+                            onReorder={reorderChapters}
+                            onRemoveChapter={removeChapter}
+                            onSetNumbered={setChapterNumbered}
+                            onSetStory={setStoryStart}
+                            onApplyStories={setStories}
+                            onRename={(bookId, title) => {
+                              void renameBook(bookId, title);
+                            }}
+                            positionFor={readingPositionFor}
+                            onReadChapter={rememberReadingPosition}
+                            openAt={openAt}
+                            onOpenedAtChapter={handleOpenedAtChapter}
+                          />
+                        }
+                      />
+                      {/* Before the catch-all, or it would redirect away. */}
+                      <Route
+                        path="/books"
+                        element={
+                          <Library
+                            notes={notes}
+                            books={books}
+                            onOpenSpine={(spine) => {
+                              if (spine.kind === "book")
+                                handleSelectBook(spine.id);
+                            }}
+                            onCreate={handleCreateBook}
+                          />
+                        }
+                      />
+                      <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                  )}
+                </div>
 
-              {/* Only when the pane is shut. A button that opens something, still
+                {/* Only when the pane is shut. A button that opens something, still
                 sitting on top of that thing once open, was the first flaw the
                 mockups showed. Closing belongs in the pane's own header. */}
-              {!askOpen && <AskFab onOpen={openPane} controls={ASK_PANE_ID} />}
-            </main>
+                {!askOpen && (
+                  <AskFab onOpen={openPane} controls={ASK_PANE_ID} />
+                )}
+              </main>
 
-            {askOpen && (
-              <>
-                <AskResizer
-                  width={askWidth}
-                  onWidth={setAskWidth}
-                  controls={ASK_PANE_ID}
-                />
-                <AskPane
-                  id={ASK_PANE_ID}
-                  width={askWidth}
-                  conversations={conversations}
-                  activeConversationId={activeConversationId}
-                  onSelectConversation={selectConversation}
-                  onNewQuestion={startDraft}
-                  onDeleteConversation={handleDeleteConversation}
-                  onClose={closePane}
-                >
-                  {/* Mounted here rather than under a Route, which is what used
+              {askOpen && (
+                <>
+                  <AskResizer
+                    width={askWidth}
+                    onWidth={setAskWidth}
+                    controls={ASK_PANE_ID}
+                  />
+                  <AskPane
+                    id={ASK_PANE_ID}
+                    width={askWidth}
+                    conversations={conversations}
+                    activeConversationId={activeConversationId}
+                    onSelectConversation={selectConversation}
+                    onNewQuestion={startDraft}
+                    onDeleteConversation={handleDeleteConversation}
+                    onClose={closePane}
+                  >
+                    {/* Mounted here rather than under a Route, which is what used
                     to make this fragile. The old '/' and '/chat/:id' routes
                     both had to resolve to the same component or the composer
                     would remount and eat a prompt typed the instant after
                     hitting Ask. Outside the router that cannot happen: moving
                     between notes, books and search never touches this tree. */}
-                  {chatPanel}
-                </AskPane>
-              </>
-            )}
-          </>
-        )}
-        {importOpen && provenance.doc && (
-          <Suspense fallback={null}>
-            <ImportDialog
-              notes={notes}
-              doc={provenance.doc}
-              commit={provenance.commit}
-              importNotes={importNotes}
-              destination={{
-                label:
-                  storeKind === "folder"
-                    ? (folderName ?? "Glassbox notes")
-                    : "Browser-only workspace",
-                kind: storeKind === "folder" ? "folder" : "browser",
-              }}
-              onClose={closeImport}
-            />
-          </Suspense>
-        )}
-      </div>
+                    {chatPanel}
+                  </AskPane>
+                </>
+              )}
+            </>
+          )}
+          {importOpen && provenance.doc && (
+            <Suspense fallback={null}>
+              <ImportDialog
+                notes={notes}
+                doc={provenance.doc}
+                commit={provenance.commit}
+                importNotes={importNotes}
+                destination={{
+                  label:
+                    storeKind === "folder"
+                      ? (folderName ?? "Glassbox notes")
+                      : "Browser-only workspace",
+                  kind: storeKind === "folder" ? "folder" : "browser",
+                }}
+                onClose={closeImport}
+              />
+            </Suspense>
+          )}
+        </div>
+      </DocumentLinksContext.Provider>
     </ProvenanceContext.Provider>
   );
 };

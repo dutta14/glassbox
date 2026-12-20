@@ -1,0 +1,181 @@
+/* A Markdown document set as prose (specs/roadmap-architecture/
+   notes-04-ordinary-markdown.md D5). The literal reading view keeps the
+   writer's line breaks with pre-wrap; here the structure comes from the
+   elements, so ordinary wrapping applies and only code keeps its spacing. */
+.md-view {
+  white-space: normal;
+}
+
+.md-view > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.md-view > * + * {
+  margin-top: 1em;
+}
+
+.md-view p {
+  margin: 0;
+}
+
+.md-view > p + p {
+  margin-top: 1em;
+}
+
+/* Headings inside a note sit below the note's own title, so they are set
+   smaller than it and step down only by weight and size. */
+.md-heading {
+  margin: 1.6em 0 0;
+  font-family: inherit;
+  font-weight: var(--fw-semibold);
+  line-height: var(--leading-tight);
+}
+
+.md-view > .md-heading + * {
+  margin-top: 0.6em;
+}
+
+.md-heading--1 {
+  font-size: var(--fs-2xl);
+}
+
+.md-heading--2 {
+  font-size: var(--fs-xl);
+}
+
+.md-heading--3 {
+  font-size: var(--fs-lg);
+}
+
+.md-heading--4,
+.md-heading--5,
+.md-heading--6 {
+  font-size: var(--fs-md);
+}
+
+.md-view ul,
+.md-view ol {
+  padding-left: 1.5em;
+}
+
+.md-view li + li {
+  margin-top: 0.35em;
+}
+
+.md-view li > p + p,
+.md-view li > ul,
+.md-view li > ol {
+  margin-top: 0.5em;
+}
+
+.md-task {
+  list-style: none;
+}
+
+.md-task > input {
+  margin: 0 0.5em 0 -1.4em;
+  vertical-align: middle;
+}
+
+.md-view blockquote {
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--color-border-strong);
+  color: var(--color-text-secondary);
+}
+
+.md-view blockquote > * + * {
+  margin-top: 1em;
+}
+
+.md-view code,
+.md-literal-html {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  padding: 0 0.25em;
+  background: var(--color-surface-alt);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Code keeps every space it was written with. It scrolls sideways inside its
+   own box instead of widening the column. */
+.md-code {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: var(--leading-normal);
+  white-space: pre;
+  overflow-x: auto;
+  background: var(--color-surface-alt);
+  border-radius: var(--radius);
+  cursor: auto;
+}
+
+.md-code code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+  overflow-wrap: normal;
+}
+
+/* HTML written in a document is shown as the text it is, never run. */
+.md-literal-html-block .md-literal-html {
+  white-space: pre-wrap;
+}
+
+/* Unknown or unsupported syntax, shown as its own source. */
+.md-source {
+  white-space: pre-wrap;
+}
+
+.md-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.md-table {
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  line-height: var(--leading-normal);
+}
+
+.md-table th,
+.md-table td {
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.md-table th {
+  font-weight: var(--fw-semibold);
+  border-bottom-color: var(--color-border-strong);
+}
+
+.md-view hr {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.md-view a {
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 3px;
+}
+
+/* A link that cannot be followed: still readable as the words it was. */
+.md-link-inert {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.md-image-alt {
+  color: var(--color-text-muted);
+  font-style: italic;
+}

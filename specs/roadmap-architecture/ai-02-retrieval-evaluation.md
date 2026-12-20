@@ -82,7 +82,7 @@ npm scripts: `eval:retrieval` runs the development partition and `eval:retrieval
    - **'Wrong selected passage':** the adapter answered with a note graded 0 for that query, or it answered an unanswerable query.
    - **'Missed supporting passage':** a grade-2 note is in the ranking, but not in the top 5 and not selected.
    - **'Needs human judgment':** an ambiguous query, or support that has not been adjudicated.
-   Failures print case ids and category. Note text never goes to stdout; the Markdown report may quote synthetic fixtures only.
+     Failures print case ids and category. Note text never goes to stdout; the Markdown report may quote synthetic fixtures only.
 8. **Gate (criterion 7).** A comparator baseline is required.
    - The gate fails on any **new** false answer to an unanswerable query, and when more than one previously retrieved supported case is lost.
    - Without a comparator, an unevaluable category, or unadjudicated support, the affected gate rows are `Not evaluated`, and the run exits 2 in `--gate` mode.
@@ -181,4 +181,3 @@ Code review found three valid issues. All three are fixed, and the baselines wer
 1. **Supported-case gate.** A comparator's supported case is now lost only for a measured reason (refused, grade-2 note left the top five, invalid citation, grade-0 answer, adjudicated partial or unsupported). A sound current answer whose support is unadjudicated is pending, and the row is Not evaluated with its ids. If any comparator candidate is unadjudicated, or the comparator has no supported case, the row is Not evaluated, so it can never pass on draft evidence. The bad-selector test now uses a 7-note corpus: the worst-first selector puts both grade-2 notes at rank 7, and the test asserts the reason "grade-2 note no longer in the top 5". A second test checks the adjudicated-unsupported and grade-0 reasons.
 2. **List answers** are evaluated as lists (above). The 8 draft judgments that rated a bare first title (q023, q081 to q087) were removed. Dev metrics are unchanged. Four lists whose first title was grade 0 but which list a grade-2 note (q023, q082, q083, q086) moved from 'Wrong selected passage' to 'Needs human judgment'.
 3. **Comparator identity.** The comparator's `corpus.checksum`, `corpus.version` and `adapter.name` are parsed (missing fields exit 2). A mismatch makes both regression rows Not evaluated with the reason "comparator corpus differs: comparator …, this run …" or "comparator adapter differs: …", and adds a Known-limitations line. CLI tests cover an edited checksum, an edited adapter name (explicit path) and a missing checksum.
-

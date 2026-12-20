@@ -93,6 +93,12 @@ export const scopeNotesStore = (
   ...(store.readAsset
     ? { readAsset: (path: string) => store.readAsset!(path) }
     : {}),
+  ...(store.lastDiagnostics
+    ? { lastDiagnostics: () => store.lastDiagnostics!() }
+    : {}),
+  ...(store.lastLoadReport
+    ? { lastLoadReport: () => store.lastLoadReport!() }
+    : {}),
 });
 
 export const scopeBookStore = (

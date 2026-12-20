@@ -3,7 +3,10 @@ import { parseNote } from "../storage/markdown";
 import { parseTags } from "../storage/notes";
 import { sha256Hex } from "../workspace/checksum";
 import type { TypedDate } from "../provenance/types";
-import { parseLooseFrontMatter, type FrontMatterField } from "./frontmatter";
+import {
+  parseLooseFrontMatter,
+  type FrontMatterField,
+} from "../document/frontmatter";
 import type { SourceRecord } from "./types";
 
 export const MAX_SOURCE_BYTES = 5 * 1024 * 1024;

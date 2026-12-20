@@ -54,19 +54,26 @@ describe("discoverFolder", () => {
   it("names every corrupt file and why, and still lists the good ones", async () => {
     const fs = createMemoryFs();
     seedFolderNote(fs, note("n1", "The footbridge"));
-    fs.seed("notes/torn.md", "no frontmatter at all");
+    // Notes 04: a plain Markdown file is a document; only bytes that are not
+    // UTF-8 make a note file corrupt.
+    fs.seed("notes/plain.md", "no frontmatter at all");
+    fs.seed("notes/torn.md", new Uint8Array([0x61, 0xff, 0x62]));
     fs.seed("books/broken.json", "{oops");
     fs.seed("chats/list.json", "[]");
 
     const inv = await discoverFolder(fs.root);
 
-    expect(inv.items.map((i) => i.id)).toEqual(["n1"]);
+    expect(inv.items).toHaveLength(2);
+    expect(inv.items.map((i) => i.id)).toContain("n1");
     expect(inv.corrupt.map((c) => c.path).sort()).toEqual([
       "books/broken.json",
       "chats/list.json",
       "notes/torn.md",
     ]);
     expect(inv.corrupt.every((c) => c.reason.length > 0)).toBe(true);
+    expect(inv.corrupt.find((c) => c.path === "notes/torn.md")?.reason).toMatch(
+      /not supported UTF-8 Markdown/,
+    );
     // Corrupt files are still backed up.
     expect(inv.rawPayloads.map((p) => p.path)).toContain("notes/torn.md");
   });

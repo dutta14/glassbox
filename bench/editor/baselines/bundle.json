@@ -76,6 +76,44 @@
           "gzipBytes": 148201
         }
       ]
+    },
+    {
+      "date": "2026-12-20T09:36:45.399Z",
+      "commit": "69ceb49",
+      "node": "v22.21.0",
+      "justification": "Notes 04 (#32): ordinary Markdown documents, envelope, registry, diagnostics (+2,909 B, under 3 KB budget)",
+      "jsGzipBytes": 150819,
+      "cssGzipBytes": 15760,
+      "totalGzipBytes": 166579,
+      "files": [
+        {
+          "path": "assets/index-D1jU0SJq.css",
+          "gzipBytes": 15760
+        },
+        {
+          "path": "assets/index-DHGJZnJ-.js",
+          "gzipBytes": 150819
+        }
+      ]
+    },
+    {
+      "date": "2026-12-20T11:25:35.765Z",
+      "commit": "b5e7dc8",
+      "node": "v22.21.0",
+      "justification": "Notes 04 (#32): AdoptionReview focus moves in layout effects (+1 B)",
+      "jsGzipBytes": 150820,
+      "cssGzipBytes": 15760,
+      "totalGzipBytes": 166580,
+      "files": [
+        {
+          "path": "assets/index-D1jU0SJq.css",
+          "gzipBytes": 15760
+        },
+        {
+          "path": "assets/index-XfWkgnMu.js",
+          "gzipBytes": 150820
+        }
+      ]
     }
   ]
 }

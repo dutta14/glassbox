@@ -144,10 +144,36 @@ export const useProvenance = (
     [commit, status, store],
   );
 
-  const authorship = useMemo(
-    () => (doc ? authorshipMapOf(doc) : NO_AUTHORSHIP),
-    [doc],
+  /* Authorship a document declares in its own front matter (notes-04 D2).
+     Reduced to a string so the map below keeps its identity through edits
+     that do not change any declaration. */
+  const declared = useMemo(
+    () =>
+      notes
+        .flatMap((n) =>
+          n.source?.declaredAuthorship
+            ? [`${n.id}\u0000${n.source.declaredAuthorship}`]
+            : [],
+        )
+        .join("\u0001"),
+    [notes],
   );
+
+  const authorship = useMemo(() => {
+    const fromRecords = doc ? authorshipMapOf(doc) : NO_AUTHORSHIP;
+    if (declared === "") return fromRecords;
+    const merged = new Map(fromRecords);
+    for (const entry of declared.split("\u0001")) {
+      const [id, classification] = entry.split("\u0000");
+      // An import record is the more specific statement, so it stands.
+      if (merged.has(id)) continue;
+      merged.set(id, {
+        classification: classification === "owner" ? "owner" : "other",
+        metaRevision: 0,
+      });
+    }
+    return merged;
+  }, [doc, declared]);
 
   return { doc, status, error, authorship, commit, recordDeletion };
 };

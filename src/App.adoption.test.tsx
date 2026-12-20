@@ -11,7 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import App from "./App";
 import * as handleStore from "./storage/handleStore";
-import * as fileSystemStore from "./storage/fileSystemStore";
+import * as folderSupport from "./storage/folderSupport";
 import { BOOKS_KEY } from "./storage/bookStore";
 import { CONVERSATIONS_KEY } from "./storage/conversationStore";
 import { NOTES_KEY } from "./storage/notes";
@@ -139,7 +139,7 @@ describe("Notes 01 through the app", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.restoreAllMocks();
-    vi.spyOn(fileSystemStore, "isFolderStoreSupported").mockReturnValue(true);
+    vi.spyOn(folderSupport, "isFolderStoreSupported").mockReturnValue(true);
     vi.spyOn(handleStore, "loadDirectoryHandle").mockResolvedValue(null);
     saveHandle = vi
       .spyOn(handleStore, "saveDirectoryHandle")

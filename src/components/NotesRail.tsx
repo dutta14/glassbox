@@ -1,5 +1,7 @@
 import {
   Fragment,
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -15,6 +17,13 @@ import { useScrollFades } from "../hooks/useScrollFades";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { SettingsModal } from "./SettingsModal";
+import type { LoadReport } from "../storage/types";
+import {
+  attentionAnnouncement,
+  attentionLabel,
+  collectProblems,
+  problemCount,
+} from "../document/problems";
 import type { Theme } from "../hooks/useTheme";
 import type { FolderState } from "../hooks/useStorageBackend";
 import { COPY } from "../engine/copy";
@@ -165,7 +174,13 @@ interface NotesRailProps {
   onDisconnectFolder: () => void;
   theme: Theme;
   onToggleTheme: () => void;
+  /** What the last read of the folder could not load (notes-04 D6). */
+  loadReport?: LoadReport | null;
 }
+
+/* Only needed once someone asks what went wrong, so it stays out of the first
+   load (notes-04 D7). */
+const DocumentProblems = lazy(() => import("./DocumentProblems"));
 
 export const NotesRail = ({
   notes,
@@ -194,6 +209,7 @@ export const NotesRail = ({
   onDisconnectFolder,
   theme,
   onToggleTheme,
+  loadReport = null,
 }: NotesRailProps) => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -205,6 +221,12 @@ export const NotesRail = ({
      choice belongs to wide screens and is left alone here. */
   const railShown = isSmall ? drawerOpen : !collapsed;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [problemsOpen, setProblemsOpen] = useState(false);
+  const problems = useMemo(
+    () => collectProblems(notes, loadReport),
+    [notes, loadReport],
+  );
+  const attentionCount = problemCount(problems);
   const [tab, setTab] = useState<RailTab>(readTab);
   /* Years the reader has folded. Per session: which years were shut last week
      is not worth remembering. */
@@ -879,6 +901,26 @@ export const NotesRail = ({
             </div>
 
             <footer className="notes-rail__footer">
+              {problems.notice && (
+                <p className="notes-rail__notice">{problems.notice}</p>
+              )}
+              {attentionCount > 0 && (
+                <button
+                  type="button"
+                  className="notes-rail__attention"
+                  aria-haspopup="dialog"
+                  onClick={() => setProblemsOpen(true)}
+                >
+                  {attentionLabel(attentionCount)}
+                </button>
+              )}
+              {/* Its text changes only when the count does, so a new load
+                  with more or fewer problems is said once (notes-04 D7). */}
+              <span className="sr-only" aria-live="polite">
+                {attentionCount > 0
+                  ? attentionAnnouncement(attentionCount)
+                  : ""}
+              </span>
               <button
                 type="button"
                 className="notes-rail__settings"
@@ -934,6 +976,19 @@ export const NotesRail = ({
           onToggleTheme={onToggleTheme}
           onClose={() => setSettingsOpen(false)}
         />
+
+        {problemsOpen && (
+          <Suspense fallback={null}>
+            <DocumentProblems
+              report={problems}
+              onOpen={(id) => {
+                setProblemsOpen(false);
+                onSelect(id);
+              }}
+              onClose={() => setProblemsOpen(false)}
+            />
+          </Suspense>
+        )}
       </aside>
     </>
   );

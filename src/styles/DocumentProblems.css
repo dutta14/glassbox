@@ -1,0 +1,67 @@
+/* The "files need attention" panel (specs/roadmap-architecture/
+   notes-04-ordinary-markdown.md D7). Built on the settings dialog; only the
+   list is its own. Paths are long and unbroken, so they wrap anywhere. */
+.document-problems {
+  max-width: 34rem;
+}
+
+.document-problems__notice,
+.document-problems__empty,
+.document-problems__ignored {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-secondary);
+}
+
+.document-problems__files,
+.document-problems__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.document-problems__files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.document-problems__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.document-problems__path {
+  margin: 0;
+  font: var(--fw-medium) var(--fs-sm) / var(--leading-tight) var(--font-mono);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.document-problems__open {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.document-problems__problem {
+  margin-top: var(--space-1);
+  font-size: var(--fs-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-secondary);
+}
+
+.document-problems__location {
+  color: var(--color-text-muted);
+}

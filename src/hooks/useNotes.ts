@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Note, NoteFormat } from "../types";
-import type { NotesStore } from "../storage/types";
+import type { LoadReport, NotesStore } from "../storage/types";
 import { newNote, parseTags } from "../storage/notes";
 import { StaleWorkspaceError } from "../workspace/scope";
 import { classifyFsError } from "../workspace/types";
+import {
+  CHANGED_ON_DISK_MESSAGE,
+  DocumentChangedOnDisk,
+  NEWLINES_NORMALISED_MESSAGE,
+} from "../document/write";
 
 const errorMessage = (error: unknown): string =>
   typeof error === "object" && error !== null && "message" in error
@@ -176,6 +181,13 @@ export interface UseNotesResult {
   saveStatusFor: (id: string) => SaveStatus | null;
   /** Writes the note's current text again after a failed save. */
   retrySave: (id: string) => void;
+  /**
+   * A sentence to show beside the save status, or null: why a document's save
+   * was refused, or that its mixed line endings were written as LF (notes-04 D3).
+   */
+  saveMessageFor: (id: string) => string | null;
+  /** Files the last read could not load, and anything else it has to say (notes-04 D6). */
+  loadReport: LoadReport | null;
 }
 
 /**
@@ -210,6 +222,10 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
   const [saveStatuses, setSaveStatuses] = useState<
     Readonly<Record<string, SaveStatus>>
   >({});
+  const [loadReport, setLoadReport] = useState<LoadReport | null>(null);
+  const [saveMessages, setSaveMessages] = useState<
+    Readonly<Record<string, string>>
+  >({});
 
   /* A new store is a new workspace: nothing from the previous one may be on
      screen, even for the render before its list arrives. */
@@ -221,6 +237,7 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
     setError(null);
     setExternalConflicts([]);
     setSaveStatuses({});
+    setSaveMessages({});
   }
 
   const writeStates = useRef<Map<string, NoteWriteState>>(new Map());
@@ -275,6 +292,23 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
     [],
   );
 
+  const markMessage = useCallback(
+    (state: NoteWriteState, message: string | null): void => {
+      if (state.store !== storeRef.current) return;
+      setSaveMessages((prev) => {
+        if (message === null) {
+          if (!(state.id in prev)) return prev;
+          const { [state.id]: _removed, ...rest } = prev;
+          return rest;
+        }
+        return prev[state.id] === message
+          ? prev
+          : { ...prev, [state.id]: message };
+      });
+    },
+    [],
+  );
+
   const flushState = useCallback(
     async (state: NoteWriteState): Promise<void> => {
       if (state.running) {
@@ -291,20 +325,26 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
         }
         markSave(state, "saving");
         let failed = false;
+        let message: string | null = null;
         state.running = state.store.put(note).catch((err: unknown) => {
           failed = true;
+          if (err instanceof DocumentChangedOnDisk)
+            message = CHANGED_ON_DISK_MESSAGE;
           console.error("Failed to save note", err);
         });
         await state.running;
         state.running = null;
         state.failed = failed;
+        if (!failed && note.source?.newline === "mixed")
+          message = NEWLINES_NORMALISED_MESSAGE;
+        markMessage(state, message);
         if (failed) markSave(state, "failed");
         else if (state.pending === null && state.timer === null)
           markSave(state, "saved");
         else markSave(state, "unsaved");
       }
     },
-    [markSave],
+    [markSave, markMessage],
   );
 
   const scheduleWrite = useCallback(
@@ -367,6 +407,7 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
       draftIds.current.clear();
       pendingDeletions.current.clear();
     }
+    setLoadReport(null);
     (async () => {
       try {
         let shown = 0;
@@ -386,6 +427,7 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
         });
         if (cancelled) return;
         setNotes(sortByCreated(existing));
+        setLoadReport(store.lastLoadReport?.() ?? null);
         setStatus("ready");
         setLoaded(true);
       } catch (e) {
@@ -424,6 +466,7 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
       return;
     }
     if (storeRef.current !== store) return;
+    setLoadReport(store.lastLoadReport?.() ?? null);
 
     const conflicts: ExternalConflict[] = [];
     const freshById = new Map(fresh.map((n) => [n.id, n]));
@@ -538,6 +581,8 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
     (id: string, format: NoteFormat) => {
       const current = notesRef.current.find((n) => n.id === id);
       if (!current) return;
+      // A Markdown document's metadata is never written (notes-04 D7).
+      if (current.source?.metadataLocked) return;
       // Already in that shape. Same reasoning as updateNote's no-op guard:
       // restamping updatedAt here would mark an untouched note as edited and
       // rewrite its file for nothing.
@@ -561,7 +606,12 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
     (id: string, patch: { title?: string; body?: string }) => {
       const current = notesRef.current.find((n) => n.id === id);
       if (!current) return;
-      const title = patch.title ?? current.title;
+      /* A Markdown document's title comes from its file and is never
+         written (notes-04 D7). Its tags still follow the body's hashtags, in
+         memory only: the store writes nothing but the body. */
+      const title = current.source?.metadataLocked
+        ? current.title
+        : (patch.title ?? current.title);
       const body = patch.body ?? current.body;
       // A patch that changes nothing is not an edit. Without this guard any
       // caller that hands back the current value still restamps updatedAt and
@@ -752,6 +802,11 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
     [scheduleWrite, flushState],
   );
 
+  const saveMessageFor = useCallback(
+    (id: string): string | null => saveMessages[id] ?? null,
+    [saveMessages],
+  );
+
   return {
     notes,
     status,
@@ -772,5 +827,7 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
     flushPending: flushAllPending,
     saveStatusFor,
     retrySave,
+    saveMessageFor,
+    loadReport,
   };
 };

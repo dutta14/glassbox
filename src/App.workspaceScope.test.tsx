@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import App from "./App";
 import * as handleStore from "./storage/handleStore";
-import * as fileSystemStore from "./storage/fileSystemStore";
+import * as folderSupport from "./storage/folderSupport";
 import { createMemoryFs, type MemoryFs } from "./test/memoryFs";
 import {
   book,
@@ -59,7 +59,7 @@ describe("two workspaces that share a note id", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.restoreAllMocks();
-    vi.spyOn(fileSystemStore, "isFolderStoreSupported").mockReturnValue(true);
+    vi.spyOn(folderSupport, "isFolderStoreSupported").mockReturnValue(true);
     vi.spyOn(handleStore, "saveDirectoryHandle").mockResolvedValue(undefined);
     vi.spyOn(handleStore, "clearDirectoryHandle").mockResolvedValue(undefined);
     window.location.hash = "";

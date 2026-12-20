@@ -80,6 +80,11 @@ export interface PreviewRow {
     tagsOrFormatDiffer: boolean;
     /** The note is kept out of Ask now, whatever the file says. */
     keptOutOfAsk: boolean;
+    /**
+     * Why Update is not offered, or null when it is. An ordinary Markdown
+     * file in the folder is changed only by editing its text (notes-04 D3).
+     */
+    updateLocked: string | null;
   } | null;
   /** A pending record for this path from an earlier run (rule 7). */
   pending: ImportRecord | null;

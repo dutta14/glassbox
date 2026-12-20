@@ -138,3 +138,56 @@ describe("useNotes — an update that changes nothing is not an edit", () => {
     expect(store.disk.get("n")!.body).toBe(SEEDED.body);
   });
 });
+
+/* Notes 04 D3: opening a Markdown document and leaving it, or "changing" the
+   metadata it does not let Glassbox write, never reaches the store. */
+describe("useNotes — an ordinary Markdown document left as it was", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const DOC: Note = {
+    ...SEEDED,
+    id: "doc",
+    title: "River",
+    body: "# River\n\nThe water was high.",
+    source: {
+      path: "river.md",
+      kind: "markdown",
+      titleSource: "first heading",
+      diagnostics: [],
+      metadataLocked: true,
+      rawFrontMatter: null,
+      revision: "r",
+      idOrigin: "registry",
+      newline: "lf",
+      declaredAuthorship: null,
+      text: "# River\n\nThe water was high.",
+    },
+  };
+
+  it("writes nothing for an open and close, a title change or a format change", async () => {
+    const store = new InMemoryStore();
+    store.disk.set(DOC.id, { ...DOC });
+    const { result, unmount } = renderHook(() => useNotes(store));
+    await vi.waitFor(() => expect(result.current.status).toBe("ready"));
+
+    await act(async () => {
+      result.current.updateNote("doc", { body: DOC.body });
+      result.current.updateNote("doc", { title: "Renamed" });
+      result.current.setNoteFormat("doc", "verse");
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_MS);
+    });
+    unmount();
+
+    expect(store.putCalls).toEqual([]);
+    expect(store.disk.get("doc")?.title).toBe("River");
+  });
+});
