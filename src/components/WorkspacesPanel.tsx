@@ -30,6 +30,7 @@ import {
 } from "../workspace/recents";
 import { createManifest } from "../workspace/manifestWrite";
 import { BROWSER_ONLY_LABEL } from "../workspace/identity";
+import { displayName } from "../workspace/displayName";
 import { WORKSPACES_PANEL_ID } from "./WorkspaceButton";
 import "../styles/WorkspacesPanel.css";
 
@@ -230,28 +231,37 @@ export const WorkspacesPanel = ({
     const granted = await requestAccess(entry.handle);
     if (granted === "unavailable") {
       setStatuses((prev) => ({ ...prev, [entry.entryId]: "unavailable" }));
-      announce(`${entry.name} is not available. ${STATUS_TEXT.unavailable}`);
+      announce(
+        `${displayName(entry.name)} is not available. ${STATUS_TEXT.unavailable}`,
+      );
       return;
     }
-    const outcome = await requestSwitch({ entryId: entry.entryId }, entry.name);
+    const outcome = await requestSwitch(
+      { entryId: entry.entryId },
+      displayName(entry.name),
+    );
     if (outcome === "failed") {
       const status = await recheck(entry);
-      announce(`${entry.name} is not available. ${STATUS_TEXT[status]}`);
+      announce(
+        `${displayName(entry.name)} is not available. ${STATUS_TEXT[status]}`,
+      );
       return;
     }
-    settle(outcome, entry.name);
+    settle(outcome, displayName(entry.name));
   };
 
   const reconnect = async (entry: LocationEntry) => {
     setError(null);
     const granted = await requestAccess(entry.handle);
     if (granted === "unavailable") {
-      announce(`${entry.name} is not available. ${STATUS_TEXT.unavailable}`);
+      announce(
+        `${displayName(entry.name)} is not available. ${STATUS_TEXT.unavailable}`,
+      );
       return;
     }
     // Refreshes the row only. Switching stays a separate choice (D4).
     const status = await recheck(entry);
-    announce(`${entry.name}: ${STATUS_TEXT[status]}`);
+    announce(`${displayName(entry.name)}: ${STATUS_TEXT[status]}`);
   };
 
   const startForget = async (entry: LocationEntry) => {
@@ -281,7 +291,7 @@ export const WorkspacesPanel = ({
     }
     setForgetting(null);
     focusAfterRef.current = next ? `row:${next.entryId}` : "open";
-    announce(`${entry.name} was removed from this browser.`);
+    announce(`${displayName(entry.name)} was removed from this browser.`);
   };
 
   const openFolder = async () => {
@@ -348,8 +358,8 @@ export const WorkspacesPanel = ({
     return (
       <li key={entry.entryId} className="workspaces__row">
         <div className="workspaces__row-main">
-          <span id={nameId} className="workspaces__row-name">
-            {entry.name}
+          <span id={nameId} className="workspaces__row-name" dir="auto">
+            {displayName(entry.name)}
           </span>
           {current && <span className="workspaces__badge">Current</span>}
           {pending && (
@@ -398,7 +408,7 @@ export const WorkspacesPanel = ({
                 data-focus={`row:${entry.entryId}`}
                 onClick={() => void switchToEntry(entry)}
               >
-                Switch to {entry.name}
+                Switch to <bdi>{displayName(entry.name)}</bdi>
               </button>
             )}
             {status !== "readwrite" && status !== "checking" && (
@@ -593,7 +603,7 @@ const ForgetConfirm = ({
         tabIndex={-1}
         data-focus="forget-heading"
       >
-        Forget {entry.name}?
+        Forget <bdi>{displayName(entry.name)}</bdi>?
       </h3>
       <p>
         Forgetting removes this location from this browser. Files are not
@@ -687,7 +697,7 @@ const CreateNotice = ({
             className="workspaces__button workspaces__button--primary"
             onClick={() => onSwitch(view.entry)}
           >
-            Switch to {view.entry.name}
+            Switch to <bdi>{displayName(view.entry.name)}</bdi>
           </button>
         )}
         {view.kind === "workspace" && (
@@ -829,7 +839,8 @@ export const IdentityDialog = ({
         {confirming ? (
           <>
             <h2 id={titleId} className="switch-dialog__title">
-              Move {entry.name} to {picked.name}?
+              Move <bdi>{displayName(entry.name)}</bdi> to{" "}
+              <bdi>{picked.name}</bdi>?
             </h2>
             <div id={bodyId} className="switch-dialog__body">
               <p>
@@ -870,7 +881,10 @@ export const IdentityDialog = ({
             <div id={bodyId} className="switch-dialog__body">
               <p>
                 <strong>{picked.name}</strong> has the same workspace ID as{" "}
-                <strong>{entry.name}</strong>. {PRIOR_TEXT[prior]}
+                <strong>
+                  <bdi>{displayName(entry.name)}</bdi>
+                </strong>
+                . {PRIOR_TEXT[prior]}
               </p>
             </div>
             <p className="switch-dialog__footer">

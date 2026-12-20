@@ -1,4 +1,5 @@
 // Contract: specs/roadmap-architecture/notes-01-workspace-adoption.md
+// Contract: specs/roadmap-architecture/notes-03-workspace-identity.md (D3)
 import {
   errorMessage,
   errorName,
@@ -70,7 +71,8 @@ export const parseManifest = (text: string): ManifestStatus => {
   }
   for (const key of ["workspaceId", "name", "createdAt"] as const) {
     const value = parsed[key];
-    if (typeof value !== "string" || value === "") {
+    // Notes 03 D3: a blank name is a choice, shown as "Untitled workspace".
+    if (typeof value !== "string" || (value === "" && key !== "name")) {
       return {
         kind: "malformed",
         detail: `workspace.json has no usable ${key}.`,

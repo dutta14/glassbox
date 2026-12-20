@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import type { UnavailableReason } from "../hooks/useStorageBackend";
 import { BROWSER_ONLY_LABEL } from "../workspace/identity";
+import { displayName } from "../workspace/displayName";
 import "../styles/WorkspaceGate.css";
 
 interface FolderUnavailableProps {
@@ -19,7 +20,8 @@ const copyFor = (
   reason: UnavailableReason,
   name: string | null,
 ): { title: string; body: string } => {
-  const folder = name === null ? "your folder" : `"${name}"`;
+  // The name can be a workspace's, which may be blank (notes-03 D2).
+  const folder = name === null ? "your folder" : `"${displayName(name)}"`;
   switch (reason) {
     case "needs-reconnect":
       return {

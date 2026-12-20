@@ -42,6 +42,7 @@ import { useWorkspaceSwitch } from "./hooks/useWorkspaceSwitch";
 import type { WorkspaceDb } from "./storage/workspaceDb";
 import { WorkspaceButton } from "./components/WorkspaceButton";
 import { READ_ONLY_REASON } from "./workspace/readOnly";
+import { displayName } from "./workspace/displayName";
 import { useTheme } from "./hooks/useTheme";
 import {
   ProvenanceContext,
@@ -287,7 +288,9 @@ const App = () => {
   const overlays = (
     <>
       <p className="sr-only" role="status" aria-live="polite">
-        {pendingSwitch ? `Opening ${pendingSwitch.name}…` : switchStatus}
+        {pendingSwitch
+          ? `Opening ${displayName(pendingSwitch.name)}…`
+          : switchStatus}
       </p>
       {identityQuestion && (
         <Suspense fallback={null}>
@@ -1858,6 +1861,26 @@ export const AppReady = ({
                 theme={theme}
                 onToggleTheme={toggleTheme}
                 loadReport={loadReport}
+                workspaceName={backend ? workspaceLabel : null}
+                workspaceTagline={backend?.workspaceTagline ?? null}
+                identity={
+                  backend
+                    ? {
+                        kind:
+                          storeKind === "folder" ? "folder" : "browser-only",
+                        target: backend.identityTarget(),
+                        pending: backend.pendingSwitch
+                          ? displayName(backend.pendingSwitch.name)
+                          : null,
+                        access,
+                        readOnlyReason: READ_ONLY_REASON,
+                        workspaceName: workspaceLabel ?? BROWSER_ONLY_LABEL,
+                        onSaved: backend.applyIdentity,
+                        onAccessLost: backend.reportAccessLost,
+                        onReconnect: () => void regain(),
+                      }
+                    : undefined
+                }
                 workspaceButton={
                   backend ? (
                     <WorkspaceButton
@@ -1940,6 +1963,7 @@ export const AppReady = ({
                   <Suspense fallback={null}>
                     <RecoveryDrafts
                       workspaceId={scope.workspaceId}
+                      workspaceName={workspaceLabel ?? undefined}
                       db={draftsDb}
                       notes={notes}
                       readOnlyReasonId={readOnlyReasonId}

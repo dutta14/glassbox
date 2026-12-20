@@ -190,6 +190,25 @@
           "gzipBytes": 150134
         }
       ]
+    },
+    {
+      "date": "2026-12-20T19:51:33.982Z",
+      "commit": "b864cb1",
+      "node": "v22.21.0",
+      "justification": "Notes 03 (#31): workspace identity; masthead + display rule",
+      "jsGzipBytes": 151044,
+      "cssGzipBytes": 15869,
+      "totalGzipBytes": 166913,
+      "files": [
+        {
+          "path": "assets/index-BBXt-Rlo.js",
+          "gzipBytes": 151044
+        },
+        {
+          "path": "assets/index-B_wXnJpS.css",
+          "gzipBytes": 15869
+        }
+      ]
     }
   ]
 }

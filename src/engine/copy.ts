@@ -188,8 +188,9 @@ export const COPY = {
   railTabsLabel: "Library",
   railTabPosts: "Posts",
   railTabCollections: "Collections",
-  /* Under the masthead. The spec makes it optional and user-editable; until
-     there is somewhere to edit it, it is this line. */
+  /* Under the masthead, only where no workspace backend exists (unit tests,
+     the legacy path). An open workspace shows its own tagline, or no line
+     at all (notes-03 D10). */
   railTagline: "Notes, mostly unfinished.",
   /* Inline search in the rail. The quoted word is the reader's own, so the
      message names what was searched without naming posts or collections. */

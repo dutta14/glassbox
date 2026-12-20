@@ -17,6 +17,8 @@ import { useScrollFades } from "../hooks/useScrollFades";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { SettingsModal } from "./SettingsModal";
+import { MastheadTagline } from "./WorkspaceButton";
+import type { WorkspaceIdentityProps } from "./WorkspaceIdentityForm";
 import type { LoadReport } from "../storage/types";
 import {
   attentionAnnouncement,
@@ -178,6 +180,12 @@ interface NotesRailProps {
   loadReport?: LoadReport | null;
   /** The masthead's workspace control (notes-02 D12). */
   workspaceButton?: ReactNode;
+  /** The open workspace's display name, for the collapsed "Open sidebar" button (notes-03 D10). */
+  workspaceName?: string | null;
+  /** The open workspace's tagline; null renders no line at all (notes-03 D10). */
+  workspaceTagline?: string | null;
+  /** The Settings identity editor (notes-03 D8). */
+  identity?: WorkspaceIdentityProps;
   /**
    * Set while the workspace cannot be changed. Every disabled control points
    * at this one notice for its reason (notes-02 D4).
@@ -227,6 +235,9 @@ export const NotesRail = ({
   onToggleTheme,
   loadReport = null,
   workspaceButton = null,
+  workspaceName = null,
+  workspaceTagline = null,
+  identity,
   readOnly = null,
 }: NotesRailProps) => {
   const lockedId = readOnly?.id ?? null;
@@ -568,7 +579,9 @@ export const NotesRail = ({
             type="button"
             className="notes-rail__open"
             onClick={openMenu}
-            aria-label="Open sidebar"
+            aria-label={
+              workspaceName ? `Open sidebar, ${workspaceName}` : "Open sidebar"
+            }
             aria-expanded={false}
           >
             <svg
@@ -590,10 +603,22 @@ export const NotesRail = ({
 
         {railShown && (
           <>
-            <div className="notes-rail__mast">
+            <div
+              className={
+                workspaceButton
+                  ? "notes-rail__mast notes-rail__mast--workspace"
+                  : "notes-rail__mast"
+              }
+            >
+              {/* With a workspace open, the workspace is the masthead (notes-03 D10). */}
               <div className="notes-rail__identity">
-                <div className="notes-rail__brand">Glassbox</div>
+                {!workspaceButton && (
+                  <div className="notes-rail__brand">Glassbox</div>
+                )}
                 {workspaceButton}
+                {workspaceButton && (
+                  <MastheadTagline tagline={workspaceTagline} />
+                )}
               </div>
               <button
                 ref={closeButtonRef}
@@ -628,7 +653,9 @@ export const NotesRail = ({
                 </svg>
               </button>
             </div>
-            <p className="notes-rail__tagline">{COPY.railTagline}</p>
+            {!workspaceButton && (
+              <p className="notes-rail__tagline">{COPY.railTagline}</p>
+            )}
             {readOnly && (
               <div className="notes-rail__readonly">
                 <p id={readOnly.id}>{readOnly.text}</p>
@@ -1018,6 +1045,7 @@ export const NotesRail = ({
           onDisconnectFolder={onDisconnectFolder}
           onToggleTheme={onToggleTheme}
           onClose={() => setSettingsOpen(false)}
+          identity={identity}
         />
 
         {problemsOpen && (

@@ -85,6 +85,30 @@ describe("locationHint", () => {
     expect(locationHint(b, all)).toMatch(/^ID ffee · Added /);
     expect(locationHint(c, all)).toBe('Folder "reading-room"');
   });
+
+  it("treats two blank names as the same display name and shows their folders", () => {
+    const a = locationFor(createMemoryFs("archive-2027").root, {
+      name: "",
+      workspaceId: "a1b2c3d4-0000",
+    });
+    const b = locationFor(createMemoryFs("archive-2028").root, {
+      name: "   ",
+      workspaceId: "ffee9988-0000",
+    });
+    expect(locationHint(a, [a, b])).toMatch(
+      /^Folder "archive-2027" · ID a1b2 · Added /,
+    );
+    expect(locationHint(b, [a, b])).toMatch(
+      /^Folder "archive-2028" · ID ffee · Added /,
+    );
+  });
+
+  it("names the folder of a renamed workspace", () => {
+    const a = locationFor(createMemoryFs("archive-2027").root, {
+      name: "Small observations",
+    });
+    expect(locationHint(a, [a])).toBe('Folder "archive-2027"');
+  });
 });
 
 describe("sortLocations", () => {
@@ -99,6 +123,17 @@ describe("sortLocations", () => {
     expect(
       sortLocations([old, current, recent], current.entryId).map((e) => e.name),
     ).toEqual(["current", "recent", "old"]);
+  });
+
+  it("orders never-opened locations by display name, with a blank name as Untitled workspace", () => {
+    const blank = locationFor(createMemoryFs("z-folder").root, { name: "" });
+    const v = locationFor(createMemoryFs("a-folder").root, { name: "Velvet" });
+    const a = locationFor(createMemoryFs("m-folder").root, { name: "Atlas" });
+    expect(sortLocations([v, blank, a], null).map((e) => e.name)).toEqual([
+      "Atlas",
+      "",
+      "Velvet",
+    ]);
   });
 });
 

@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { NotesRail } from "./NotesRail";
+import { WorkspaceButton } from "./WorkspaceButton";
 import { COPY } from "../engine/copy";
 import type { Note } from "../types";
 
@@ -195,5 +196,69 @@ describe("NotesRail collapse", () => {
     ).toBeTruthy();
     expect(links!.textContent).toContain("New");
     expect(links!.textContent).toContain("Search");
+  });
+});
+
+// Contract: specs/roadmap-architecture/notes-03-workspace-identity.md (D10)
+describe("NotesRail masthead with a workspace open", () => {
+  const workspaceButton = (name: string) => (
+    <WorkspaceButton name={name} expanded={false} onOpen={vi.fn()} />
+  );
+
+  it("makes the workspace the masthead, with no wordmark or fixed tagline", () => {
+    renderRail({
+      workspaceButton: workspaceButton("Field notebook"),
+      workspaceName: "Field notebook",
+      workspaceTagline: "Small observations",
+    });
+
+    const masthead = screen.getByRole("button", {
+      name: "Workspaces, Field notebook open",
+    });
+    expect(masthead.closest(".notes-rail__identity")?.firstElementChild).toBe(
+      masthead,
+    );
+    expect(screen.queryByText("Glassbox")).not.toBeInTheDocument();
+    expect(screen.queryByText(COPY.railTagline)).not.toBeInTheDocument();
+    expect(screen.getByText("Small observations")).toHaveAttribute(
+      "dir",
+      "auto",
+    );
+  });
+
+  it("renders no tagline line at all when the workspace has none", () => {
+    renderRail({
+      workspaceButton: workspaceButton("Field notebook"),
+      workspaceName: "Field notebook",
+      workspaceTagline: null,
+    });
+
+    expect(document.querySelector(".notes-rail__tagline")).toBeNull();
+  });
+
+  it("names the workspace on the collapsed Open sidebar button, without visible text", async () => {
+    const user = userEvent.setup();
+    renderRail({
+      workspaceButton: workspaceButton("Field notebook"),
+      workspaceName: "Field notebook",
+    });
+
+    await user.click(collapseButton());
+
+    const open = screen.getByRole("button", {
+      name: "Open sidebar, Field notebook",
+    });
+    expect(open.textContent).toBe("");
+  });
+
+  it("renders a hostile name as text", () => {
+    const name = '<img src=x onerror="alert(1)">\u202e';
+    renderRail({ workspaceButton: workspaceButton(name), workspaceName: name });
+
+    expect(document.querySelector("img")).toBeNull();
+    expect(screen.getByText(name, { normalizer: (s) => s })).toHaveAttribute(
+      "dir",
+      "auto",
+    );
   });
 });

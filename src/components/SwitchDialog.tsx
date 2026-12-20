@@ -59,7 +59,9 @@ export const SwitchDialog = ({
         aria-describedby={bodyId}
         className="switch-dialog"
       >
-        <p className="workspaces__eyebrow">Before opening {state.targetName}</p>
+        <p className="workspaces__eyebrow">
+          Before opening <bdi>{state.targetName}</bdi>
+        </p>
         <h2 id={titleId} className="switch-dialog__title">
           {plural
             ? "Keep these drafts in their notebook."
@@ -73,7 +75,10 @@ export const SwitchDialog = ({
               <strong>{first?.title.trim() || COPY.untitled}</strong>
             )}{" "}
             {plural ? "have" : "has"} unsaved changes in{" "}
-            <strong>{state.workspaceName}</strong>.
+            <strong>
+              <bdi>{state.workspaceName}</bdi>
+            </strong>
+            .
           </p>
           <p>
             Save and switch waits for {where} to confirm the save. Keep draft
@@ -123,9 +128,9 @@ export const SwitchDialog = ({
           </button>
         </div>
         <p className="switch-dialog__footer">
-          Still active: {state.workspaceName}. Its search, Ask and pending
-          writes keep their original scope. A failed save keeps this workspace
-          open.
+          Still active: <bdi>{state.workspaceName}</bdi>. Its search, Ask and
+          pending writes keep their original scope. A failed save keeps this
+          workspace open.
         </p>
       </div>
     </div>,

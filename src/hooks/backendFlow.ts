@@ -1,5 +1,6 @@
 // Contract: specs/roadmap-architecture/notes-01-workspace-adoption.md
 // Contract: specs/roadmap-architecture/notes-02-switch-workspaces.md (D3, D4, D6, D13)
+// Contract: specs/roadmap-architecture/notes-03-workspace-identity.md (D2)
 /* Everything between "this folder was chosen" and "this workspace is open":
    reading the folder, choosing the next screen and remembering the location.
    It loads the first time a folder is opened, so a writer who never opens one
@@ -9,6 +10,7 @@ import { inspectFolder, type Inspection } from "../workspace/flow";
 import { hasIdentityJournal, readManifest } from "../workspace/manifest";
 import { folderIsGone, queryAccess } from "../workspace/access";
 import { classifyOpen } from "../workspace/recents";
+import { identityOf, type StoredIdentity } from "../workspace/displayName";
 import {
   openedLocation,
   type LocationEntry,
@@ -42,7 +44,7 @@ export interface FlowKit {
     workspaceId: string,
     handle: FileSystemDirectoryHandle,
     entryId: string,
-    name: string,
+    identity: StoredIdentity,
     readOnly: boolean,
   ) => void;
   refreshLocations: () => Promise<void>;
@@ -72,16 +74,17 @@ const commitFolder = async (
   kit: FlowKit,
   resolving: Resolving,
   workspaceId: string,
-  name: string,
+  identity: StoredIdentity,
 ): Promise<void> => {
   const { handle, access: granted } = resolving;
+  const { name } = identity;
   const entryId = resolving.entryId ?? crypto.randomUUID();
   kit.handle.current = handle;
   kit.entryId.current = entryId;
   kit.setFolderName(handle.name);
   kit.setFolderState("connected");
   kit.setConnectError(null);
-  kit.activate(workspaceId, handle, entryId, name, granted === "read");
+  kit.activate(workspaceId, handle, entryId, identity, granted === "read");
   const db = await kit.db();
   if (db === null) {
     kit.setRemembers(false);
@@ -129,7 +132,7 @@ export const present = async (
         kit,
         resolving,
         result.manifest.workspaceId,
-        result.manifest.name || handle.name,
+        identityOf(result.manifest),
       );
       return "committed";
     case "review":
@@ -265,16 +268,17 @@ export const openAdopted = async (
 ): Promise<void> => {
   const resolving = kit.resolving.current;
   const manifest = await readManifest(root);
-  const name =
-    manifest.kind === "ok" && manifest.manifest.name
-      ? manifest.manifest.name
-      : root.name;
+  // Adoption has just written the manifest; the folder name stands in only if it cannot be read back.
+  const identity: StoredIdentity =
+    manifest.kind === "ok"
+      ? identityOf(manifest.manifest)
+      : { name: root.name, tagline: undefined };
   await commitFolder(
     kit,
     resolving !== null && resolving.handle === root
       ? resolving
       : { handle: root, entryId: null, access: "readwrite" },
     workspaceId,
-    name,
+    identity,
   );
 };

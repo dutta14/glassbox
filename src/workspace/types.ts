@@ -5,8 +5,11 @@ export const WORKSPACE_SCHEMA = 1;
 export interface WorkspaceManifest {
   schema: 1;
   workspaceId: string;
+  /** May be "" (Notes 03 D3); shown through displayName. */
   name: string;
   createdAt: string;
+  /** Optional and never validated on read: a hand edit must not make a workspace unopenable (Notes 03 D3). */
+  tagline?: unknown;
   /** Unknown keys are kept on rewrite. */
   [unknown: string]: unknown;
 }

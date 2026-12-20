@@ -44,10 +44,34 @@ describe("readManifest", () => {
     ["no schema", JSON.stringify({ workspaceId: "a" })],
     ["no workspace id", JSON.stringify({ ...valid, workspaceId: "" })],
     ["a non-string name", JSON.stringify({ ...valid, name: 4 })],
+    ["missing its name", JSON.stringify({ ...valid, name: undefined })],
   ])("reports a manifest that is %s as malformed", async (_label, text) => {
     const fs = createMemoryFs();
     fs.seed(MANIFEST, text);
     expect((await readManifest(fs.root)).kind).toBe("malformed");
+  });
+
+  it("opens a manifest whose name is blank (Notes 03 D3)", async () => {
+    const fs = createMemoryFs();
+    fs.seed(MANIFEST, JSON.stringify({ ...valid, name: "" }));
+    expect(await readManifest(fs.root)).toEqual({
+      kind: "ok",
+      manifest: { ...valid, name: "" },
+    });
+    expect(fs.mutations).toEqual([]);
+  });
+
+  it.each([
+    ["a number", 7],
+    ["an object", { text: "x" }],
+    ["null", null],
+  ])("opens a manifest whose tagline is %s", async (_label, tagline) => {
+    const fs = createMemoryFs();
+    fs.seed(MANIFEST, JSON.stringify({ ...valid, tagline }));
+    expect(await readManifest(fs.root)).toEqual({
+      kind: "ok",
+      manifest: { ...valid, tagline },
+    });
   });
 
   it("reports a newer or unknown schema as unsupported with the schema", async () => {

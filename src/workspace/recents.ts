@@ -1,8 +1,10 @@
 // Contract: specs/roadmap-architecture/notes-02-switch-workspaces.md (D2, D3, D4, D12)
 // Contract: specs/roadmap-architecture/editor-03-document-index.md (D9)
+// Contract: specs/roadmap-architecture/notes-03-workspace-identity.md (D2, D10)
 import type { LocationEntry, WorkspaceDb } from "../storage/workspaceDb";
 import { hasIdentityJournal, readManifest } from "./manifest";
 import { isNotFound } from "./types";
+import { displayName } from "./displayName";
 import { deleteDocumentIndex } from "../docindex/feed";
 import { folderIsGone, queryAccess, type Access } from "./access";
 
@@ -71,7 +73,9 @@ export const sortLocations = (
     if (a.entryId === currentId) return -1;
     if (b.entryId === currentId) return 1;
     const byOpened = (b.lastOpenedAt ?? "").localeCompare(a.lastOpenedAt ?? "");
-    return byOpened !== 0 ? byOpened : a.name.localeCompare(b.name);
+    return byOpened !== 0
+      ? byOpened
+      : displayName(a.name).localeCompare(displayName(b.name));
   });
 
 const formatDate = (iso: string): string => {
@@ -91,10 +95,11 @@ export const locationHint = (
   all: readonly LocationEntry[],
 ): string => {
   const parts: string[] = [];
-  if (entry.folderName !== entry.name)
-    parts.push(`Folder "${entry.folderName}"`);
+  const name = displayName(entry.name);
+  if (entry.folderName !== name) parts.push(`Folder "${entry.folderName}"`);
   const sameName = all.some(
-    (other) => other.entryId !== entry.entryId && other.name === entry.name,
+    (other) =>
+      other.entryId !== entry.entryId && displayName(other.name) === name,
   );
   if (sameName) {
     if (entry.workspaceId !== null)

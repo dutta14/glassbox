@@ -59,26 +59,29 @@
   min-width: 0;
 }
 
+/* With a workspace open, its name is the masthead (notes-03 D10): the
+   wordmark's serif, a little smaller so a long name has room for two lines. */
 .notes-rail__workspace {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   max-width: 100%;
-  min-height: 32px;
+  min-height: 44px;
   margin-left: calc(var(--space-2) * -1);
   padding: var(--space-1) var(--space-2);
   border: 0;
   border-radius: var(--radius);
   background: transparent;
-  color: var(--color-text-secondary);
-  font: var(--fw-medium) var(--fs-sm) var(--font-ui);
+  color: var(--color-text);
+  font: 400 26px / 1.15 var(--font-serif);
+  letter-spacing: 0.005em;
+  text-align: start;
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out);
 }
 
 .notes-rail__workspace:hover {
   background: var(--color-surface-hover);
-  color: var(--color-text);
 }
 
 .notes-rail__workspace:focus-visible {
@@ -86,14 +89,50 @@
   box-shadow: var(--shadow-focus);
 }
 
+.notes-rail__workspace--static {
+  cursor: default;
+}
+
+.notes-rail__workspace--static:hover {
+  background: transparent;
+}
+
 .notes-rail__workspace-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 .notes-rail__workspace svg {
   flex: none;
+  color: var(--color-text-muted);
+}
+
+.notes-rail__mast--workspace {
+  margin-bottom: 14px;
+}
+
+.notes-rail__tagline--workspace {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+/* A phone-width drawer keeps its room for the switcher; the tagline is in
+   Settings (notes-03 D10). */
+@media (max-width: 479.98px) {
+  .notes-rail--drawer .notes-rail__tagline--workspace {
+    display: none;
+  }
 }
 
 .notes-rail__readonly {

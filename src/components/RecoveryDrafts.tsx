@@ -9,6 +9,8 @@ import "../styles/WorkspacesPanel.css";
 
 export interface RecoveryDraftsProps {
   workspaceId: string;
+  /** The open workspace's display name now, which a rename may have changed since the draft. */
+  workspaceName?: string;
   db: WorkspaceDb;
   notes: Note[];
   /** Set when the workspace is read-only: the id of the notice saying why. */
@@ -49,6 +51,7 @@ export const RecoveryDrafts = ({
   createNote,
   saveStatusFor,
   onEmpty,
+  workspaceName,
 }: RecoveryDraftsProps) => {
   const [drafts, setDrafts] = useState<RecoveryDraft[] | null>(null);
   // Draft note id -> the note whose save must land before the draft goes.
@@ -116,8 +119,9 @@ export const RecoveryDrafts = ({
           <div key={draft.noteId} className="recovery-drafts__item">
             <p>
               Recovery draft: <strong>{title}</strong>, kept{" "}
-              {formatWhen(draft.savedAt)} from {draft.workspaceName}. Based on
-              the version saved {formatWhen(draft.baseUpdatedAt)}
+              {formatWhen(draft.savedAt)} from{" "}
+              <bdi>{workspaceName ?? draft.workspaceName}</bdi>. Based on the
+              version saved {formatWhen(draft.baseUpdatedAt)}
               {draft.baseRevision
                 ? ` (revision ${draft.baseRevision.slice(0, 7)})`
                 : ""}
