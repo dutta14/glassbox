@@ -3,6 +3,7 @@ import { createIndex, route, type AuthorshipMap } from "./router";
 import { COPY } from "./copy";
 import type { Clock } from "./clock";
 import type { Note } from "../types";
+import { lookup, record, typed } from "./explore.fixtures";
 
 /* AI 03: the router's part in imports. Owner exclusion, undated imports,
    and authorship recorded but never used to filter. */
@@ -118,5 +119,42 @@ describe("authorship", () => {
     expect(
       (result.limitations ?? []).some((l) => l.includes("doesn't verify")),
     ).toBe(false);
+  });
+});
+
+describe("typed dates in Ask (AI 04 D2)", () => {
+  /* Disclosed behaviour change: an import whose only date is a publication
+     date has no Source created date, so a created range leaves it out. */
+  const imported = note("pub", "imported essay about kites", {
+    createdAt: "2019-04-02T12:00:00.000Z",
+    updatedAt: "2026-01-10T12:00:00.000Z",
+  });
+  const records = lookup(
+    record("pub", "2026-01-10T12:00:00.000Z", [
+      typed("published", "2019-04-02T12:00:00.000Z", "day"),
+    ]),
+  );
+
+  it("leaves a published-only import out of a created range", () => {
+    const result = route(
+      "what did I write in 2019",
+      [imported],
+      createIndex([imported]),
+      utc,
+      undefined,
+      undefined,
+      records,
+    );
+    expect(result.text).not.toContain("Note pub");
+  });
+
+  it("still lists it without import records, by its stored date", () => {
+    const result = route(
+      "what did I write in 2019",
+      [imported],
+      createIndex([imported]),
+      utc,
+    );
+    expect(result.text).toContain("Note pub");
   });
 });

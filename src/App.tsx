@@ -17,7 +17,14 @@ import {
   useNavigate,
   useParams,
 } from "react-router-dom";
-import type { Answer, Book, Note, NoteFormat, StoryMark } from "./types";
+import type {
+  Answer,
+  Book,
+  ExploreScope,
+  Note,
+  NoteFormat,
+  StoryMark,
+} from "./types";
 import { useNotes, type SaveStatus } from "./hooks/useNotes";
 import { useConversations } from "./hooks/useConversations";
 import { useBooks } from "./hooks/useBooks";
@@ -44,6 +51,8 @@ import type { ProvenanceStore } from "./provenance/store";
 import { createIndex, execute, route } from "./engine/router";
 import { systemClock } from "./engine/clock";
 import { commandRequest, type RequestScope } from "./engine/request";
+import { explorePath } from "./engine/exploreUrl";
+import type { ExploreReturnState } from "./components/explore/ExploreReturn";
 import type { TfIdfIndex } from "./engine/tfidf";
 import {
   notePath,
@@ -108,6 +117,16 @@ const RecoveryDrafts = lazy(() =>
     default: m.RecoveryDrafts,
   })),
 );
+/* AI 04: Explore and its way back are only needed once someone goes there. */
+const ExplorePage = lazy(() => import("./components/explore/ExplorePage"));
+const ExploreReturn = lazy(() => import("./components/explore/ExploreReturn"));
+
+const exploreReturnOf = (state: unknown): ExploreReturnState | null =>
+  typeof state === "object" &&
+  state !== null &&
+  typeof (state as { exploreReturn?: unknown }).exploreReturn === "string"
+    ? (state as ExploreReturnState)
+    : null;
 
 export const ACCESS_LOST_TEXT =
   "Folder access is unavailable. Reconnect to continue.";
@@ -680,8 +699,10 @@ export const AppReady = ({
   // chat draft, and reviving that effect would send every empty draft into a
   // note instead.
   const noteMatch = useMatch("/note/:id");
-  const { pathname, search } = useLocation();
+  const location = useLocation();
+  const { pathname, search } = location;
   const editing = isEditSearch(search);
+  const exploreReturn = exploreReturnOf(location.state);
   const bookMatch = useMatch("/book/:id");
   const selectedNoteId = noteMatch?.params.id ?? null;
 
@@ -906,7 +927,8 @@ export const AppReady = ({
     searchQuery !== null &&
     !editing &&
     selectedBookId === null &&
-    pathname !== "/books";
+    pathname !== "/books" &&
+    pathname !== "/explore";
 
   /* The post being written as new. Nothing is on disk for it until the first
      keystroke, and if it is still empty when the reader leaves it, it goes.
@@ -1158,6 +1180,23 @@ export const AppReady = ({
       navigate(noteEditPath(id));
     },
     [navigate],
+  );
+
+  const handleOpenExploreNote = useCallback(
+    (id: string, offset: number, state: ExploreReturnState) => {
+      setPendingScrollOffset(offset);
+      navigate(noteEditPath(id), { state });
+    },
+    [navigate],
+  );
+
+  const handleExplore = useCallback(
+    (exploreScope: ExploreScope) => {
+      navigate(explorePath(exploreScope), {
+        state: { from: `${pathname}${search}` },
+      });
+    },
+    [navigate, pathname, search],
   );
 
   const handleJumpToNote = useCallback(
@@ -1480,6 +1519,7 @@ export const AppReady = ({
         systemClock(),
         askScope,
         provenance.authorship,
+        provenanceView.recordFor,
       );
       appendAnswer(text, answer);
     },
@@ -1492,6 +1532,7 @@ export const AppReady = ({
       guard,
       provenance.authorship,
       provenance.status,
+      provenanceView.recordFor,
     ],
   );
 
@@ -1529,6 +1570,7 @@ export const AppReady = ({
       onHelp={handleHelp}
       onJumpToNote={handleJumpToNote}
       onExamplePrompt={handleExamplePrompt}
+      onExplore={handleExplore}
       isFirstAssistantMessage={isFirstAssistantMessage}
     />
   );
@@ -1741,6 +1783,11 @@ export const AppReady = ({
                   );
                 })}
 
+                {exploreReturn && (
+                  <Suspense fallback={null}>
+                    <ExploreReturn state={exploreReturn} />
+                  </Suspense>
+                )}
                 <div className="stage__panels">
                   {showSearchFeed ? (
                     <NoteFeed
@@ -1839,6 +1886,22 @@ export const AppReady = ({
                             }}
                             onCreate={handleCreateBook}
                           />
+                        }
+                      />
+                      <Route
+                        path="/explore"
+                        element={
+                          <Suspense fallback={<p role="status">Loading…</p>}>
+                            <ExplorePage
+                              notes={notes}
+                              books={books}
+                              getIndex={getIndex}
+                              records={provenanceView.recordFor}
+                              authorship={provenance.authorship}
+                              ready={provenance.status !== "loading"}
+                              onOpenNote={handleOpenExploreNote}
+                            />
+                          </Suspense>
                         }
                       />
                       <Route path="*" element={<Navigate to="/" replace />} />

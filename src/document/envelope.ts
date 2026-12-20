@@ -4,6 +4,8 @@ import type { Note, NoteFormat } from "../types";
 import { parseNote } from "../storage/markdown";
 import { parseTags } from "../storage/notes";
 import { fingerprint } from "../provenance/evidence";
+import { DATE_KEYS } from "../provenance/dateKeys";
+import type { TypedDate } from "../provenance/types";
 import {
   parseLooseFrontMatter,
   type FrontMatterValue,
@@ -57,6 +59,8 @@ export interface DocumentEnvelope {
 export interface DocumentMeta {
   tags: string[];
   createdAt: string | null;
+  /** Every readable typed date in the front matter (AI 04 D2). */
+  sourceDates?: TypedDate[];
   format?: NoteFormat;
   authorship: "owner" | "other" | null;
   /** The note a strict Glassbox file holds, exactly as parseNote reads it. */
@@ -224,6 +228,30 @@ const split = (text: string): Split => {
 
 const SOURCE_DATE_KEYS = ["createdat", "published", "date", "created"];
 
+/* `createdAt` is Glassbox's own key and means created; the rest follow the
+   importer's table. */
+const TYPED_DATE_KEYS = [
+  { key: "createdat", type: "created" as const },
+  ...DATE_KEYS,
+];
+
+const typedDates = (fields: Record<string, FrontMatterValue>): TypedDate[] => {
+  const found: TypedDate[] = [];
+  for (const { key, type } of TYPED_DATE_KEYS) {
+    const value = fields[key];
+    if (typeof value !== "string") continue;
+    const parsed = parseDate(value);
+    if (parsed === null) continue;
+    found.push({
+      value: parsed,
+      type,
+      origin: "source metadata",
+      precision: DAY.test(value.trim()) ? "day" : "instant",
+    });
+  }
+  return found;
+};
+
 /**
  * Pure. `text` is the decoded file without its BOM. Never throws: a file that
  * decoded is always a document.
@@ -330,6 +358,7 @@ export const readEnvelope = (
   );
   const format = fields.format;
   const id = fields.id;
+  const sourceDates = typedDates(fields);
 
   return {
     ...base,
@@ -346,6 +375,7 @@ export const readEnvelope = (
     meta: {
       tags,
       createdAt,
+      ...(sourceDates.length > 0 ? { sourceDates } : {}),
       ...(format === "verse" || format === "prose" ? { format } : {}),
       authorship,
       legacy: null,
@@ -375,6 +405,9 @@ export const noteFromEnvelope = (
     newline: envelope.newline,
     declaredAuthorship: envelope.meta.authorship,
     text: envelope.text,
+    ...(envelope.meta.sourceDates
+      ? { sourceDates: envelope.meta.sourceDates }
+      : {}),
   };
   const legacy = envelope.meta.legacy;
   if (legacy) {

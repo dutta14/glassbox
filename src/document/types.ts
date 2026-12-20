@@ -1,4 +1,5 @@
 // Contract: specs/roadmap-architecture/notes-04-ordinary-markdown.md (D1, D2, D6)
+import type { TypedDate } from "../provenance/types";
 
 export type DiagnosticCode =
   | "front-matter-unclosed"
@@ -39,6 +40,11 @@ export interface DocumentSource {
   declaredAuthorship: "owner" | "other" | null;
   /** The complete decoded original, front matter included, for "Show source". */
   text: string;
+  /**
+   * Every readable typed date the front matter declared (AI 04 D2), whatever
+   * became createdAt. Absent for a Glassbox file. Never written back.
+   */
+  sourceDates?: TypedDate[];
 }
 
 /** A file that could not be loaded at all (D6). */

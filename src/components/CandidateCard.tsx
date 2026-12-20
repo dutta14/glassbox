@@ -1,4 +1,4 @@
-import { useContext, useId } from "react";
+import { useContext, useId, type ReactNode } from "react";
 import type { CandidateDecision } from "../types";
 import { COPY } from "../engine/copy";
 import { excerptOf } from "../engine/select";
@@ -16,6 +16,12 @@ interface CandidateCardProps {
   onOpen: () => void;
   /** Present only where a reader may narrow by this passage's meaning. */
   onSearchMeaning?: (terms: string[]) => void;
+  /** Replaces the formatted date after the title, as Explore states it. */
+  dateText?: string;
+  /** Lines shown under the quote, before the actions. */
+  children?: ReactNode;
+  /** Marks the Open button so a returning page can find it again. */
+  openKey?: string;
 }
 
 const formatDate = (iso?: string): string => {
@@ -40,11 +46,14 @@ export const CandidateCard = ({
   full = false,
   onOpen,
   onSearchMeaning,
+  dateText,
+  children,
+  openKey,
 }: CandidateCardProps) => {
   const titleId = useId();
   const { chunk } = decision;
   const title = chunk.noteTitle.trim() || COPY.untitled;
-  const date = formatDate(dateIso);
+  const date = dateText ?? formatDate(dateIso);
   const excerpt = full
     ? { text: chunk.text, before: false, after: false }
     : excerptOf(chunk.text, chunk.matchedTerms);
@@ -90,6 +99,7 @@ export const CandidateCard = ({
         </blockquote>
       )}
       {notice && <p className="cand-card__evidence">{notice}</p>}
+      {children}
       <div className="cand-card__actions">
         {evidence !== "deleted" && (
           <button
@@ -98,6 +108,7 @@ export const CandidateCard = ({
             onClick={onOpen}
             disabled={!noteExists}
             aria-describedby={titleId}
+            data-open-key={openKey}
           >
             {evidence === "changed" ? COPY.openCurrentVersion : COPY.openSource}
           </button>

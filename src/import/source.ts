@@ -3,6 +3,7 @@ import { parseNote } from "../storage/markdown";
 import { parseTags } from "../storage/notes";
 import { sha256Hex } from "../workspace/checksum";
 import type { TypedDate } from "../provenance/types";
+import { DATE_KEYS } from "../provenance/dateKeys";
 import {
   parseLooseFrontMatter,
   type FrontMatterField,
@@ -47,13 +48,6 @@ export const parseSourceDate = (
     : { value: new Date(t).toISOString(), precision: "instant" };
 };
 
-const DATE_KEYS: readonly { key: string; type: TypedDate["type"] }[] = [
-  { key: "published", type: "published" },
-  { key: "date", type: "published" },
-  { key: "created", type: "created" },
-  { key: "updated", type: "modified" },
-  { key: "modified", type: "modified" },
-];
 /** Only these may be the source date, in this order. Modified never is. */
 const SOURCE_DATE_KEYS = ["published", "date", "created"];
 

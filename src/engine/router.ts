@@ -1,5 +1,6 @@
 import type {
   Answer,
+  Book,
   CandidateDecision,
   DateProblem,
   IntentName,
@@ -17,8 +18,11 @@ import {
   describeInterval,
   interpret,
   type RequestScope,
+  type RequestVocabulary,
 } from "./request";
 import { decide, eligibleByNote, excerptOf, GATE, POOL_SIZE } from "./select";
+import { basisTimeOf, type RecordLookup } from "./dates";
+import { exploreOffer } from "./exploreOffer";
 import { EXCLUDED_TAGS } from "../provenance/evidence";
 import type { AuthorshipInfo } from "../provenance/types";
 
@@ -41,23 +45,35 @@ const formatDate = (iso: string): string => {
     : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 };
 
+const systemZone = (): string =>
+  Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 /**
  * The date a note is measured by, or null when it is missing or unreadable.
  * A note whose source never said when it was written has no creation date to
- * measure, even though createdAt holds its import time.
+ * measure, even though createdAt holds its import time; neither does an
+ * import whose only date is a publication date (AI 04 D2).
  */
-const basisTime = (note: Note): number | null => {
-  if (DATE_BASIS === "created" && note.dateUnknown) return null;
-  const t = new Date(
-    DATE_BASIS === "created" ? note.createdAt : note.updatedAt,
-  ).getTime();
-  return Number.isNaN(t) ? null : t;
-};
+const basisTime = (
+  note: Note,
+  request: StructuredRequest,
+  records?: RecordLookup,
+): number | null =>
+  basisTimeOf(
+    note,
+    request.date?.basis ?? DATE_BASIS,
+    request.date?.timeZone ?? systemZone(),
+    records,
+  );
 
-const listTitles = (notes: Note[]): string =>
+const listTitles = (
+  notes: Note[],
+  request: StructuredRequest,
+  records?: RecordLookup,
+): string =>
   notes
     .map((n) => {
-      const t = basisTime(n);
+      const t = basisTime(n, request, records);
       const date = t === null ? "" : formatDate(new Date(t).toISOString());
       return `${n.title.trim() || COPY.untitled} (${date})`;
     })
@@ -169,21 +185,44 @@ export { EXCLUDED_TAGS };
 export const answerable = (notes: Note[]): Note[] =>
   notes.filter((note) => !note.tags.some((tag) => EXCLUDED_TAGS.has(tag)));
 
+/** What else, besides the request, decides which notes are in scope. */
+export interface ScopeOptions {
+  /** Selected collections; a note in any of them is in. Empty: no filter. */
+  collections?: readonly Book[];
+  /** Import records, for typed dates (AI 04 D2). */
+  records?: RecordLookup;
+}
+
+/** The tags a request selects, matched any-of. */
+export const tagsOf = (request: StructuredRequest): readonly string[] =>
+  request.tags ?? (request.tag !== null ? [request.tag] : []);
+
 /**
- * The notes a request's scope admits: its tag and its half-open date interval
- * on the declared basis. A note whose date cannot be read is outside any date
+ * The one note-eligibility function, for Ask and Explore alike (AI 04 D4):
+ * answerable first, then any selected tag, then any selected collection, then
+ * the half-open date interval on the declared basis. Every kind of filter is
+ * conjunctive. A note with no usable date on the basis is outside any date
  * constraint, but stays in when there is none.
  */
 export const inScope = (
   request: StructuredRequest,
   notes: readonly Note[],
+  options: ScopeOptions = {},
 ): Note[] => {
-  const from = request.date?.from ? Date.parse(request.date.from) : null;
-  const to = request.date?.to ? Date.parse(request.date.to) : null;
-  return notes.filter((note) => {
-    if (request.tag !== null && !note.tags.includes(request.tag)) return false;
-    if (!request.date) return true;
-    const t = basisTime(note);
+  const date = request.date;
+  const from = date?.from ? Date.parse(date.from) : null;
+  const to = date?.to ? Date.parse(date.to) : null;
+  const tags = tagsOf(request);
+  const chapters =
+    options.collections && options.collections.length > 0
+      ? new Set(options.collections.flatMap((b) => b.chapterIds))
+      : null;
+  return answerable([...notes]).filter((note) => {
+    if (tags.length > 0 && !tags.some((t) => note.tags.includes(t)))
+      return false;
+    if (chapters && !chapters.has(note.id)) return false;
+    if (!date) return true;
+    const t = basisTimeOf(note, date.basis, date.timeZone, options.records);
     if (t === null) return false;
     if (from !== null && t < from) return false;
     if (to !== null && t >= to) return false;
@@ -212,11 +251,15 @@ export const rankScoped = (
   notes: readonly Note[],
   index: TfIdfIndex,
   depth = POOL_SIZE,
+  options: ScopeOptions = {},
 ): ScoredChunk[] => {
   const terms = searchTermsOf(request);
-  const scoped = request.tag !== null || request.date !== null;
+  const scoped =
+    tagsOf(request).length > 0 ||
+    request.date !== null ||
+    (options.collections?.length ?? 0) > 0;
   const noteIds = scoped
-    ? new Set(inScope(request, answerable([...notes])).map((n) => n.id))
+    ? new Set(inScope(request, notes, options).map((n) => n.id))
     : undefined;
   return searchTerms(index, terms, depth, { noteIds });
 };
@@ -315,6 +358,7 @@ export const execute = (
   notes: Note[],
   index: TfIdfIndex,
   authorship?: AuthorshipMap,
+  records?: RecordLookup,
 ): Answer => {
   const corpus = answerable(notes);
 
@@ -361,8 +405,10 @@ export const execute = (
   const scoped = request.tag !== null || request.date !== null;
 
   if (scoped && subject.length === 0) {
-    const listed = inScope(request, corpus).sort(
-      (a, b) => (basisTime(b) ?? -Infinity) - (basisTime(a) ?? -Infinity),
+    const listed = inScope(request, corpus, { records }).sort(
+      (a, b) =>
+        (basisTime(b, request, records) ?? -Infinity) -
+        (basisTime(a, request, records) ?? -Infinity),
     );
     const tag = request.tag;
     const empty =
@@ -374,7 +420,7 @@ export const execute = (
       ...(request.date ? [`created ${describeInterval(request.date)}`] : []),
     ];
     return answer({
-      text: listed.length === 0 ? empty : listTitles(listed),
+      text: listed.length === 0 ? empty : listTitles(listed, request, records),
       kind: "list",
       intent: tag !== null ? "tag" : "recent",
       reason: `filtered notes ${filters.join(" and ")}`,
@@ -392,7 +438,7 @@ export const execute = (
       request,
     });
 
-  const results = rankScoped(request, corpus, index, POOL_SIZE);
+  const results = rankScoped(request, corpus, index, POOL_SIZE, { records });
   const decisions = withAuthorship(decide(results), authorship);
   const eligible = eligibleByNote(decisions, SHOWN);
   const base = {
@@ -465,9 +511,22 @@ export const route = (
   clock: Clock | Date = systemClock(),
   scope?: RequestScope,
   authorship?: AuthorshipMap,
+  records?: RecordLookup,
 ): Answer => {
   const resolved = clock instanceof Date ? systemClock(clock) : clock;
-  return execute(interpret(raw, resolved, scope), notes, index, authorship);
+  const request = interpret(raw, resolved, scope, vocabularyOf(notes));
+  const result = execute(request, notes, index, authorship, records);
+  /* Offered, never followed: Ask's own answer is the same either way. */
+  const explore = request.dateProblem ? null : exploreOffer(request, resolved);
+  return explore ? { ...result, explore } : result;
+};
+
+/** The tags prose may name: those the answerable notes carry. */
+const vocabularyOf = (notes: readonly Note[]): RequestVocabulary => {
+  const tags = new Set<string>();
+  for (const note of answerable([...notes]))
+    for (const tag of note.tags) tags.add(tag);
+  return { tags };
 };
 
 /** Without an authorship map every chunk is indexed at metaRevision 0. */

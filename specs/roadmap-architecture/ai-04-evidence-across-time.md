@@ -686,4 +686,127 @@ The release target is "all boundary fixtures pass, no excluded notes appear". Th
 
 ## Build notes
 
-<!-- Filled in during the build: what was built, deviations, results (bundle, tsc, lint, tests, eval deltas, bench), review fixes. -->
+### What was built
+
+- **Engine (eager, D15):**
+  - `src/engine/interval.ts`: date-only bounds resolved in the scope's IANA zone through `Intl`, with an inclusive start and an exclusive start-of-next-day end. Handles DST, leap day and the year boundary.
+  - `src/engine/dates.ts` and `src/provenance/dateKeys.ts`: typed per-note dates (created, published, modified), each with its origin and precision.
+  - `src/engine/exploreOffer.ts`: the Ask offer cue.
+  - `src/engine/exploreUrl.ts`: the URL writer only.
+  - Year phrases and vocabulary tags in `request.ts`.
+  - `sourceDates` in the envelope and import.
+  - The `basisTime` change for published-only imports in `router.ts`.
+- **Engine (lazy, loads with `/explore`):**
+  - `explore.ts`: the pipeline, with eligibility, scope, rank, dedupe, chronological groups, the missing view, compare and overlap.
+  - `exploreParse.ts`: the URL reader.
+  - `exploreCopy.ts`: the page copy.
+- **UI (lazy):** `src/components/explore/` contains `ExplorePage`, `ExploreFilters`, `AppliedScope`, `EvidenceGroup`, `PassageCard`, `ComparePeriods`, `MissingDatesNotice`, `ExploreReturn` and `explore.css`.
+- **Wiring:**
+  - `App.tsx`: the lazy `/explore` route; `ExploreReturn` above the panels when state carries `exploreReturn`; `handleExplore` and `handleOpenExploreNote`.
+  - `ChatMessage`: an "See these passages across time" offer link.
+  - `ChatPanel` and `ChatInput`: the pane link "Explore across time", which takes the typed text as the topic.
+
+### Deviations
+
+1. **Bundle growth.** The initial route grew by **+2,797 B gzip**, from 169,325 B to 172,122 B. That is under the 3,072 B ceiling but over the 1.5 KB target.
+   - Everything still eager is required by D15: interval resolution, typed dates, the offer cue, the URL writer, the request/router changes and the link components.
+   - To trim it, URL parsing moved to a lazy `exploreParse.ts`, page copy to a lazy `exploreCopy.ts`, and passage-status checks from App into `ExplorePage`.
+   - Only `COPY.explore.offer` and `paneLink` stay eager.
+2. **Page structure.** `ExplorePage` is a `<section>` labelled by its own h1, not a `<main>`, because the app shell already owns `<main>`. Group headings are h3 under the "Matching passages" h2.
+3. **Cards.** Cards are `CandidateCard` `<li>`s, so Explore shares Ask's evidence states. `data-open-key` is on the Open button, which is the focus target on return.
+4. **Offer and URL code.** `exploreOffer` is its own eager module, and the offer is attached in `route`. `runExplore` takes an object input, and the `inScope` options are `{ collections, records }`.
+5. **Passage status on open (D11).** It is checked in `ExplorePage` through `ProvenanceContext`; App only navigates.
+   - Deleted or excluded: nothing opens.
+   - Changed: opens at offset 0 with `stale: true`.
+   - In practice a stale open happens only when a note changes between render and click, because results recompute from the current notes.
+6. **Copy decisions.**
+   - A note with no authorship record shows "Authorship unknown".
+   - A To-only label reads "through 2019".
+   - "Clear filters" resets the draft, not the applied URL.
+   - An unreadable typed date maps to "unsupported".
+   - The help copy now lists the year phrases. Ask's filter labels are unchanged.
+7. **Filters key.** The filters form is keyed by the scope without `capturedNow`. Otherwise the replace navigation that adds `at=` would remount it and lose typed input, a bug found by the index-cost test.
+8. **Basis help.** The "Date based on" help text sits outside the `<label>`, so it is the select's description rather than part of its name. App and Storybook tests caught this.
+
+### Known limitations
+
+- Limitations 1–6 above still apply.
+- `runExplore` over 5,000 synthetic notes takes **33.7 ms** in the timing smoke on a heavily loaded laptop (load around 50), so no per-topic memo was added.
+- `ExplorePage.stories.tsx` drives the page through `MemoryRouter`. Its interaction stories cover the URL states, not cross-route returns; those are covered in App tests and e2e.
+
+### Results
+
+- **Typecheck:** `tsc -b` is clean.
+- **Lint:** oxlint has 23 warnings, unchanged from baseline; no new warnings. Prettier `format:check` is clean.
+- **Unit tests:** vitest has 154 files and 2,243 tests, all passing (`--no-file-parallelism --testTimeout=60000` because of machine load). Before this feature it had 149 files and 2,127 tests. New or extended files:
+  - `interval.test.ts`: 19 tests.
+  - `dates.test.ts`: 13.
+  - `explore.test.ts`: 48.
+  - `exploreUrl.test.ts`: 7.
+  - `request.test.ts`: year phrases and vocabulary tags.
+  - `envelope.test.ts`: +2.
+  - `router.provenance.test.ts`: +2.
+  - `App.indexcost.test.tsx`: the Explore case.
+  - `App.explore.test.tsx`: 8.
+  - `App.workspaceSwitch.test.tsx`: +1 (the switch leaves `/explore`).
+- **Storybook:** `test:storybook` runs 13 files and 79 tests, all passing; `ExplorePage.stories.tsx` adds 12 stories, including two dark ones. `build-storybook` succeeds.
+- **e2e:** `e2e/explore.spec.ts` has 8 tests:
+  - the Ask link, then correcting To, then Back;
+  - compare, then open from Period B, then Back to results with focus on the card;
+  - keyboard only;
+  - widths of 480, 768 and 992 px;
+  - light and dark themes with reduced motion.
+
+  The full Playwright suite passes (80 tests). No darwin snapshots changed.
+
+- **Bundle:** `check-bundle` reports 172,122 B, which is +2,797 B; see deviation 1. The baseline was not updated.
+- **Eval:** `eval:retrieval` (dev, 80 cases) is identical to the baseline:
+
+  | Metric             | Value |
+  | ------------------ | ----- |
+  | Recall@5           | 0.738 |
+  | MRR                | 0.682 |
+  | False-answer rate  | 0.423 |
+  | False-refusal rate | 0.452 |
+  | Ambiguous answered | 0.583 |
+  | Valid citations    | 1.000 |
+
+  The gate is "Not evaluated" (exit 2), as it was before this change.
+
+- **Bench:** `bench:editor:smoke --compare` against 818f261, measured on the same machine, passes:
+
+  | Metric       | Base     | This branch | Change |
+  | ------------ | -------- | ----------- | ------ |
+  | P1-small p95 | 31.8 ms  | 32.2 ms     | +1%    |
+  | P2 p95       | 152.9 ms | 113.9 ms    | −26%   |
+  | P3a p95      | 134.3 ms | 149.2 ms    | +11%   |
+
+  The IME "Escape" and "autosave" failures exist at the base too.
+
+### Review fixes
+
+1. **Maximum-date `at` crashed Explore.**
+   - With `at=+275760-09-13T00:00:00.000Z`, `ceilingOf` produced an Invalid Date. The result was still "ok", so `toISOString` threw during render.
+   - `parseExploreUrl` now treats an `at` as missing unless `atTime + 1 <= 8.64e15`, so now is captured instead.
+   - `resolveInterval` returns `invalid` / `unreadable` when the ceiling or any bound is not finite.
+   - Tests: `exploreUrl.test.ts` (rejects the edge value, keeps the value 1 ms below it), `interval.test.ts` (an unrepresentable ceiling is invalid) and `App.explore.test.tsx` (the URL renders results).
+2. **From and To shared one bad-input flag.**
+   - A valid edit to To cleared the flag set by an unreadable From. A partly typed field may never fire a change event.
+   - `ExploreFilters` no longer tracks the flag in state. Apply reads `validity.badInput` from every date input of the range, or of each compare period, through `data-date-field`, and runs nothing if any is bad.
+   - Tests: new `src/components/explore/ExploreFilters.test.tsx` (4 tests).
+3. **Any "in/since/before NNNN" with NNNN ≥ 1900 was read as a year.**
+   - "write it in 5000 words" and "postgres in 2030" became a future-date clarification.
+   - A year phrase now matches only when `1900 <= y <=` the clock's current local year; otherwise the number stays in the topic. There is no future-year clarification.
+   - The earlier test "hiring in 2030 is future" was intentionally replaced.
+   - Tests in `request.test.ts`: both phrases, a future year inside a range, the current year, and the Los Angeles new-year local-year edge.
+
+Every new test fails with its fix reverted (10 failures) and passes with it.
+
+**Results after the fixes:**
+
+- **Typecheck:** clean.
+- **Lint:** oxlint has 23 warnings. Prettier is clean.
+- **vitest:** 155 files and 2,255 tests pass.
+- **e2e:** `e2e/explore.spec.ts` and `e2e/ask.spec.ts` pass (12 tests).
+- **Bundle:** 172,193 B, which is +2,868 B and still under the 172,397 B ceiling. It grew 71 B because the year check needs the clock's local date in eager `request.ts`.
+- **Eval:** `eval:retrieval` (dev) is identical to the baseline: Recall@5 0.738, MRR 0.682, false-answer 0.423, false-refusal 0.452, ambiguous answered 0.583, valid citations 1.000.
