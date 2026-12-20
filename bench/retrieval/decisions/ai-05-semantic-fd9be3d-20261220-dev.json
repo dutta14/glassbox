@@ -1,0 +1,4519 @@
+{
+  "schemaVersion": 1,
+  "kind": "glassbox-retrieval-candidates",
+  "banner": null,
+  "generatedAt": "2026-12-20T14:30:59.829Z",
+  "partition": "dev",
+  "command": "node scripts/eval-semantic-local.mjs --",
+  "app": {
+    "commit": "fd9be3d",
+    "engineTree": "469a31d95ae83ff0a361c24718e929ee0199c538",
+    "engineClean": false
+  },
+  "corpus": {
+    "checksum": "sha256:d3e6214404e9b3d3b8fac98e489bf1b8ff6ddde027ba4a6fedc98a46ad2a5be2",
+    "notes": 46,
+    "cases": 80,
+    "now": "2026-03-14T12:00:00.000Z"
+  },
+  "embedder": {
+    "kind": "minilm",
+    "id": "minilm-l6-v2-int8@751bff3/wp256-mean-l2/v1",
+    "vectorChecksum": "sha256:9ae4cd955c1217a911a9d6295603d6a0f271bbf9327a4c590a72efba083c347f",
+    "vectorsMatched": true,
+    "passages": 50,
+    "queries": 78,
+    "prepareMs": [2225, 2126],
+    "licence": "Model Xenova/all-MiniLM-L6-v2 @ 751bff3 (ONNX export of sentence-transformers/all-MiniLM-L6-v2): Apache-2.0 per its model card; upstream training-data terms need owner review before any release. ONNX Runtime Web: MIT. Tokenizers.js: Apache-2.0.",
+    "runtime": {
+      "onnxruntime-web": "1.31.1",
+      "@huggingface/tokenizers": "0.2.0"
+    }
+  },
+  "rrf": {
+    "k": 60,
+    "depth": 50
+  },
+  "tau": {
+    "chosen": 0.5,
+    "qualified": false,
+    "lowestQualifying": null,
+    "source": "grid"
+  },
+  "grid": [
+    {
+      "tau": 0.3,
+      "dense": {
+        "recallAt5": "40/42",
+        "paraphrase": "12/13",
+        "newFalseAnswers": 11
+      },
+      "hybrid": {
+        "recallAt5": "40/42",
+        "paraphrase": "12/13",
+        "newFalseAnswers": 8,
+        "newWrong": 8,
+        "checks": {
+          "G1": "Pass",
+          "G2": "Fail",
+          "G3": "Fail",
+          "G4": "Pass",
+          "G5": "Pass",
+          "G6": "Pass",
+          "G7": "Not evaluated"
+        }
+      }
+    },
+    {
+      "tau": 0.35,
+      "dense": {
+        "recallAt5": "40/42",
+        "paraphrase": "12/13",
+        "newFalseAnswers": 11
+      },
+      "hybrid": {
+        "recallAt5": "40/42",
+        "paraphrase": "12/13",
+        "newFalseAnswers": 8,
+        "newWrong": 7,
+        "checks": {
+          "G1": "Pass",
+          "G2": "Fail",
+          "G3": "Fail",
+          "G4": "Pass",
+          "G5": "Pass",
+          "G6": "Pass",
+          "G7": "Not evaluated"
+        }
+      }
+    },
+    {
+      "tau": 0.4,
+      "dense": {
+        "recallAt5": "40/42",
+        "paraphrase": "12/13",
+        "newFalseAnswers": 10
+      },
+      "hybrid": {
+        "recallAt5": "40/42",
+        "paraphrase": "12/13",
+        "newFalseAnswers": 7,
+        "newWrong": 5,
+        "checks": {
+          "G1": "Pass",
+          "G2": "Fail",
+          "G3": "Fail",
+          "G4": "Pass",
+          "G5": "Pass",
+          "G6": "Pass",
+          "G7": "Not evaluated"
+        }
+      }
+    },
+    {
+      "tau": 0.45,
+      "dense": {
+        "recallAt5": "40/42",
+        "paraphrase": "12/13",
+        "newFalseAnswers": 5
+      },
+      "hybrid": {
+        "recallAt5": "40/42",
+        "paraphrase": "12/13",
+        "newFalseAnswers": 2,
+        "newWrong": 1,
+        "checks": {
+          "G1": "Pass",
+          "G2": "Fail",
+          "G3": "Fail",
+          "G4": "Pass",
+          "G5": "Pass",
+          "G6": "Pass",
+          "G7": "Not evaluated"
+        }
+      }
+    },
+    {
+      "tau": 0.5,
+      "dense": {
+        "recallAt5": "40/42",
+        "paraphrase": "12/13",
+        "newFalseAnswers": 3
+      },
+      "hybrid": {
+        "recallAt5": "40/42",
+        "paraphrase": "12/13",
+        "newFalseAnswers": 1,
+        "newWrong": 1,
+        "checks": {
+          "G1": "Pass",
+          "G2": "Fail",
+          "G3": "Fail",
+          "G4": "Pass",
+          "G5": "Pass",
+          "G6": "Pass",
+          "G7": "Not evaluated"
+        }
+      }
+    }
+  ],
+  "arms": [
+    {
+      "name": "tfidf",
+      "description": "TF-IDF router: src/engine createIndex + route, unchanged, GATE minScore 0.15 / minCoverage 0.5",
+      "policies": ["keyword-tfidf@1"],
+      "deterministic": true,
+      "metrics": [
+        {
+          "id": "recallAt5",
+          "label": "Recall@5",
+          "eligibility": "answerable questions",
+          "numerator": 31,
+          "denominator": 42,
+          "value": 0.738095,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "mrr",
+          "label": "Mean reciprocal rank",
+          "eligibility": "answerable questions; 0 when no grade-2 note is ranked",
+          "numerator": 28.625,
+          "denominator": 42,
+          "value": 0.681548,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "falseAnswerRate",
+          "label": "False-answer rate",
+          "eligibility": "unanswerable questions; counts answers given",
+          "numerator": 11,
+          "denominator": 26,
+          "value": 0.423077,
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "falseRefusalRate",
+          "label": "False-refusal rate",
+          "eligibility": "answerable questions; counts refusals",
+          "numerator": 19,
+          "denominator": 42,
+          "value": 0.452381,
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "ambiguousAnswered",
+          "label": "Ambiguous questions answered",
+          "eligibility": "ambiguous questions; excluded from both error rates",
+          "numerator": 7,
+          "denominator": 12,
+          "value": 0.583333,
+          "direction": "reported for review, no direction",
+          "comparison": null
+        },
+        {
+          "id": "citationValidity",
+          "label": "Valid citations",
+          "eligibility": "answers given; every cited note id resolves and every quote is verbatim (each listed title, for a list)",
+          "numerator": 41,
+          "denominator": 41,
+          "value": 1,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "supportedAnswers",
+          "label": "Supported answers",
+          "eligibility": "answers to answerable questions with an adjudicated support label",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "higher is better",
+          "comparison": null
+        }
+      ],
+      "gate": null,
+      "checks": null,
+      "paraphrase": null,
+      "cases": [
+        {
+          "id": "q001",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 2,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q002",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q003",
+          "category": "overlap-trap",
+          "answerability": "answerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 3,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q004",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-kestrel-resignation#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q005",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q006",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q007",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 2,
+          "selected": "n-speech-draft#0",
+          "grade": 0,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q008",
+          "category": "overlap-trap",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-boiler-2026#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q009",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-odile-move#1",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q010",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q011",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-odile-piano#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q012",
+          "category": "overlap-trap",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-odile-move#1",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q017",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-juno-vet#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q018",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 2,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q019",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q020",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-juno-vet#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q021",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-boiler-2025#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q022",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-boiler-2026#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q023",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q024",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 2,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q025",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q026",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q027",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-tidewatch-launch#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q028",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 6,
+          "selected": null,
+          "grade": null,
+          "label": "Missed supporting passage"
+        },
+        {
+          "id": "q029",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-tidewatch-pellmoor#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q030",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q031",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q037",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q038",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q039",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q045",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-run-10k#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q046",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q047",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-run-10k#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q048",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q049",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-bookclub-orchard#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q050",
+          "category": "overlap-trap",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 2,
+          "selected": "n-bookclub-host#0",
+          "grade": 1,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q051",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "clarify-date",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q052",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q057",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-speech-draft#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q058",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q059",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q060",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-wedding-day#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q061",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q062",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q063",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q064",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-lantern-first-week#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q065",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-lantern-first-week#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q066",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q071",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-priya-review#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q072",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 8,
+          "selected": "n-lantern-first-week#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q073",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-priya-review#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q074",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-lantern-first-week#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q075",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q081",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "list",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "list:n-ferry-timetable",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q082",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "list",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "list:n-hettie-dinner",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q083",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "list",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "list:n-cottage-offer,n-tidewatch-pellmoor",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q084",
+          "category": "temporal",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q085",
+          "category": "temporal",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q086",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q087",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "list",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "list:n-ferry-timetable,n-hettie-dinner,n-boiler-2026,n-cottage-offer,n-tidewatch-pellmoor",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q088",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q089",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-lido-dawn#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q090",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-lido-dawn#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q091",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q092",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q096",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-rent-rise#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q097",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-rent-rise#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q098",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q099",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-rent-rise#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q103",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-flu#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q104",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-rent-rise#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q105",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q106",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-ferry-timetable#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q110",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q111",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 5,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q112",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-parcel-kestrel#1",
+          "grade": 1,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q113",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 9,
+          "selected": "n-parcel-kestrel#0",
+          "grade": 0,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q118",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-quince-jam#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q119",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-parcel-kestrel#1",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q120",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-greenhouse#0",
+          "grade": 0,
+          "label": "Needs human judgment"
+        }
+      ]
+    },
+    {
+      "name": "bm25",
+      "description": "BM25 (k1 1.2, b 0.75) over the TF-IDF chunks and tokenizer, coverage ≥ 0.5, through src/engine/fusion executeWith",
+      "policies": ["keyword-bm25@1"],
+      "deterministic": true,
+      "metrics": [
+        {
+          "id": "recallAt5",
+          "label": "Recall@5",
+          "eligibility": "answerable questions",
+          "numerator": 31,
+          "denominator": 42,
+          "value": 0.738095,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "mrr",
+          "label": "Mean reciprocal rank",
+          "eligibility": "answerable questions; 0 when no grade-2 note is ranked",
+          "numerator": 28.47619,
+          "denominator": 42,
+          "value": 0.678005,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "falseAnswerRate",
+          "label": "False-answer rate",
+          "eligibility": "unanswerable questions; counts answers given",
+          "numerator": 11,
+          "denominator": 26,
+          "value": 0.423077,
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "falseRefusalRate",
+          "label": "False-refusal rate",
+          "eligibility": "answerable questions; counts refusals",
+          "numerator": 19,
+          "denominator": 42,
+          "value": 0.452381,
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "ambiguousAnswered",
+          "label": "Ambiguous questions answered",
+          "eligibility": "ambiguous questions; excluded from both error rates",
+          "numerator": 6,
+          "denominator": 12,
+          "value": 0.5,
+          "direction": "reported for review, no direction",
+          "comparison": null
+        },
+        {
+          "id": "citationValidity",
+          "label": "Valid citations",
+          "eligibility": "answers given; every cited note id resolves and every quote is verbatim (each listed title, for a list)",
+          "numerator": 40,
+          "denominator": 40,
+          "value": 1,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "supportedAnswers",
+          "label": "Supported answers",
+          "eligibility": "answers to answerable questions with an adjudicated support label",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "higher is better",
+          "comparison": null
+        }
+      ],
+      "gate": {
+        "verdict": "Not evaluated",
+        "exitCode": 2,
+        "rows": [
+          {
+            "id": "category:answerable",
+            "label": "Category answerable has cases",
+            "verdict": "Pass",
+            "reason": "15 cases",
+            "caseIds": []
+          },
+          {
+            "id": "category:unanswerable",
+            "label": "Category unanswerable has cases",
+            "verdict": "Pass",
+            "reason": "15 cases",
+            "caseIds": []
+          },
+          {
+            "id": "category:ambiguous",
+            "label": "Category ambiguous has cases",
+            "verdict": "Pass",
+            "reason": "12 cases",
+            "caseIds": []
+          },
+          {
+            "id": "category:temporal",
+            "label": "Category temporal has cases",
+            "verdict": "Pass",
+            "reason": "12 cases",
+            "caseIds": []
+          },
+          {
+            "id": "category:paraphrase",
+            "label": "Category paraphrase has cases",
+            "verdict": "Pass",
+            "reason": "13 cases",
+            "caseIds": []
+          },
+          {
+            "id": "category:overlap-trap",
+            "label": "Category overlap-trap has cases",
+            "verdict": "Pass",
+            "reason": "13 cases",
+            "caseIds": []
+          },
+          {
+            "id": "no-new-false-answers",
+            "label": "No new false answer to an unanswerable question",
+            "verdict": "Pass",
+            "reason": "0 new false answers across 26 unanswerable cases against tfidf (in-run)",
+            "caseIds": []
+          },
+          {
+            "id": "supported-cases-retained",
+            "label": "At most 1 previously retrieved supported case lost",
+            "verdict": "Not evaluated",
+            "reason": "0 supported of 20 candidate cases in tfidf (in-run); 0 lost; 20 comparator candidate cases have no adjudicated support, so what could be lost is unknown. A human must adjudicate judgments.json and record a new baseline",
+            "caseIds": [
+              "q008",
+              "q009",
+              "q012",
+              "q017",
+              "q021",
+              "q022",
+              "q027",
+              "q045",
+              "q049",
+              "q050",
+              "q057",
+              "q065",
+              "q071",
+              "q081",
+              "q082",
+              "q083",
+              "q087",
+              "q096",
+              "q103",
+              "q118"
+            ]
+          }
+        ],
+        "summary": "Gate: Not evaluated · exit 2 · Not evaluated: supported-cases-retained"
+      },
+      "checks": [
+        {
+          "id": "G1",
+          "label": "Paraphrase Recall@5 gain ≥ 10 points",
+          "verdict": "Fail",
+          "blocks": true,
+          "detail": "5/13 → 5/13 (+0.0 pp); Wilson 95% [17.7%, 64.5%] → [17.7%, 64.5%]; gained 0, lost 0",
+          "caseIds": []
+        },
+        {
+          "id": "G2",
+          "label": "Zero new false answers on unanswerable questions",
+          "verdict": "Pass",
+          "blocks": true,
+          "detail": "0 new false answers across 26 unanswerable cases against tfidf (in-run)",
+          "caseIds": []
+        },
+        {
+          "id": "G3",
+          "label": "Zero new grade-0 selected passages",
+          "verdict": "Pass",
+          "blocks": true,
+          "detail": "no case answered from a grade-0 note that TF-IDF refused or answered better",
+          "caseIds": []
+        },
+        {
+          "id": "G4",
+          "label": "Overall Recall@5 not lower; non-paraphrase refusals at most +1",
+          "verdict": "Pass",
+          "blocks": true,
+          "detail": "Recall@5 31/42 → 31/42; non-paraphrase answerable refusals 9 → 9",
+          "caseIds": []
+        },
+        {
+          "id": "G5",
+          "label": "Valid citations 100%",
+          "verdict": "Pass",
+          "blocks": true,
+          "detail": "40/40 valid",
+          "caseIds": []
+        },
+        {
+          "id": "G6",
+          "label": "Determinism (vector checksum and double run)",
+          "verdict": "Pass",
+          "blocks": true,
+          "detail": "both checks matched",
+          "caseIds": []
+        },
+        {
+          "id": "G7",
+          "label": "Supported-case gate row (reported only)",
+          "verdict": "Not evaluated",
+          "blocks": false,
+          "detail": "0 supported of 20 candidate cases in tfidf (in-run); 0 lost; 20 comparator candidate cases have no adjudicated support, so what could be lost is unknown. A human must adjudicate judgments.json and record a new baseline",
+          "caseIds": []
+        }
+      ],
+      "paraphrase": {
+        "baseline": {
+          "hits": 5,
+          "n": 13,
+          "interval": {
+            "low": 0.17709446581236818,
+            "high": 0.6447751902773146
+          }
+        },
+        "candidate": {
+          "hits": 5,
+          "n": 13,
+          "interval": {
+            "low": 0.17709446581236818,
+            "high": 0.6447751902773146
+          }
+        },
+        "gain": 0,
+        "gained": [],
+        "lost": []
+      },
+      "cases": [
+        {
+          "id": "q001",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 2,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q002",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q003",
+          "category": "overlap-trap",
+          "answerability": "answerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 3,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q004",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-kestrel-resignation#1",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q005",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q006",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q007",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 2,
+          "selected": "n-speech-draft#0",
+          "grade": 0,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q008",
+          "category": "overlap-trap",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-boiler-2026#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q009",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-odile-move#1",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q010",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q011",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-odile-piano#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q012",
+          "category": "overlap-trap",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-odile-move#1",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q017",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-juno-vet#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q018",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 2,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q019",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q020",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-juno-vet#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q021",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-boiler-2025#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q022",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-boiler-2026#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q023",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q024",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 3,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q025",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q026",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q027",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-tidewatch-launch#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q028",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 6,
+          "selected": null,
+          "grade": null,
+          "label": "Missed supporting passage"
+        },
+        {
+          "id": "q029",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-tidewatch-pellmoor#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q030",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q031",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q037",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q038",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q039",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q045",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-run-10k#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q046",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q047",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-run-10k#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q048",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q049",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-bookclub-orchard#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q050",
+          "category": "overlap-trap",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 2,
+          "selected": "n-bookclub-host#0",
+          "grade": 1,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q051",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "clarify-date",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q052",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q057",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-speech-draft#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q058",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q059",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q060",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-wedding-day#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q061",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q062",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q063",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q064",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-lantern-first-week#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q065",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-lantern-first-week#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q066",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q071",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-priya-review#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q072",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 7,
+          "selected": "n-lantern-first-week#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q073",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-priya-review#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q074",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-lantern-first-week#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q075",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q081",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "list",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "list:n-ferry-timetable",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q082",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "list",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "list:n-hettie-dinner",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q083",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "list",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "list:n-cottage-offer,n-tidewatch-pellmoor",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q084",
+          "category": "temporal",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q085",
+          "category": "temporal",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q086",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q087",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "list",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "list:n-ferry-timetable,n-hettie-dinner,n-boiler-2026,n-cottage-offer,n-tidewatch-pellmoor",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q088",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q089",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-lido-dawn#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q090",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-lido-dawn#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q091",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q092",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q096",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-rent-rise#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q097",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-rent-rise#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q098",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q099",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-rent-rise#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q103",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-flu#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q104",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-rent-rise#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q105",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q106",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-ferry-timetable#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q110",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q111",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 5,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q112",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q113",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 9,
+          "selected": "n-parcel-kestrel#0",
+          "grade": 0,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q118",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-quince-jam#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q119",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-parcel-kestrel#1",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q120",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-greenhouse#0",
+          "grade": 0,
+          "label": "Needs human judgment"
+        }
+      ]
+    },
+    {
+      "name": "dense",
+      "description": "Dense: semantic-minilm-l6-v2-int8 alone (cosine ≥ 0.5), through src/engine/fusion executeWith",
+      "policies": ["semantic-minilm-l6-v2-int8@1"],
+      "deterministic": true,
+      "metrics": [
+        {
+          "id": "recallAt5",
+          "label": "Recall@5",
+          "eligibility": "answerable questions",
+          "numerator": 40,
+          "denominator": 42,
+          "value": 0.952381,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "mrr",
+          "label": "Mean reciprocal rank",
+          "eligibility": "answerable questions; 0 when no grade-2 note is ranked",
+          "numerator": 39.666667,
+          "denominator": 42,
+          "value": 0.944444,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "falseAnswerRate",
+          "label": "False-answer rate",
+          "eligibility": "unanswerable questions; counts answers given",
+          "numerator": 8,
+          "denominator": 26,
+          "value": 0.307692,
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "falseRefusalRate",
+          "label": "False-refusal rate",
+          "eligibility": "answerable questions; counts refusals",
+          "numerator": 22,
+          "denominator": 42,
+          "value": 0.52381,
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "ambiguousAnswered",
+          "label": "Ambiguous questions answered",
+          "eligibility": "ambiguous questions; excluded from both error rates",
+          "numerator": 4,
+          "denominator": 12,
+          "value": 0.333333,
+          "direction": "reported for review, no direction",
+          "comparison": null
+        },
+        {
+          "id": "citationValidity",
+          "label": "Valid citations",
+          "eligibility": "answers given; every cited note id resolves and every quote is verbatim (each listed title, for a list)",
+          "numerator": 32,
+          "denominator": 32,
+          "value": 1,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "supportedAnswers",
+          "label": "Supported answers",
+          "eligibility": "answers to answerable questions with an adjudicated support label",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "higher is better",
+          "comparison": null
+        }
+      ],
+      "gate": {
+        "verdict": "Fail",
+        "exitCode": 1,
+        "rows": [
+          {
+            "id": "category:answerable",
+            "label": "Category answerable has cases",
+            "verdict": "Pass",
+            "reason": "15 cases",
+            "caseIds": []
+          },
+          {
+            "id": "category:unanswerable",
+            "label": "Category unanswerable has cases",
+            "verdict": "Pass",
+            "reason": "15 cases",
+            "caseIds": []
+          },
+          {
+            "id": "category:ambiguous",
+            "label": "Category ambiguous has cases",
+            "verdict": "Pass",
+            "reason": "12 cases",
+            "caseIds": []
+          },
+          {
+            "id": "category:temporal",
+            "label": "Category temporal has cases",
+            "verdict": "Pass",
+            "reason": "12 cases",
+            "caseIds": []
+          },
+          {
+            "id": "category:paraphrase",
+            "label": "Category paraphrase has cases",
+            "verdict": "Pass",
+            "reason": "13 cases",
+            "caseIds": []
+          },
+          {
+            "id": "category:overlap-trap",
+            "label": "Category overlap-trap has cases",
+            "verdict": "Pass",
+            "reason": "13 cases",
+            "caseIds": []
+          },
+          {
+            "id": "no-new-false-answers",
+            "label": "No new false answer to an unanswerable question",
+            "verdict": "Fail",
+            "reason": "3 new false answers against tfidf (in-run)",
+            "caseIds": ["q019", "q031", "q066"]
+          },
+          {
+            "id": "supported-cases-retained",
+            "label": "At most 1 previously retrieved supported case lost",
+            "verdict": "Not evaluated",
+            "reason": "0 supported of 20 candidate cases in tfidf (in-run); 0 lost; 20 comparator candidate cases have no adjudicated support, so what could be lost is unknown. A human must adjudicate judgments.json and record a new baseline",
+            "caseIds": [
+              "q008",
+              "q009",
+              "q012",
+              "q017",
+              "q021",
+              "q022",
+              "q027",
+              "q045",
+              "q049",
+              "q050",
+              "q057",
+              "q065",
+              "q071",
+              "q081",
+              "q082",
+              "q083",
+              "q087",
+              "q096",
+              "q103",
+              "q118"
+            ]
+          }
+        ],
+        "summary": "Gate: Fail · exit 1 · failed: no-new-false-answers · Not evaluated: supported-cases-retained"
+      },
+      "checks": [
+        {
+          "id": "G1",
+          "label": "Paraphrase Recall@5 gain ≥ 10 points",
+          "verdict": "Pass",
+          "blocks": true,
+          "detail": "5/13 → 12/13 (+53.8 pp); Wilson 95% [17.7%, 64.5%] → [66.7%, 98.6%]; gained 7 (q002, q006, q028, q046, q058, q062, q104), lost 0",
+          "caseIds": ["q002", "q006", "q028", "q046", "q058", "q062", "q104"]
+        },
+        {
+          "id": "G2",
+          "label": "Zero new false answers on unanswerable questions",
+          "verdict": "Fail",
+          "blocks": true,
+          "detail": "3 new false answers against tfidf (in-run)",
+          "caseIds": ["q019", "q031", "q066"]
+        },
+        {
+          "id": "G3",
+          "label": "Zero new grade-0 selected passages",
+          "verdict": "Fail",
+          "blocks": true,
+          "detail": "1 new grade-0 answers: q031",
+          "caseIds": ["q031"]
+        },
+        {
+          "id": "G4",
+          "label": "Overall Recall@5 not lower; non-paraphrase refusals at most +1",
+          "verdict": "Fail",
+          "blocks": true,
+          "detail": "Recall@5 31/42 → 40/42; non-paraphrase answerable refusals 9 → 11 (newly refused: q012, q021, q057, q106)",
+          "caseIds": ["q012", "q021", "q057", "q106"]
+        },
+        {
+          "id": "G5",
+          "label": "Valid citations 100%",
+          "verdict": "Pass",
+          "blocks": true,
+          "detail": "32/32 valid",
+          "caseIds": []
+        },
+        {
+          "id": "G6",
+          "label": "Determinism (vector checksum and double run)",
+          "verdict": "Pass",
+          "blocks": true,
+          "detail": "both checks matched",
+          "caseIds": []
+        },
+        {
+          "id": "G7",
+          "label": "Supported-case gate row (reported only)",
+          "verdict": "Not evaluated",
+          "blocks": false,
+          "detail": "0 supported of 20 candidate cases in tfidf (in-run); 0 lost; 20 comparator candidate cases have no adjudicated support, so what could be lost is unknown. A human must adjudicate judgments.json and record a new baseline",
+          "caseIds": []
+        }
+      ],
+      "paraphrase": {
+        "baseline": {
+          "hits": 5,
+          "n": 13,
+          "interval": {
+            "low": 0.17709446581236818,
+            "high": 0.6447751902773146
+          }
+        },
+        "candidate": {
+          "hits": 12,
+          "n": 13,
+          "interval": {
+            "low": 0.6668546607175265,
+            "high": 0.9862899336203037
+          }
+        },
+        "gain": 0.5384615384615384,
+        "gained": ["q002", "q006", "q028", "q046", "q058", "q062", "q104"],
+        "lost": []
+      },
+      "cases": [
+        {
+          "id": "q001",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q002",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q003",
+          "category": "overlap-trap",
+          "answerability": "answerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 2,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q004",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-kestrel-resignation#1",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q005",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q006",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q007",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 3,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q008",
+          "category": "overlap-trap",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-boiler-2026#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q009",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-odile-move#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q010",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-odile-move#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q011",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q012",
+          "category": "overlap-trap",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q017",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-juno-vet#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q018",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q019",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-juno-dunes#1",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q020",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q021",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q022",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-boiler-2026#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q023",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-boiler-2026#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q024",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-boiler-2026#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q025",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q026",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 12,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q027",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-tidewatch-launch#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q028",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-tidewatch-retro#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q029",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q030",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q031",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-tidewatch-launch#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q037",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-allotment-plot#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q038",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q039",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q045",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-run-10k#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q046",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q047",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-run-10k#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q048",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q049",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-bookclub-orchard#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q050",
+          "category": "overlap-trap",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-hettie-dinner#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q051",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "clarify-date",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q052",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-bookclub-host#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q057",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q058",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q059",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q060",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-wedding-day#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q061",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q062",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q063",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q064",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q065",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q066",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-lantern-first-week#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q071",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-priya-review#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q072",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 6,
+          "selected": null,
+          "grade": null,
+          "label": "Missed supporting passage"
+        },
+        {
+          "id": "q073",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q074",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 2,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q075",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q081",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "list",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "list:n-ferry-timetable",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q082",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "list",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "list:n-hettie-dinner",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q083",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "list",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "list:n-cottage-offer,n-tidewatch-pellmoor",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q084",
+          "category": "temporal",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q085",
+          "category": "temporal",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q086",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q087",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "list",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "list:n-ferry-timetable,n-hettie-dinner,n-boiler-2026,n-cottage-offer,n-tidewatch-pellmoor",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q088",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q089",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q090",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q091",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q092",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q096",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-rent-rise#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q097",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-cottage-viewing#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q098",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q099",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q103",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-flu#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q104",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q105",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q106",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q110",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-odile-move#1",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q111",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 3,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q112",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q113",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 4,
+          "selected": "n-odile-move#0",
+          "grade": 0,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q118",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-quince-jam#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q119",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-parcel-kestrel#1",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q120",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        }
+      ]
+    },
+    {
+      "name": "hybrid",
+      "description": "Hybrid: TF-IDF + semantic-minilm-l6-v2-int8 (cosine ≥ 0.5), reciprocal rank fusion k 60, through src/engine/fusion executeWith",
+      "policies": [
+        "keyword-tfidf@1",
+        "semantic-minilm-l6-v2-int8@1",
+        "hybrid-rrf60@1"
+      ],
+      "deterministic": true,
+      "metrics": [
+        {
+          "id": "recallAt5",
+          "label": "Recall@5",
+          "eligibility": "answerable questions",
+          "numerator": 40,
+          "denominator": 42,
+          "value": 0.952381,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "mrr",
+          "label": "Mean reciprocal rank",
+          "eligibility": "answerable questions; 0 when no grade-2 note is ranked",
+          "numerator": 36.875,
+          "denominator": 42,
+          "value": 0.877976,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "falseAnswerRate",
+          "label": "False-answer rate",
+          "eligibility": "unanswerable questions; counts answers given",
+          "numerator": 12,
+          "denominator": 26,
+          "value": 0.461538,
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "falseRefusalRate",
+          "label": "False-refusal rate",
+          "eligibility": "answerable questions; counts refusals",
+          "numerator": 15,
+          "denominator": 42,
+          "value": 0.357143,
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "ambiguousAnswered",
+          "label": "Ambiguous questions answered",
+          "eligibility": "ambiguous questions; excluded from both error rates",
+          "numerator": 7,
+          "denominator": 12,
+          "value": 0.583333,
+          "direction": "reported for review, no direction",
+          "comparison": null
+        },
+        {
+          "id": "citationValidity",
+          "label": "Valid citations",
+          "eligibility": "answers given; every cited note id resolves and every quote is verbatim (each listed title, for a list)",
+          "numerator": 46,
+          "denominator": 46,
+          "value": 1,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "supportedAnswers",
+          "label": "Supported answers",
+          "eligibility": "answers to answerable questions with an adjudicated support label",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "higher is better",
+          "comparison": null
+        }
+      ],
+      "gate": {
+        "verdict": "Fail",
+        "exitCode": 1,
+        "rows": [
+          {
+            "id": "category:answerable",
+            "label": "Category answerable has cases",
+            "verdict": "Pass",
+            "reason": "15 cases",
+            "caseIds": []
+          },
+          {
+            "id": "category:unanswerable",
+            "label": "Category unanswerable has cases",
+            "verdict": "Pass",
+            "reason": "15 cases",
+            "caseIds": []
+          },
+          {
+            "id": "category:ambiguous",
+            "label": "Category ambiguous has cases",
+            "verdict": "Pass",
+            "reason": "12 cases",
+            "caseIds": []
+          },
+          {
+            "id": "category:temporal",
+            "label": "Category temporal has cases",
+            "verdict": "Pass",
+            "reason": "12 cases",
+            "caseIds": []
+          },
+          {
+            "id": "category:paraphrase",
+            "label": "Category paraphrase has cases",
+            "verdict": "Pass",
+            "reason": "13 cases",
+            "caseIds": []
+          },
+          {
+            "id": "category:overlap-trap",
+            "label": "Category overlap-trap has cases",
+            "verdict": "Pass",
+            "reason": "13 cases",
+            "caseIds": []
+          },
+          {
+            "id": "no-new-false-answers",
+            "label": "No new false answer to an unanswerable question",
+            "verdict": "Fail",
+            "reason": "1 new false answers against tfidf (in-run)",
+            "caseIds": ["q019"]
+          },
+          {
+            "id": "supported-cases-retained",
+            "label": "At most 1 previously retrieved supported case lost",
+            "verdict": "Not evaluated",
+            "reason": "0 supported of 20 candidate cases in tfidf (in-run); 0 lost; 20 comparator candidate cases have no adjudicated support, so what could be lost is unknown. A human must adjudicate judgments.json and record a new baseline",
+            "caseIds": [
+              "q008",
+              "q009",
+              "q012",
+              "q017",
+              "q021",
+              "q022",
+              "q027",
+              "q045",
+              "q049",
+              "q050",
+              "q057",
+              "q065",
+              "q071",
+              "q081",
+              "q082",
+              "q083",
+              "q087",
+              "q096",
+              "q103",
+              "q118"
+            ]
+          }
+        ],
+        "summary": "Gate: Fail · exit 1 · failed: no-new-false-answers · Not evaluated: supported-cases-retained"
+      },
+      "checks": [
+        {
+          "id": "G1",
+          "label": "Paraphrase Recall@5 gain ≥ 10 points",
+          "verdict": "Pass",
+          "blocks": true,
+          "detail": "5/13 → 12/13 (+53.8 pp); Wilson 95% [17.7%, 64.5%] → [66.7%, 98.6%]; gained 7 (q006, q028, q046, q058, q062, q072, q104), lost 0",
+          "caseIds": ["q006", "q028", "q046", "q058", "q062", "q072", "q104"]
+        },
+        {
+          "id": "G2",
+          "label": "Zero new false answers on unanswerable questions",
+          "verdict": "Fail",
+          "blocks": true,
+          "detail": "1 new false answers against tfidf (in-run)",
+          "caseIds": ["q019"]
+        },
+        {
+          "id": "G3",
+          "label": "Zero new grade-0 selected passages",
+          "verdict": "Fail",
+          "blocks": true,
+          "detail": "1 new grade-0 answers: q011",
+          "caseIds": ["q011"]
+        },
+        {
+          "id": "G4",
+          "label": "Overall Recall@5 not lower; non-paraphrase refusals at most +1",
+          "verdict": "Pass",
+          "blocks": true,
+          "detail": "Recall@5 31/42 → 40/42; non-paraphrase answerable refusals 9 → 7",
+          "caseIds": []
+        },
+        {
+          "id": "G5",
+          "label": "Valid citations 100%",
+          "verdict": "Pass",
+          "blocks": true,
+          "detail": "46/46 valid",
+          "caseIds": []
+        },
+        {
+          "id": "G6",
+          "label": "Determinism (vector checksum and double run)",
+          "verdict": "Pass",
+          "blocks": true,
+          "detail": "both checks matched",
+          "caseIds": []
+        },
+        {
+          "id": "G7",
+          "label": "Supported-case gate row (reported only)",
+          "verdict": "Not evaluated",
+          "blocks": false,
+          "detail": "0 supported of 20 candidate cases in tfidf (in-run); 0 lost; 20 comparator candidate cases have no adjudicated support, so what could be lost is unknown. A human must adjudicate judgments.json and record a new baseline",
+          "caseIds": []
+        }
+      ],
+      "paraphrase": {
+        "baseline": {
+          "hits": 5,
+          "n": 13,
+          "interval": {
+            "low": 0.17709446581236818,
+            "high": 0.6447751902773146
+          }
+        },
+        "candidate": {
+          "hits": 12,
+          "n": 13,
+          "interval": {
+            "low": 0.6668546607175265,
+            "high": 0.9862899336203037
+          }
+        },
+        "gain": 0.5384615384615384,
+        "gained": ["q006", "q028", "q046", "q058", "q062", "q072", "q104"],
+        "lost": []
+      },
+      "cases": [
+        {
+          "id": "q001",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q002",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 8,
+          "selected": null,
+          "grade": null,
+          "label": "Missed supporting passage"
+        },
+        {
+          "id": "q003",
+          "category": "overlap-trap",
+          "answerability": "answerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 2,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q004",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-kestrel-resignation#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q005",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q006",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q007",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-speech-draft#0",
+          "grade": 0,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q008",
+          "category": "overlap-trap",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-boiler-2026#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q009",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-odile-move#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q010",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q011",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-odile-move#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q012",
+          "category": "overlap-trap",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-odile-move#1",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q017",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-juno-vet#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q018",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q019",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-juno-dunes#1",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q020",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-juno-dunes#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q021",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-boiler-2025#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q022",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-boiler-2026#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q023",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-boiler-2026#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q024",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-boiler-2026#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q025",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q026",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q027",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-tidewatch-launch#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q028",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 2,
+          "selected": "n-tidewatch-retro#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q029",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-tidewatch-pellmoor#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q030",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q031",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q037",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-allotment-plot#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q038",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q039",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q045",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-run-10k#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q046",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q047",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-run-10k#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q048",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q049",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-bookclub-orchard#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q050",
+          "category": "overlap-trap",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 2,
+          "selected": "n-bookclub-host#0",
+          "grade": 1,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q051",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "clarify-date",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q052",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q057",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-speech-draft#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q058",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q059",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q060",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-wedding-day#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q061",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q062",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q063",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q064",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-lantern-first-week#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q065",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-lantern-first-week#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q066",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q071",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-priya-review#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q072",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 4,
+          "selected": "n-lantern-first-week#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q073",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-priya-review#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q074",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-lantern-first-week#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q075",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q081",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "list",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "list:n-ferry-timetable",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q082",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "list",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "list:n-hettie-dinner",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q083",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "list",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "list:n-cottage-offer,n-tidewatch-pellmoor",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q084",
+          "category": "temporal",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q085",
+          "category": "temporal",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q086",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q087",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "list",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "list:n-ferry-timetable,n-hettie-dinner,n-boiler-2026,n-cottage-offer,n-tidewatch-pellmoor",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q088",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q089",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-lido-dawn#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q090",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-lido-dawn#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q091",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q092",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q096",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-rent-rise#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q097",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-cottage-viewing#0",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q098",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "No supporting passage"
+        },
+        {
+          "id": "q099",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-rent-rise#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q103",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-flu#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q104",
+          "category": "paraphrase",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 2,
+          "selected": "n-rent-rise#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q105",
+          "category": "unanswerable",
+          "answerability": "unanswerable",
+          "route": "no-match",
+          "refused": true,
+          "firstRelevantRank": null,
+          "selected": null,
+          "grade": null,
+          "label": null
+        },
+        {
+          "id": "q106",
+          "category": "temporal",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 2,
+          "selected": "n-ferry-timetable#0",
+          "grade": 0,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q110",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 1,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q111",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "clarify-meaning",
+          "refused": true,
+          "firstRelevantRank": 3,
+          "selected": null,
+          "grade": null,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q112",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-parcel-kestrel#1",
+          "grade": 1,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q113",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 4,
+          "selected": "n-odile-move#0",
+          "grade": 0,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q118",
+          "category": "answerable",
+          "answerability": "answerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 1,
+          "selected": "n-quince-jam#0",
+          "grade": 2,
+          "label": "Needs human judgment"
+        },
+        {
+          "id": "q119",
+          "category": "overlap-trap",
+          "answerability": "unanswerable",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": null,
+          "selected": "n-parcel-kestrel#1",
+          "grade": 1,
+          "label": "Wrong selected passage"
+        },
+        {
+          "id": "q120",
+          "category": "ambiguous",
+          "answerability": "ambiguous",
+          "route": "passages",
+          "refused": false,
+          "firstRelevantRank": 2,
+          "selected": "n-greenhouse#0",
+          "grade": 0,
+          "label": "Needs human judgment"
+        }
+      ]
+    }
+  ],
+  "outcome": {
+    "verdict": "No-go",
+    "reasons": [
+      "Hybrid G2 Fail: 1 new false answers against tfidf (in-run)",
+      "Hybrid G3 Fail: 1 new grade-0 answers: q011"
+    ]
+  },
+  "limitations": [
+    "80 development cases; the paraphrase slice is 13 cases, so one case moves its Recall@5 by 7.7 points. A dev result is not a held-out result.",
+    "Support is not adjudicated (49 drafts), so G7 is reported, never passed; G3 (no new grade-0 answer) is the proxy.",
+    "τ was chosen on dev by D6 step 1; every row of the grid is reported so the choice can be checked.",
+    "The corpus is synthetic, short and English; it is a decision instrument, not a claim about real libraries."
+  ],
+  "runner": {
+    "repeats": 2,
+    "rankDepth": 50,
+    "node": "v22.21.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "timezone": "UTC"
+  }
+}

@@ -956,4 +956,85 @@ Eager in `COPY.semantic` (small strings only):
 
 ## Build notes
 
-<!-- Empty until the build. Record: the τ grid and choice; the decision record path and verdict (G1–G7 with numerators, denominators and intervals); per-candidate dev metrics; the measured envelope and hardware; bundle (production and flag-on); bench P1–P3; eval:retrieval identity; deviations with reasons; review fixes. -->
+**Scope built: phase 1 only (evaluation).** Phase 2 (the runtime feature: D9–D22) is **deferred by owner scoping**, not by the decision record. The app's behaviour and initial route are unchanged. See "Phase 2: what is needed to start" below.
+
+### Verdict
+
+**No-go (dev), real model.** Record: `bench/retrieval/decisions/ai-05-semantic-fd9be3d-20261220-dev.{json,md}` (`--embedder minilm`, `Xenova/all-MiniLM-L6-v2` int8 at `751bff3`, onnxruntime-web 1.31.1, embedder id `minilm-l6-v2-int8@751bff3/wp256-mean-l2/v1`, corpus `sha256:d3e6214404e9`, vectors `sha256:9ae4cd955c12`). τ = 0.5 by D6 step 1 (no τ in the grid qualified, so the fallback applies).
+
+Hybrid (RRF k = 60) against TF-IDF on dev, 80 cases:
+
+| Gate                                 | Verdict       | Numbers                                                                                                    |
+| ------------------------------------ | ------------- | ---------------------------------------------------------------------------------------------------------- |
+| G1 paraphrase Recall@5 gain ≥ 10 pp  | Pass          | 5/13 [17.7%, 64.5%] → 12/13 [66.7%, 98.6%], +53.8 pp; gained q006 q028 q046 q058 q062 q072 q104, lost none |
+| G2 zero new false answers            | **Fail**      | 1 new: q019 (false answers 11/26 → 12/26)                                                                  |
+| G3 zero new grade-0 passages         | **Fail**      | 1 new: q011 ("When is Odile's birthday?" answered from a grade-0 passage)                                  |
+| G4 Recall@5 not lower, refusals ≤ +1 | Pass          | Recall@5 31/42 → 40/42; non-paraphrase answerable refusals 9 → 7                                           |
+| G5 citations                         | Pass          | 46/46 valid                                                                                                |
+| G6 determinism                       | Pass          | vector checksum and double run matched                                                                     |
+| G7 supported cases                   | Not evaluated | 49 drafts unadjudicated (reported, never passed)                                                           |
+
+Per-candidate dev metrics (τ 0.5):
+
+| Arm                | Recall@5 | False answers | False refusals | Paraphrase Recall@5 | Blocking gates                                                                        |
+| ------------------ | -------- | ------------- | -------------- | ------------------- | ------------------------------------------------------------------------------------- |
+| tfidf (comparator) | 31/42    | 11/26         | 19/42          | 5/13                | —                                                                                     |
+| bm25               | 31/42    | 11/26         | 19/42          | 5/13                | G1 Fail; G2–G6 Pass                                                                   |
+| dense              | 40/42    | 8/26          | 22/42          | 12/13               | G2 Fail (q019 q031 q066), G3 Fail (q031), G4 Fail (q012 q021 q057 q106 newly refused) |
+| hybrid             | 40/42    | 12/26         | 15/42          | 12/13               | G2 Fail (q019), G3 Fail (q011)                                                        |
+
+τ grid, hybrid new false answers / new grade-0: 0.3 → 8 / 8, 0.35 → 8 / 7, 0.4 → 7 / 5, 0.45 → 2 / 1, 0.5 → 1 / 1. Recall@5 40/42 and paraphrase 12/13 at every τ. The semantic signal is strong for recall; the blocker is two refusal-safety cases that τ alone does not remove within the grid. BM25 differs from TF-IDF on 2 of 80 cases (q004 selects a different passage of the same note; q112 refuses) with identical aggregates, so the BM25 rule (D6) does not trigger and BM25 alone is not worth adopting on this evidence.
+
+Fake embedder (CI plumbing check, `npm run eval:retrieval:candidates`, about 1.2 s): hybrid 34/42, false answers 12/26, paraphrase 7/13; dense 28/42; no-go. These numbers are not evidence; the report says so first.
+
+Envelope: the full real-model run (download verification, two embedding passes over the corpus and 80 queries per arm, five-τ grid) takes about 6 s wall clock on an Apple M1, Node 22.21.0, WASM single thread. Model and runtime downloaded once into `.cache/` (model about 23 MB; runtime install about 154 MB, outside `node_modules`).
+
+### What was built
+
+- `src/engine/providers.ts`: provider policies and ids (`keyword-tfidf@1`, `semantic(name, τ)`, `hybrid-rrf60@1`), `RRF { k: 60, depth: 50 }`, `SemanticRanking` and helpers.
+- `src/engine/fusion.ts`: `joinHits`, `fuse`, `rankCandidates`, `decideCandidates`, `executeWith`. With no options `executeWith` returns `execute` unchanged; hybrid without a semantic ranking falls back to keyword with `fallback: "unavailable"`.
+- `src/semantic/embedder/{types,fake}.ts`: `Embedder`, `cosine`, the deterministic fake (`fake-hash-v1`, FNV-1a, 64 dims, concept groups).
+- `src/types.ts`: optional `CandidateDecision.keywordRank/semantic/fusedRank` and `Answer.retrieval` (unused by the app).
+- `src/engine/router.ts`: `export` added to existing helpers; no logic change.
+- `bench/retrieval/candidates/`: BM25 (k1 1.2, b 0.75), dense and hybrid adapters, MiniLM embedder (bench-only, dynamic import from `.cache`), gates G1–G7 with Wilson intervals, τ grid, decision, CLI, Markdown report, Node entry.
+- `bench/retrieval/gate.ts` (`crossAdapter` identity) and `adapter.ts` (optional `prepare`).
+- `scripts/eval-semantic-local.mjs`, npm scripts `eval:retrieval:candidates` and `eval:retrieval:semantic-local`; a CI eval step runs the fake candidates.
+- `src/test/setup.ts`: fetch guard ("Tests must not download model assets").
+- Tests: `fusion.test.ts`, `fake.test.ts`, `candidates.test.ts`, `decision.test.ts`.
+
+### Checks
+
+- Initial route bundle 172,193 B, unchanged (`check-bundle`, not updated).
+- `npm run eval:retrieval` output identical to before except the report path.
+- Typecheck, prettier and oxlint (23 warnings, unchanged) pass; full Vitest suite 2,313 tests pass.
+- `package.json` dependencies and `package-lock.json` unchanged.
+
+### Deviations, with reasons
+
+1. **No model runtime in `package.json`** (owner scoping, supersedes Open risk 10 and D4's devDependency). The local script installs `onnxruntime-web@1.31.1` and `@huggingface/tokenizers` at pinned versions into `.cache/semantic-runtime/` and downloads the model into `.cache/semantic/` with sha256 checks. `.cache/` is gitignored. CI never loads it; `--embedder minilm` is refused under `CI`.
+2. **MiniLM embedder lives in `bench/retrieval/candidates/minilm.ts`**, not `src/semantic/`, so the app never references the runtime. `sentences.ts`, `manifest.ts`, `consentVersion` and the `closest` sentence are phase 2.
+3. **`executeWith` lives in `fusion.ts`** instead of extending `execute`'s signature, so the shipped keyword path stays byte-identical and the seam is tree-shaken from the app. `SHOWN` is duplicated as a local constant in `fusion.ts` because exporting it from `router.ts` cost one byte.
+4. **`similarity-below-threshold`** is carried on `CandidateDecision.semantic.rejection`, not added to `Rejection`, to keep `answerView.ts` and the bundle unchanged.
+5. **`prepare(corpus, queries, now)`** takes `now` so the adapters interpret queries with the fixed clock; `--tau` is optional (the grid rule is used without it).
+6. **The D6 step 1 τ rule** is applied literally (highest qualifying τ, else 0.5). Because answering is monotone in τ the highest qualifying τ is usually the top of the grid; the report also lists the lowest qualifying τ. Owner to confirm the wording.
+
+### Known limitations
+
+- Dev only: 80 cases, 13 paraphrase cases (one case moves paraphrase Recall@5 by 7.7 pp). No held-out run.
+- G7 cannot pass until the 49 draft judgments are adjudicated; G3 is the proxy.
+- Synthetic, short, English corpus.
+
+### Phase 2: what is needed to start
+
+1. A dev **go**: a hybrid that clears G2 and G3 (for example a semantic-only answer requiring keyword coverage, a higher τ grid, or a better model), re-run with `npm run eval:retrieval:semantic-local -- --record`, then the held-out confirmation (owner).
+2. Owner decisions 2 and 3 (hosting; model-weight, training-data and dependency terms).
+3. Then D9–D22: `public/semantic/` manifest with `consentVersion` and the hash-verified loader, the worker and sandboxed iframe host, the per-workspace semantic index, the settings UI and Ask copy, `VITE_SEMANTIC` flag-on bundle budgets, and bench P1–P3.
+
+### Review fixes
+
+1. **Runtime install pruning.** `scripts/eval-semantic-local.mjs` installed only the missing pin into a `package.json` with no dependencies, so npm pruned the other pin as extraneous and the runs alternated. The install plan now lives in `bench/retrieval/candidates/runtime.ts` (`planRuntimeInstall`): when any pin is missing or differs, every pin is written as a dependency and installed together (`npm install --ignore-scripts --no-package-lock`). Tested in `runtime.test.ts`, and checked end to end by deleting one package and running twice.
+2. **`--record` with the fake embedder.** It wrote a fake decision into the append-only `decisions/` and would block a real record that day. `--record` is now a usage error unless `--embedder minilm` ("a fake run is not decision evidence"); tested in `candidates.test.ts`.
+
+### Owner decisions still needed
+
+Held-out run; model hosting; model-weight and training-data terms; BM25 adoption (not recommended on this evidence); paraphrase slice size; the τ-rule wording; adjudicating the 49 drafts (and q030, as before).
