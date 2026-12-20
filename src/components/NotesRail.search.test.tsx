@@ -126,7 +126,7 @@ describe("NotesRail search wiring", () => {
     await user.click(glyph());
 
     expect(field()).toHaveFocus();
-    expect(screen.queryByRole("button", { name: "New note" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New document" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Search notes" })).toBeNull();
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -342,7 +342,7 @@ describe("NotesRail search wiring", () => {
     const user = userEvent.setup();
     const { onCreate } = renderRail();
 
-    await user.click(screen.getByRole("button", { name: "New note" }));
+    await user.click(screen.getByRole("button", { name: "New document" }));
 
     expect(onCreate).toHaveBeenCalledTimes(1);
   });
@@ -355,7 +355,7 @@ describe("NotesRail search wiring", () => {
   it("marks the new-note button with the class App.tsx uses to restore focus", () => {
     renderRail();
 
-    const button = screen.getByRole("button", { name: "New note" });
+    const button = screen.getByRole("button", { name: "New document" });
     expect(button).toHaveClass("notes-rail__new");
     expect(document.querySelectorAll(".notes-rail__new")).toHaveLength(1);
   });

@@ -152,6 +152,25 @@
           "gzipBytes": 16023
         }
       ]
+    },
+    {
+      "date": "2026-12-20T16:16:33.303Z",
+      "commit": "00403fd",
+      "node": "v22.21.0",
+      "justification": "Notes 05 (#33): one editor; lazy dialogs, Preview, adoption gate",
+      "jsGzipBytes": 149118,
+      "cssGzipBytes": 15767,
+      "totalGzipBytes": 164885,
+      "files": [
+        {
+          "path": "assets/index-BbwilIcc.css",
+          "gzipBytes": 15767
+        },
+        {
+          "path": "assets/index-c-wqW-Fm.js",
+          "gzipBytes": 149118
+        }
+      ]
     }
   ]
 }

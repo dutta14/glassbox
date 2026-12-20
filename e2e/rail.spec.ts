@@ -354,7 +354,7 @@ test.describe("rail behaviour", () => {
     await expect(noteList(page)).toHaveCount(0);
     await expect(rail(page).getByText("Glassbox")).toHaveCount(0);
     await expect(rail(page).getByRole("tab")).toHaveCount(0);
-    for (const name of ["New note", "Search notes", "Settings"]) {
+    for (const name of ["New document", "Search notes", "Settings"]) {
       await expect(
         rail(page).getByRole("button", { name, exact: true }),
       ).toHaveCount(0);
@@ -494,7 +494,7 @@ test.describe("rail empty and first-run states", () => {
     await expect(message).toHaveText(EMPTY_NOTES_COPY);
     await expect(message).toHaveCSS("text-align", "center");
     await expect(
-      rail(page).getByRole("button", { name: "New note", exact: true }),
+      rail(page).getByRole("button", { name: "New document", exact: true }),
     ).toBeEnabled();
   });
 

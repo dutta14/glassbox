@@ -55,6 +55,8 @@ export const useModalDialog = (
       const dialog = dialogRef.current;
       if (!dialog) return;
       if (e.key === "Escape") {
+        // An input method's candidate takes Escape first (Notes 05 D17.5).
+        if (e.isComposing || e.keyCode === 229) return;
         e.stopPropagation();
         onEscapeRef.current();
         return;

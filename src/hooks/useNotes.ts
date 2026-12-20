@@ -7,6 +7,8 @@ import {
 } from "react";
 import type { Note, NoteFormat } from "../types";
 import type { LoadReport, NotesStore } from "../storage/types";
+import type { MetaChange } from "../document/metaPatch";
+import { isStillCurrent, type SaveCapture } from "../editor/saveCapture";
 import { newNote, parseTags } from "../storage/notes";
 import { StaleWorkspaceError } from "../workspace/scope";
 import { classifyFsError } from "../workspace/types";
@@ -15,8 +17,11 @@ import {
   DocumentChangedOnDisk,
   NEWLINES_NORMALISED_MESSAGE,
 } from "../document/write";
+import type { NotesOpsContext } from "./notesDocumentOps";
 
-const errorMessage = (error: unknown): string =>
+const loadOps = () => import("./notesDocumentOps");
+
+export const errorMessage = (error: unknown): string =>
   typeof error === "object" && error !== null && "message" in error
     ? String((error as { message: unknown }).message)
     : String(error);
@@ -34,7 +39,7 @@ const AUTOSAVE_MS = 500;
  * a machine wrote being quoted back as theirs. `no-ask` is the owner's own
  * exclusion (AI 03) and is load-bearing for the same reason.
  */
-const PROVENANCE_TAGS: ReadonlySet<string> = new Set([
+export const PROVENANCE_TAGS: ReadonlySet<string> = new Set([
   "ai-generated",
   "no-ask",
 ]);
@@ -45,31 +50,29 @@ const extractTagsFromBody = (body: string): string[] => {
 };
 
 /**
- * The tags a note should carry after its body was edited.
+ * The tags a note declares apart from its body (Notes 05 D11). A Markdown
+ * document's are its front matter's, changed only by a metadata transaction.
+ * A legacy or browser note's are the stored set minus what its body produces,
+ * provenance tags always kept: they are never something the body wrote.
  *
- * Tags are written as hashtags in the body, so the body is their source. But
- * it is not their only source: notes brought in from elsewhere carry tags in
- * their front matter with no hashtag anywhere in the text. Rebuilding the list
- * from the body alone deleted every one of those on the first keystroke, which
- * silently cost a note its subject, its series, and its exclusion from search.
- *
- * So the previous body is consulted too. A tag the old body produced and the
- * new one does not was deliberately removed by deleting its hashtag, and goes.
- * A tag the body never produced was set some other way and stays.
+ * Notes brought in from elsewhere carry tags with no hashtag anywhere in the
+ * text. Deriving tags from the body alone, or letting a deleted hashtag take
+ * a tag the file also declares, silently costs a note its subject, its series
+ * and its exclusion from Ask.
  */
-const mergeTags = (
-  previous: string[],
-  previousBody: string,
-  nextBody: string,
-): string[] => {
-  const fromOldBody = new Set(extractTagsFromBody(previousBody));
-  const merged = [...extractTagsFromBody(nextBody)];
-  for (const tag of previous) {
-    const managedByBody = fromOldBody.has(tag) && !PROVENANCE_TAGS.has(tag);
-    if (!managedByBody && !merged.includes(tag)) merged.push(tag);
-  }
-  return merged;
+export const storedTagsOf = (note: Note): string[] => {
+  if (note.source?.kind === "markdown" && note.source.storedTags)
+    return note.source.storedTags;
+  const fromBody = new Set(extractTagsFromBody(note.body));
+  return note.tags.filter(
+    (tag) => PROVENANCE_TAGS.has(tag) || !fromBody.has(tag),
+  );
 };
+
+/** Stored tags first, then the body's, without duplicates. Body tags only add. */
+export const tagsFor = (stored: readonly string[], body: string): string[] => [
+  ...new Set([...stored, ...extractTagsFromBody(body)]),
+];
 
 /**
  * The library in the order it was written, newest first.
@@ -104,7 +107,7 @@ const mergeBatch = (prev: Note[], batch: Note[]): Note[] => {
   return sortByCreated([...byId.values()]);
 };
 
-const sortByCreated = (notes: Note[]): Note[] =>
+export const sortByCreated = (notes: Note[]): Note[] =>
   [...notes].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
 export type NotesStatus = "loading" | "ready" | "error";
@@ -114,7 +117,31 @@ export type NotesStatus = "loading" | "ready" | "error";
  * store's put resolved, never when the write was merely handed over. A note
  * with no entry has not been edited since it was opened.
  */
-export type SaveStatus = "saved" | "unsaved" | "saving" | "failed";
+export type SaveStatus = "saved" | "unsaved" | "saving" | "failed" | "draft";
+
+/** What an explicit save did (Notes 05 D4). */
+export type SaveNowResult = "saved" | "noop" | "failed" | "conflict";
+
+/** The first save of a new document (Notes 05 D7). */
+export type SaveNewResult =
+  | { ok: true; id: string }
+  | { ok: false; exists: string }
+  | { ok: false; failure: WriteFailure; message: string };
+
+/** A title or tag change through Document details (Notes 05 D9). */
+export type PatchMetaResult =
+  | { ok: true }
+  | {
+      ok: false;
+      reason: "blocked" | "protected" | "invalid-tag" | "failed" | "conflict";
+      message?: string;
+    };
+
+/** Rename file (Notes 05 D8). */
+export type RenameNoteResult =
+  | { ok: true; oldRemoved: boolean }
+  | { ok: false; exists: string }
+  | { ok: false; failure: WriteFailure; message: string; conflict?: boolean };
 
 /** Why a note could not be written. Mirrors the store's own refusal. */
 export type WriteFailure = "quota" | "permission" | "other";
@@ -158,6 +185,8 @@ export interface NewNoteContent {
 export interface UseNotesOptions {
   /** Called when a write is refused for permission, so access can be marked lost. */
   onAccessLost?: () => void;
+  /** A commit of this note resolved and is current: a kept draft can go (D14.5). */
+  onCommitted?: (id: string) => void;
 }
 
 export interface ExternalConflict {
@@ -237,6 +266,29 @@ export interface UseNotesResult {
   saveMessageFor: (id: string) => string | null;
   /** Files the last read could not load, and anything else it has to say (notes-04 D6). */
   loadReport: LoadReport | null;
+  /** Notes 05 D7: documents being written that have never been saved. Not in `notes`. */
+  newDocuments: Note[];
+  /** Saves now: Cmd/Ctrl+S and the Save button. Never during a conflict. */
+  saveNow: (id: string) => Promise<SaveNowResult>;
+  /** Writes a new document for the first time, under `fileName` in a folder. */
+  saveNew: (id: string, fileName: string | null) => Promise<SaveNewResult>;
+  patchMeta: (id: string, change: MetaChange) => Promise<PatchMetaResult>;
+  renameNote: (id: string, fileName: string) => Promise<RenameNoteResult>;
+  /** Replaces the buffer with the file on disk (D12). */
+  reloadFromDisk: (id: string) => Promise<boolean>;
+  /** The body field remounts when this changes: a reload or a restored draft. */
+  remountKeyFor: (id: string) => number;
+  remountNote: (id: string) => void;
+  /** The file changed on disk under an edit; writes stop until reload (D12). */
+  changedOnDisk: (id: string) => boolean;
+  /** A recovery draft holds this note's text (D14). */
+  markDraftKept: (id: string) => void;
+  /** An input method is composing in this note's body (D5.3). */
+  setComposing: (id: string, composing: boolean) => void;
+  /** Dirty, failed or in conflict, read synchronously for the leave guard (D15). */
+  needsSaving: (id: string) => boolean;
+  /** Writes this note's queued text now and reports whether it is committed. */
+  flushNote: (id: string) => Promise<boolean>;
 }
 
 /**
@@ -245,7 +297,7 @@ export interface UseNotesResult {
  * matters for the folder store, where an overlapping write can truncate a
  * file; it is harmless but consistent for the localStorage store.
  */
-interface NoteWriteState {
+export interface NoteWriteState {
   id: string;
   /**
    * The store this note's writes belong to, fixed when the edit was queued.
@@ -259,9 +311,13 @@ interface NoteWriteState {
   failed: boolean;
   /** Why the last write was refused, when it was. */
   failure: WriteFailure | null;
+  /** The buffer revision `pending` was taken at (D3). */
+  pendingRevision: number;
+  /** The workspace generation the state was made in (D4.2). */
+  generation: number;
 }
 
-const writeFailureOf = (err: unknown): WriteFailure => {
+export const writeFailureOf = (err: unknown): WriteFailure => {
   const kind = classifyFsError(err);
   return kind === "denied" ? "permission" : kind;
 };
@@ -271,8 +327,10 @@ export const useNotes = (
   options: UseNotesOptions = {},
 ): UseNotesResult => {
   const onAccessLostRef = useRef(options.onAccessLost);
+  const onCommittedRef = useRef(options.onCommitted);
   useLayoutEffect(() => {
     onAccessLostRef.current = options.onAccessLost;
+    onCommittedRef.current = options.onCommitted;
   });
   const [notes, setNotes] = useState<Note[]>([]);
   const [status, setStatus] = useState<NotesStatus>("loading");
@@ -289,6 +347,17 @@ export const useNotes = (
   const [saveMessages, setSaveMessages] = useState<
     Readonly<Record<string, string>>
   >({});
+  const saveMessagesRef = useRef(saveMessages);
+  useLayoutEffect(() => {
+    saveMessagesRef.current = saveMessages;
+  });
+  const [newDocuments, setNewDocuments] = useState<Note[]>([]);
+  const [remountKeys, setRemountKeys] = useState<
+    Readonly<Record<string, number>>
+  >({});
+  const [conflicted, setConflicted] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
 
   /* A new store is a new workspace: nothing from the previous one may be on
      screen, even for the render before its list arrives. */
@@ -301,6 +370,8 @@ export const useNotes = (
     setExternalConflicts([]);
     setSaveStatuses({});
     setSaveMessages({});
+    setNewDocuments([]);
+    setConflicted(new Set());
   }
 
   const writeStates = useRef<Map<string, NoteWriteState>>(new Map());
@@ -319,6 +390,22 @@ export const useNotes = (
      based on (Notes 02, D7). */
   const savedUpdatedAt = useRef<Map<string, string>>(new Map());
   const savedRevision = useRef<Map<string, string>>(new Map());
+  const newDocsRef = useRef<Note[]>(newDocuments);
+  newDocsRef.current = newDocuments;
+  /* Per-note buffer revisions (D3): bumped on every edit, outside React
+     state so typing re-renders nothing it did not before. */
+  const bufferRevisions = useRef<Map<string, number>>(new Map());
+  const generation = useRef(0);
+  const composing = useRef<Set<string>>(new Set());
+  const conflictRef = useRef<Set<string>>(new Set());
+  conflictRef.current = conflicted as Set<string>;
+  const revisionOf = (id: string): number =>
+    bufferRevisions.current.get(id) ?? 0;
+  const bumpRevision = (id: string): number => {
+    const next = revisionOf(id) + 1;
+    bufferRevisions.current.set(id, next);
+    return next;
+  };
 
   /* Reads through the ref rather than closing over the store, so the identity
      is stable for the whole session. An effect that fetches an image depends
@@ -376,6 +463,15 @@ export const useNotes = (
     [],
   );
 
+  const setConflict = useCallback((id: string, on: boolean): void => {
+    if (conflictRef.current.has(id) === on) return;
+    const next = new Set(conflictRef.current);
+    if (on) next.add(id);
+    else next.delete(id);
+    conflictRef.current = next;
+    setConflicted(next);
+  }, []);
+
   const flushState = useCallback(
     async (state: NoteWriteState): Promise<void> => {
       if (state.running) {
@@ -383,6 +479,14 @@ export const useNotes = (
       }
       while (state.pending) {
         const note = state.pending;
+        const capture: SaveCapture = {
+          workspaceGeneration: state.generation,
+          noteId: note.id,
+          path: note.source?.path ?? null,
+          base: note.source?.revision ?? null,
+          bufferRevision: state.pendingRevision,
+          kind: "text",
+        };
         state.pending = null;
         /* This write carries the edit the timer was waiting for. Left
            running, the timer would make a fully saved note read as unsaved. */
@@ -402,8 +506,10 @@ export const useNotes = (
           (err: unknown) => {
             failed = true;
             failure = writeFailureOf(err);
-            if (err instanceof DocumentChangedOnDisk)
+            if (err instanceof DocumentChangedOnDisk) {
               message = CHANGED_ON_DISK_MESSAGE;
+              if (state.store === storeRef.current) setConflict(note.id, true);
+            }
             console.error("Failed to save note", err);
           },
         );
@@ -421,13 +527,45 @@ export const useNotes = (
         if (!failed && note.source?.newline === "mixed")
           message = NEWLINES_NORMALISED_MESSAGE;
         markMessage(state, message);
+        // Saved only if nothing moved since the capture (D4.2).
+        const current =
+          state.store === storeRef.current &&
+          isStillCurrent(capture, {
+            workspaceGeneration: generation.current,
+            bufferRevision: revisionOf(note.id),
+          });
         if (failed) markSave(state, "failed");
-        else if (state.pending === null && state.timer === null)
+        else if (state.pending === null && state.timer === null && current) {
           markSave(state, "saved");
-        else markSave(state, "unsaved");
+          onCommittedRef.current?.(note.id);
+        } else markSave(state, "unsaved");
       }
     },
-    [markSave, markMessage],
+    [markSave, markMessage, setConflict],
+  );
+
+  /* The autosave timer (D4.3). An input method still composing when it
+     expires re-arms it instead of writing (D5.3); a document whose file
+     changed on disk is never written by it (D12.3). */
+  const armTimer = useCallback(
+    (state: NoteWriteState): void => {
+      const arm = (): void => {
+        if (state.timer !== null) window.clearTimeout(state.timer);
+        state.timer = window.setTimeout(() => {
+          state.timer = null;
+          if (state.store === storeRef.current) {
+            if (composing.current.has(state.id)) {
+              arm();
+              return;
+            }
+            if (conflictRef.current.has(state.id)) return;
+          }
+          void flushState(state);
+        }, AUTOSAVE_MS);
+      };
+      arm();
+    },
+    [flushState],
   );
 
   const scheduleWrite = useCallback(
@@ -442,23 +580,26 @@ export const useNotes = (
           running: null,
           failed: false,
           failure: null,
+          pendingRevision: 0,
+          generation: generation.current,
         };
         writeStates.current.set(note.id, state);
       }
       draftIds.current.delete(note.id);
       state.pending = note;
-      state.failed = false;
-      markSave(state, "unsaved");
-      if (state.timer !== null) window.clearTimeout(state.timer);
-      const scheduled = state;
+      state.pendingRevision = revisionOf(note.id);
+      const inConflict = conflictRef.current.has(note.id);
+      state.failed = inConflict;
+      markSave(state, inConflict ? "failed" : "unsaved");
+      if (state.timer !== null) {
+        window.clearTimeout(state.timer);
+        state.timer = null;
+      }
       // Bound to the state, not looked up by id: the state may have been
       // detached by a workspace change, and must still reach its own store.
-      state.timer = window.setTimeout(() => {
-        scheduled.timer = null;
-        void flushState(scheduled);
-      }, AUTOSAVE_MS);
+      if (!inConflict && !composing.current.has(note.id)) armTimer(state);
     },
-    [flushState, markSave],
+    [armTimer, markSave],
   );
 
   const flushAllPending = useCallback(async (): Promise<FlushResult> => {
@@ -494,6 +635,18 @@ export const useNotes = (
           savedRevision.current.get(state.id) ?? note.source?.revision ?? null,
       });
     }
+    // A new document with anything in it is unsaved too (D14.1).
+    for (const note of newDocsRef.current) {
+      if (note.title.trim() === "" && note.body.trim() === "") continue;
+      unsaved.push({
+        id: note.id,
+        title: note.title,
+        note,
+        failed: false,
+        savedUpdatedAt: null,
+        savedRevision: null,
+      });
+    }
     return unsaved;
   }, [isDirty]);
 
@@ -515,19 +668,18 @@ export const useNotes = (
         for (const state of held) {
           if (state.timer !== null) continue;
           if (discard || state.store !== storeRef.current) state.pending = null;
-          else if (state.pending !== null)
-            state.timer = window.setTimeout(() => {
-              state.timer = null;
-              void flushState(state);
-            }, AUTOSAVE_MS);
+          else if (state.pending !== null) armTimer(state);
         }
       };
     },
-    [flushState],
+    [armTimer],
   );
 
   useEffect(() => {
     let cancelled = false;
+    generation.current += 1;
+    for (const state of writeStates.current.values())
+      if (state.store === store) state.generation = generation.current;
     setStatus("loading");
     setLoaded(false);
     setError(null);
@@ -618,6 +770,7 @@ export const useNotes = (
     const freshById = new Map(fresh.map((n) => [n.id, n]));
     const prev = notesRef.current;
     const nextById = new Map<string, Note>();
+    const remounted: string[] = [];
 
     for (const local of prev) {
       if (draftIds.current.has(local.id)) {
@@ -633,10 +786,10 @@ export const useNotes = (
         continue;
       }
       if (!remote) continue;
-      nextById.set(
-        local.id,
-        remote.updatedAt > local.updatedAt ? remote : local,
-      );
+      const replaced = remote.updatedAt > local.updatedAt;
+      nextById.set(local.id, replaced ? remote : local);
+      // A clean document whose file changed starts a fresh undo history (D3.4).
+      if (replaced && remote.body !== local.body) remounted.push(local.id);
     }
 
     for (const [id, remote] of freshById) {
@@ -650,6 +803,12 @@ export const useNotes = (
     }
 
     setNotes(sortByCreated([...nextById.values()]));
+    if (remounted.length > 0)
+      setRemountKeys((keys) => {
+        const next = { ...keys };
+        for (const id of remounted) next[id] = (next[id] ?? 0) + 1;
+        return next;
+      });
     if (conflicts.length > 0) {
       setExternalConflicts((prevConflicts) => {
         const seen = new Set(prevConflicts.map((c) => c.id));
@@ -710,12 +869,23 @@ export const useNotes = (
     [scheduleWrite],
   );
 
+  /* A new document (Notes 05 D7) lives only here until its first save: not
+     in `notes`, the rail, the feed, the index or Ask, and never autosaved. */
   const createDraft = useCallback((format: NoteFormat = "prose"): Note => {
     const note = newNote(format === "prose" ? {} : { format });
-    draftIds.current.add(note.id);
-    setNotes((prev) => sortByCreated([note, ...prev]));
+    const next = [note, ...newDocsRef.current];
+    newDocsRef.current = next;
+    setNewDocuments(next);
     return note;
   }, []);
+
+  const replaceNewDoc = (id: string, note: Note | null): void => {
+    const next = newDocsRef.current.flatMap((n) =>
+      n.id !== id ? [n] : note ? [note] : [],
+    );
+    newDocsRef.current = next;
+    setNewDocuments(next);
+  };
 
   /**
    * Format is its own kind of change, so it gets its own function rather than
@@ -744,6 +914,7 @@ export const useNotes = (
       // rewrite its file for nothing.
       if ((current.format ?? "prose") === format) return;
 
+      bumpRevision(id);
       const { format: _dropped, ...withoutFormat } = current;
       const nextNote: Note = {
         ...withoutFormat,
@@ -760,11 +931,11 @@ export const useNotes = (
 
   const updateNote = useCallback(
     (id: string, patch: { title?: string; body?: string }) => {
-      const current = notesRef.current.find((n) => n.id === id);
+      const fresh = newDocsRef.current.find((n) => n.id === id);
+      const current = fresh ?? notesRef.current.find((n) => n.id === id);
       if (!current) return;
-      /* A Markdown document's title comes from its file and is never
-         written (notes-04 D7). Its tags still follow the body's hashtags, in
-         memory only: the store writes nothing but the body. */
+      /* A Markdown document's title is its front matter's and changes only
+         as a metadata transaction (Notes 05 D9), never with the body. */
       const title = current.source?.metadataLocked
         ? current.title
         : (patch.title ?? current.title);
@@ -774,10 +945,11 @@ export const useNotes = (
       // schedules a disk write, which reorders the rail, marks an untouched
       // note "Edited just now", and quietly rewrites the file on open.
       if (title === current.title && body === current.body) return;
+      bumpRevision(id);
       const tags =
         body === current.body
           ? current.tags
-          : mergeTags(current.tags, current.body, body);
+          : tagsFor(storedTagsOf(current), body);
       const nextNote: Note = {
         ...current,
         title,
@@ -785,6 +957,16 @@ export const useNotes = (
         tags,
         updatedAt: new Date().toISOString(),
       };
+      if (fresh) {
+        replaceNewDoc(id, nextNote);
+        setSaveStatuses((prev) =>
+          prev[id] === "unsaved" ? prev : { ...prev, [id]: "unsaved" },
+        );
+        return;
+      }
+      notesRef.current = notesRef.current.map((n) =>
+        n.id === id ? nextNote : n,
+      );
       setNotes((prev) =>
         sortByCreated(prev.map((n) => (n.id === id ? nextNote : n))),
       );
@@ -867,6 +1049,15 @@ export const useNotes = (
 
   const discardNote = useCallback(
     (id: string) => {
+      if (newDocsRef.current.some((n) => n.id === id)) {
+        replaceNewDoc(id, null);
+        setSaveStatuses((prev) => {
+          if (!(id in prev)) return prev;
+          const { [id]: _removed, ...rest } = prev;
+          return rest;
+        });
+        return;
+      }
       if (!draftIds.current.has(id)) {
         deleteNote(id);
         return;
@@ -901,6 +1092,8 @@ export const useNotes = (
             running: null,
             failed: false,
             failure: null,
+            pendingRevision: 0,
+            generation: generation.current,
           };
           writeStates.current.set(note.id, state);
         }
@@ -967,6 +1160,178 @@ export const useNotes = (
     [saveMessages],
   );
 
+  const setStatus_ = (id: string, status: SaveStatus | null): void =>
+    setSaveStatuses((prev) => {
+      if (status === null) {
+        if (!(id in prev)) return prev;
+        const { [id]: _removed, ...rest } = prev;
+        return rest;
+      }
+      return prev[id] === status ? prev : { ...prev, [id]: status };
+    });
+
+  const setMessage_ = (id: string, message: string | null): void =>
+    setSaveMessages((prev) => {
+      if (message === null) {
+        if (!(id in prev)) return prev;
+        const { [id]: _removed, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, [id]: message };
+    });
+
+  const needsSaving = useCallback(
+    (id: string): boolean => {
+      const fresh = newDocsRef.current.find((n) => n.id === id);
+      if (fresh) return fresh.title.trim() !== "" || fresh.body.trim() !== "";
+      return isDirty(id) || conflictRef.current.has(id);
+    },
+    [isDirty],
+  );
+
+  const flushNote = useCallback(
+    async (id: string): Promise<boolean> => {
+      if (newDocsRef.current.some((n) => n.id === id)) return !needsSaving(id);
+      const state = writeStates.current.get(id);
+      if (!state) return !conflictRef.current.has(id);
+      if (conflictRef.current.has(id)) return false;
+      if (state.timer !== null) {
+        window.clearTimeout(state.timer);
+        state.timer = null;
+      }
+      await flushState(state);
+      return !isDirty(id);
+    },
+    [flushState, isDirty, needsSaving],
+  );
+
+  const saveNow = useCallback(
+    async (id: string): Promise<SaveNowResult> => {
+      if (conflictRef.current.has(id)) return "conflict";
+      const state = writeStates.current.get(id);
+      if (!state || state.store !== storeRef.current || !isDirty(id)) {
+        // Nothing to write: the no-op save (D4.5).
+        if (state && saveStatuses[id] !== "draft") markSave(state, "saved");
+        return "noop";
+      }
+      if (state.failed && state.pending === null) {
+        const note = notesRef.current.find((n) => n.id === id);
+        if (note) {
+          state.pending = note;
+          state.pendingRevision = revisionOf(id);
+        }
+      }
+      if (state.timer !== null) {
+        window.clearTimeout(state.timer);
+        state.timer = null;
+      }
+      await flushState(state);
+      if (conflictRef.current.has(id)) return "conflict";
+      return state.failed ? "failed" : "saved";
+    },
+    [flushState, isDirty, markSave, saveStatuses],
+  );
+
+  const remountNote = useCallback((id: string): void => {
+    setRemountKeys((keys) => ({ ...keys, [id]: (keys[id] ?? 0) + 1 }));
+  }, []);
+
+  const remountKeyFor = useCallback(
+    (id: string): number => remountKeys[id] ?? 0,
+    [remountKeys],
+  );
+
+  /* The rest of the document operations load when first chosen. */
+  const opsContext = (): NotesOpsContext => ({
+    store: () => storeRef.current,
+    notes: notesRef,
+    newDocs: newDocsRef,
+    setNotes,
+    replaceNewDoc,
+    setStatus: setStatus_,
+    setMessage: setMessage_,
+    saveMessage: (id) => saveMessagesRef.current[id] ?? null,
+    revisionOf,
+    bumpRevision,
+    bufferRevisions: bufferRevisions.current,
+    savedUpdatedAt: savedUpdatedAt.current,
+    savedRevision: savedRevision.current,
+    scheduleWrite,
+    writeStates: writeStates.current,
+    newState: (id) => ({
+      id,
+      store: storeRef.current,
+      timer: null,
+      pending: null,
+      running: null,
+      failed: false,
+      failure: null,
+      pendingRevision: 0,
+      generation: generation.current,
+    }),
+    flushState,
+    conflicts: conflictRef.current,
+    setConflict,
+    isDirty,
+    updateNote,
+    dismissConflict,
+    remountNote,
+    accessLost: () => onAccessLostRef.current?.(),
+  });
+  const contextRef = useRef(opsContext);
+  useLayoutEffect(() => {
+    contextRef.current = opsContext;
+  });
+  const saveNew = useCallback(
+    async (id: string, fileName: string | null) =>
+      (await loadOps()).saveNew(contextRef.current(), id, fileName),
+    [],
+  );
+  const patchMeta = useCallback(
+    async (id: string, change: MetaChange) =>
+      (await loadOps()).patchMeta(contextRef.current(), id, change),
+    [],
+  );
+  const renameNote = useCallback(
+    async (id: string, fileName: string) =>
+      (await loadOps()).renameNote(contextRef.current(), id, fileName),
+    [],
+  );
+  const reloadFromDisk = useCallback(
+    async (id: string) =>
+      (await loadOps()).reloadFromDisk(contextRef.current(), id),
+    [],
+  );
+
+  const changedOnDisk = useCallback(
+    (id: string): boolean => conflicted.has(id),
+    [conflicted],
+  );
+
+  const markDraftKept = useCallback((id: string): void => {
+    setStatus_(id, "draft");
+  }, []);
+
+  const setComposing = useCallback(
+    (id: string, on: boolean): void => {
+      if (on) {
+        composing.current.add(id);
+        return;
+      }
+      if (!composing.current.delete(id)) return;
+      // The committed text autosaves after the usual quiet (D5.3).
+      const state = writeStates.current.get(id);
+      if (
+        state &&
+        state.pending !== null &&
+        state.timer === null &&
+        !conflictRef.current.has(id)
+      )
+        armTimer(state);
+    },
+    [armTimer],
+  );
+
   return {
     notes,
     status,
@@ -991,5 +1356,18 @@ export const useNotes = (
     retrySave,
     saveMessageFor,
     loadReport,
+    newDocuments,
+    saveNow,
+    saveNew,
+    patchMeta,
+    renameNote,
+    reloadFromDisk,
+    remountKeyFor,
+    remountNote,
+    changedOnDisk,
+    markDraftKept,
+    setComposing,
+    needsSaving,
+    flushNote,
   };
 };

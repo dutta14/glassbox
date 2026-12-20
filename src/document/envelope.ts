@@ -58,6 +58,8 @@ export interface DocumentEnvelope {
 
 export interface DocumentMeta {
   tags: string[];
+  /** The declared tags without the body's hashtags (Notes 05 D11). */
+  storedTags?: string[];
   createdAt: string | null;
   /** Every readable typed date in the front matter (AI 04 D2). */
   sourceDates?: TypedDate[];
@@ -344,18 +346,21 @@ export const readEnvelope = (
   const aiGenerated = isTrue(fields["ai-generated"]);
   if (aiGenerated) authorship = "other";
 
+  const declaredTags = [
+    ...list(fields.tags),
+    ...list(fields.tag),
+    ...list(fields.keywords),
+  ];
+  const provenance = [
+    ...(isTrue(fields.exclude) || isTrue(fields["glassbox-exclude"])
+      ? ["no-ask"]
+      : []),
+    ...(aiGenerated ? ["ai-generated"] : []),
+  ];
   const tags = parseTags(
-    [
-      ...list(fields.tags),
-      ...list(fields.tag),
-      ...list(fields.keywords),
-      ...bodyTags(body),
-      ...(isTrue(fields.exclude) || isTrue(fields["glassbox-exclude"])
-        ? ["no-ask"]
-        : []),
-      ...(aiGenerated ? ["ai-generated"] : []),
-    ].join(","),
+    [...declaredTags, ...bodyTags(body), ...provenance].join(","),
   );
+  const storedTags = parseTags([...declaredTags, ...provenance].join(","));
   const format = fields.format;
   const id = fields.id;
   const sourceDates = typedDates(fields);
@@ -374,6 +379,7 @@ export const readEnvelope = (
     diagnostics,
     meta: {
       tags,
+      storedTags,
       createdAt,
       ...(sourceDates.length > 0 ? { sourceDates } : {}),
       ...(format === "verse" || format === "prose" ? { format } : {}),
@@ -405,6 +411,12 @@ export const noteFromEnvelope = (
     newline: envelope.newline,
     declaredAuthorship: envelope.meta.authorship,
     text: envelope.text,
+    bom: envelope.bom,
+    frontMatterState: envelope.frontMatter?.state ?? null,
+    gap: envelope.gap,
+    ...(envelope.meta.storedTags
+      ? { storedTags: envelope.meta.storedTags }
+      : {}),
     ...(envelope.meta.sourceDates
       ? { sourceDates: envelope.meta.sourceDates }
       : {}),

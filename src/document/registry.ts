@@ -60,6 +60,21 @@ export interface DocumentRegistry {
   /** Whether a path was recorded on disk when it was last read. */
   has(path: string): boolean;
   /**
+   * Moves a path's id to a new path (Notes 05 D8: Rename file keeps the id).
+   * False when the old path holds no id here. Written by the next `save`.
+   */
+  move(from: string, to: string): boolean;
+  /**
+   * A fresh id for a file Glassbox just created at `path`, replacing any
+   * entry a deleted file left there, so the new document inherits nothing.
+   */
+  assign(path: string): string;
+  /**
+   * Forgets `path` when it still holds `id`, after its file was deleted.
+   * False when it holds no entry or another id.
+   */
+  vacate(path: string, id: string): boolean;
+  /**
    * Writes the paths added this session, if any. False when that write
    * failed; the added ids are kept in memory and retried on the next save.
    */
@@ -105,14 +120,48 @@ export const openRegistry = async (
   const first = await readRegistry(root);
   let file: RegistryFile = first.ok ? first.file : { schema: 1, documents: {} };
   const added = new Map<string, RegistryEntry>();
+  // Renames this session: the new path's entry, and the old path with its id.
+  const moved = new Map<string, RegistryEntry>();
+  const vacated = new Map<string, string>();
 
   const known = (path: string): RegistryEntry | undefined =>
-    Object.hasOwn(file.documents, path)
-      ? file.documents[path]
-      : added.get(path);
+    moved.get(path) ??
+    (vacated.has(path)
+      ? added.get(path)
+      : Object.hasOwn(file.documents, path)
+        ? file.documents[path]
+        : added.get(path));
 
   return {
-    has: (path) => Object.hasOwn(file.documents, path),
+    has: (path) =>
+      moved.has(path) ||
+      (!vacated.has(path) && Object.hasOwn(file.documents, path)),
+    move: (from, to) => {
+      const entry = known(from);
+      if (!entry) return false;
+      added.delete(from);
+      moved.delete(from);
+      vacated.set(from, entry.id);
+      vacated.delete(to);
+      moved.set(to, entry);
+      return true;
+    },
+    assign: (path) => {
+      const fresh = { id: createId(), firstSeen: new Date().toISOString() };
+      const old = known(path);
+      added.delete(path);
+      if (old) vacated.set(path, old.id);
+      moved.set(path, fresh);
+      return fresh.id;
+    },
+    vacate: (path, id) => {
+      const entry = known(path);
+      if (!entry || entry.id !== id) return false;
+      added.delete(path);
+      moved.delete(path);
+      vacated.set(path, id);
+      return true;
+    },
     peek: (path) => known(path)?.id ?? null,
     idFor: (path) => {
       const entry = known(path);
@@ -122,18 +171,25 @@ export const openRegistry = async (
       return fresh.id;
     },
     save: async () => {
-      if (added.size === 0 || readOnly) return true;
+      if (
+        (added.size === 0 && moved.size === 0 && vacated.size === 0) ||
+        readOnly
+      )
+        return true;
       const latest = await readRegistry(root);
       if (!latest.ok) return false;
+      const documents: Record<string, RegistryEntry> = {
+        ...latest.file.documents,
+      };
+      // A renamed or deleted path leaves only if it still holds its old id.
+      for (const [path, id] of vacated)
+        if (documents[path]?.id === id) delete documents[path];
       // Another window may have recorded some of these paths since: its ids
       // are the ones on disk, so they stand and ours are dropped.
-      const pending = [...added].filter(
-        ([path]) => !Object.hasOwn(latest.file.documents, path),
-      );
-      const next: RegistryFile = {
-        ...latest.file,
-        documents: { ...latest.file.documents, ...Object.fromEntries(pending) },
-      };
+      for (const [path, entry] of added)
+        if (!Object.hasOwn(documents, path)) documents[path] = entry;
+      for (const [path, entry] of moved) documents[path] = entry;
+      const next: RegistryFile = { ...latest.file, documents };
       try {
         const dir = await root.getDirectoryHandle(GLASSBOX_DIR, {
           create: true,
@@ -149,6 +205,8 @@ export const openRegistry = async (
         }
         file = next;
         added.clear();
+        moved.clear();
+        vacated.clear();
         return true;
       } catch {
         return false;

@@ -1,0 +1,282 @@
+/* Notes 05: the editor's modes, toolbar, save control, notices and footer.
+   Quiet UI type around the writing, so the text stays the loudest thing. */
+.editor-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.editor-modes,
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.editor-modes__tab,
+.editor-toolbar__button,
+.editor-save,
+.editor-action {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 2px var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.editor-modes__tab[aria-selected="true"] {
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.editor-toolbar__button--bold {
+  font-weight: var(--fw-bold);
+}
+
+.editor-toolbar__button--italic {
+  font-style: italic;
+}
+
+.editor-toolbar__button--undo {
+  margin-left: var(--space-2);
+}
+
+.editor-toolbar__button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Its own row under the modes and Save, as in the mockup, so Save never wraps
+   onto a line by itself. */
+.editor-toolbar {
+  flex: 1 1 100%;
+  padding-block: var(--space-2);
+  border-block: 1px solid var(--color-border);
+}
+
+.editor-toolbar__hint {
+  margin-left: auto;
+  padding-left: var(--space-2);
+  white-space: nowrap;
+}
+
+.editor-controls__save {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+.editor-save {
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.editor-modes__tab:hover,
+.editor-toolbar__button:hover:not(:disabled),
+.editor-save:hover,
+.editor-action:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.editor-modes__tab:focus-visible,
+.editor-toolbar__button:focus-visible,
+.editor-save:focus-visible,
+.editor-action:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.editor-action {
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 4px;
+}
+
+.editor-failed,
+.editor-notice,
+.editor__notice,
+.editor-footer,
+.editor-details,
+.editor-panes__label,
+.editor__set-title {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.editor__notice:empty {
+  display: none;
+}
+
+.editor-failed,
+.editor-failed__actions,
+.editor-notice__actions,
+.editor-footer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.editor-notice {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius);
+  background: var(--color-warning-light);
+  color: var(--color-text);
+}
+
+.editor-notice p {
+  margin: 0 0 var(--space-2);
+}
+
+.editor-notice__title {
+  font-weight: var(--fw-semibold);
+}
+
+.editor__set-title {
+  align-self: center;
+}
+
+.editor-panes__label {
+  margin: 0 0 var(--space-2);
+}
+
+/* A flex column like .editor__inner, which the image and the body sat in
+   before the panes. The verse wrapper's auto margins depend on it: in a block
+   box they would not shrink it to the poem, and the poem would sit hard left. */
+.editor-panes__source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.editor-panes__source > * {
+  flex-shrink: 0;
+}
+
+.editor-panes__source[hidden] {
+  display: none;
+}
+
+.editor-panes__rendered {
+  min-width: 0;
+}
+
+.editor-preview__empty,
+.editor-preview__large {
+  color: var(--color-text-muted);
+}
+
+.editor-footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-6);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.editor-footer__line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.editor-details__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+.editor-details__heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: var(--fw-semibold);
+}
+
+.editor-details__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.editor-details__add {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.editor-details__note,
+.editor-details__error {
+  margin: 0;
+}
+
+.editor-details__source pre {
+  overflow-x: auto;
+  font-family: var(--font-mono);
+}
+
+/* Side by side only where both columns keep a readable measure (D2.5). */
+@media (min-width: 992px) {
+  .editor__inner--split {
+    max-width: calc(var(--editor-measure) * 2 + var(--space-6) * 3);
+  }
+
+  .editor-panes--preview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  .editor-panes--preview > .editor-panes__rendered {
+    padding-left: var(--space-6);
+    border-left: 1px solid var(--color-border);
+  }
+}
+
+/* Mounted, never shown: the field keeps its value and undo history. */
+@media (max-width: 991px) {
+  .editor-panes--preview > .editor-panes__source {
+    display: none;
+  }
+
+  .editor--preview .editor-toolbar {
+    display: none;
+  }
+}
+
+/* The toolbar scrolls inside its own row rather than wrapping onto the text. */
+@media (max-width: 767px) {
+  .editor-controls {
+    flex-wrap: wrap;
+  }
+
+  .editor-toolbar {
+    overflow-x: auto;
+  }
+
+  .editor-toolbar__hint {
+    display: none;
+  }
+
+  .editor-modes__tab,
+  .editor-toolbar__button,
+  .editor-save,
+  .editor-action {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

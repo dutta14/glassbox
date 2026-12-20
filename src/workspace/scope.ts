@@ -8,6 +8,7 @@ import type {
 } from "../storage/types";
 import type { Book, Conversation, Note } from "../types";
 import type { ProvenanceStore } from "../provenance/store";
+import type { MetaChange } from "../document/metaPatch";
 
 /**
  * Workspace identity for async work. A scope is a workspace plus the
@@ -90,6 +91,27 @@ export const scopeNotesStore = (
   },
   put: (note) => store.put(note),
   remove: (id) => store.remove(id),
+  ...(store.createDocument
+    ? {
+        createDocument: (note: Note, name: string) =>
+          store.createDocument!(note, name),
+      }
+    : {}),
+  ...(store.putMeta
+    ? {
+        putMeta: (note: Note, change: MetaChange) =>
+          store.putMeta!(note, change),
+      }
+    : {}),
+  ...(store.renameDocument
+    ? {
+        renameDocument: (note: Note, name: string) =>
+          store.renameDocument!(note, name),
+      }
+    : {}),
+  ...(store.readDocument
+    ? { readDocument: (note: Note) => store.readDocument!(note) }
+    : {}),
   ...(store.readAsset
     ? { readAsset: (path: string) => store.readAsset!(path) }
     : {}),

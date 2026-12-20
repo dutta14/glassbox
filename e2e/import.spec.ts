@@ -29,7 +29,7 @@ const malformed = file(
 const repeated = file("harbour-copy.md", essay.buffer.toString("utf8"));
 
 const openImport = async (page: Page) => {
-  await page.getByRole("button", { name: "New note options" }).click();
+  await page.getByRole("button", { name: "New document options" }).click();
   await page.getByRole("menuitem", { name: "Import Markdown" }).click();
   // The dialog is a lazy chunk, and the dev server transforms it on first
   // request, which under a parallel run can outlast the default wait.

@@ -345,43 +345,37 @@ describe("selecting from the rail sets the URL and adds one history entry (AC 2,
 });
 
 describe("creating a note navigates to it (AC 6)", () => {
-  it("New note pushes /note/<new-id> and shows an empty editor", async () => {
+  it("New document pushes /note/<new-id> and shows an empty editor", async () => {
     renderApp(["/note/n1"], { notes: [makeNote("n1", ISO, "Alpha note")] });
     const user = userEvent.setup();
     await ready();
 
-    await user.click(screen.getByRole("button", { name: "New note" }));
+    await user.click(screen.getByRole("button", { name: "New document" }));
 
     await waitFor(() => expect(pathname()).toMatch(/^\/note\/.+/));
     const editor = await screen.findByRole("region", { name: "Note editor" });
     expect(within(editor).getByLabelText("Note title")).toHaveValue("");
   });
 
-  it("New note still opens a prose note, so the default did not move", async () => {
+  it("New document still opens a prose note, so the default did not move", async () => {
     renderApp(["/note/n1"], { notes: [makeNote("n1", ISO, "Alpha note")] });
     const user = userEvent.setup();
     await ready();
 
-    await user.click(screen.getByRole("button", { name: "New note" }));
+    await user.click(screen.getByRole("button", { name: "New document" }));
 
     const editor = await screen.findByRole("region", { name: "Note editor" });
     expect(editor.querySelector(".editor__bodywrap--verse")).toBeNull();
   });
 
-  it("New note options then Verse opens a note that is laid out as verse (AC 5)", async () => {
-    // The end-to-end proof, and the only test that would catch the format
-    // being dropped somewhere between the menu and the created note. The
-    // component test can only show the right argument leaving the menu.
+  it("has no prose or verse choice any more: one New document (Notes 05 D7)", async () => {
     renderApp(["/note/n1"], { notes: [makeNote("n1", ISO, "Alpha note")] });
-    const user = userEvent.setup();
     await ready();
 
-    await user.click(screen.getByRole("button", { name: "New note options" }));
-    await user.click(screen.getByRole("menuitem", { name: "Verse" }));
-
-    await waitFor(() => expect(pathname()).toMatch(/^\/note\/.+/));
-    const editor = await screen.findByRole("region", { name: "Note editor" });
-    expect(editor.querySelector(".editor__bodywrap--verse")).not.toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Verse" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "New note options" }),
+    ).toBeNull();
   });
 });
 
@@ -758,11 +752,11 @@ describe("writing swaps the feed for the editor", () => {
   };
 
   const newPost = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(screen.getByRole("button", { name: "New note" }));
+    await user.click(screen.getByRole("button", { name: "New document" }));
     return screen.findByRole("region", { name: "Note editor" });
   };
 
-  it("says what is being written and offers Done, on a new post and on an edit", async () => {
+  it("offers Done on an edit, and says a new document is not saved yet", async () => {
     const user = userEvent.setup();
     renderApp(["/note/n2"], { notes: threePosts() });
     await screen.findByRole("region", { name: "Posts" });
@@ -770,16 +764,14 @@ describe("writing swaps the feed for the editor", () => {
     await user.click(screen.getByRole("link", { name: "Edit Middle post" }));
     const editing = await screen.findByRole("region", { name: "Note editor" });
     expect(
-      within(editing).getByText(COPY.editorBarEditing),
-    ).toBeInTheDocument();
-    expect(
       within(editing).getByRole("button", { name: "Done" }),
     ).toBeInTheDocument();
+    expect(within(editing).queryByText(COPY.editor.newBar)).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "New note options" }));
-    await user.click(screen.getByRole("menuitem", { name: "Verse" }));
-    const fresh = await screen.findByText(COPY.editorBarNewVerse);
-    expect(fresh).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "New document" }));
+    // The bar above the title and the footer both say it (Notes 05, D11).
+    const fresh = await screen.findAllByText(COPY.editor.newBar);
+    expect(fresh.length).toBeGreaterThan(0);
   });
 
   it("Done returns to the feed on the post that was being edited, with focus on the feed", async () => {
@@ -806,10 +798,8 @@ describe("writing swaps the feed for the editor", () => {
     await screen.findByRole("region", { name: "Posts" });
 
     const editor = await newPost(user);
-    // The draft is on screen at the top of the list while it is being written.
-    expect(
-      screen.getAllByRole("button", { name: /^Untitled/ }).length,
-    ).toBeGreaterThan(0);
+    // A new document joins the rail only once it is saved (Notes 05, D7).
+    expect(screen.queryByRole("button", { name: /^Untitled/ })).toBeNull();
     await user.click(within(editor).getByRole("button", { name: "Done" }));
 
     const feed = await screen.findByRole("region", { name: "Posts" });
@@ -834,7 +824,7 @@ describe("writing swaps the feed for the editor", () => {
     expect(pathname()).toBe("/note/n3");
   });
 
-  it("a new post shows its title in the rail as it is typed, and Done lands on it at the top of the feed", async () => {
+  it("a new post joins the rail once saved, and Done lands on it at the top of the feed", async () => {
     const user = userEvent.setup();
     const { store, put } = spyStore(threePosts());
     renderApp(["/note/n2"], { notesStore: store });
@@ -843,12 +833,20 @@ describe("writing swaps the feed for the editor", () => {
     const editor = await newPost(user);
     const title = within(editor).getByLabelText("Note title");
     await user.type(title, "On waiting");
-    expect(screen.getByRole("button", { name: /^On waiting/ })).toHaveAttribute(
-      "aria-current",
-      "true",
-    );
+    // Not saved, so not in the rail and never written (Notes 05, D7).
+    expect(screen.queryByRole("button", { name: /^On waiting/ })).toBeNull();
+    expect(put).not.toHaveBeenCalled();
 
-    await user.click(within(editor).getByRole("button", { name: "Done" }));
+    await user.click(within(editor).getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByRole("button", { name: /^On waiting/ }),
+    ).toHaveAttribute("aria-current", "true");
+
+    await user.click(
+      within(
+        await screen.findByRole("region", { name: "Note editor" }),
+      ).getByRole("button", { name: "Done" }),
+    );
 
     const feed = await screen.findByRole("region", { name: "Posts" });
     const articles = within(feed).getAllByRole("article");

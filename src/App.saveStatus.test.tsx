@@ -97,7 +97,8 @@ const openEditorFor = async (
 };
 
 const status = (editor: HTMLElement): string =>
-  within(editor).getByRole("status").textContent ?? "";
+  // The first status is the save status; the second is the editor's notice line.
+  within(editor).getAllByRole("status")[0].textContent ?? "";
 
 const posts = () => [
   note("n1", "First post", "A first line."),
@@ -147,19 +148,21 @@ describe("the save status in the editor", () => {
     );
 
     controlled.failWrites(false);
-    await user.click(
-      within(editor).getByRole("button", { name: "Try saving again" }),
-    );
+    await user.click(within(editor).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(status(editor)).toBe("Saved"), {
       timeout: 3000,
     });
     expect(
-      within(editor).queryByRole("button", { name: "Try saving again" }),
+      within(editor).queryByRole("button", { name: "Try again" }),
     ).toBeNull();
     expect(controlled.puts.at(-1)?.body).toBe("A first line. Kept.");
   });
 
-  it("still says Save failed on a note after the writer opens another note and comes back", async () => {
+  /* Notes 05 (D14): leaving with text the folder refused now asks first, so
+     the note can no longer be left behind and revisited without a choice.
+     This harness has no IndexedDB, so the draft is not kept; the test checks
+     that asking never costs the text or the failed state. */
+  it("asks before leaving a note whose save failed, and Cancel keeps the text, the state and the caret", async () => {
     const controlled = controlledStore(posts());
     controlled.failWrites(true);
     const user = userEvent.setup();
@@ -172,25 +175,22 @@ describe("the save status in the editor", () => {
     });
 
     await user.keyboard("{Escape}");
-    await screen.findByRole("region", { name: "Posts" });
-    await user.click(screen.getByRole("link", { name: "Edit Second post" }));
-    const second = await screen.findByRole("region", { name: "Note editor" });
-    expect(within(second).getByLabelText("Note title")).toHaveValue(
-      "Second post",
-    );
-    expect(status(second)).not.toBe("Save failed");
+    const leave = await screen.findByRole("alertdialog", {
+      name: "Save changes to First post?",
+    });
+    expect(
+      within(leave).getByRole("button", { name: "Keep draft in this browser" }),
+    ).toBeInTheDocument();
+    await user.click(within(leave).getByRole("button", { name: "Cancel" }));
 
-    await user.keyboard("{Escape}");
-    await screen.findByRole("region", { name: "Posts" });
-    await user.click(screen.getByRole("link", { name: "Edit First post" }));
-    const back = await screen.findByRole("region", { name: "Note editor" });
-
-    expect(within(back).getByLabelText("Note body")).toHaveValue(
-      "A first line. Lost.",
-    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    const back = screen.getByRole("region", { name: "Note editor" });
+    const body = within(back).getByLabelText("Note body");
+    expect(body).toHaveValue("A first line. Lost.");
+    await waitFor(() => expect(body).toHaveFocus());
     expect(status(back)).toBe("Save failed");
     expect(
-      within(back).getByRole("button", { name: "Try saving again" }),
+      within(back).getByRole("button", { name: "Try again" }),
     ).toBeInTheDocument();
   });
 });

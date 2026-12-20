@@ -177,11 +177,15 @@ describe("the retrieval index is built only when it is read", () => {
     /* Add a note, which is the cheapest way to move the corpus. The pane
        opens over the editor rather than replacing it, so the note stays put
        while the question is asked. */
-    await user.click(screen.getByRole("button", { name: "New note" }));
+    await user.click(screen.getByRole("button", { name: "New document" }));
     const body = await screen.findByRole("textbox", { name: /body/i });
     await user.type(body, "rye starter notes");
+    /* A new document joins the corpus when it is saved (Notes 05, D7); in a
+       browser-only workspace that needs no file name. */
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Saved");
     /* Still nothing: the corpus moved, and moved again on every one of those
-       seventeen characters, but nobody has asked. */
+       seventeen characters and the save, but nobody has asked. */
     expect(spy.builds).toBe(1);
 
     await ask(user, "what did I write about rye");

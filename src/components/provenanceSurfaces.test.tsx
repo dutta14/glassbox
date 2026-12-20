@@ -145,11 +145,11 @@ describe("the note's provenance line (AC 5, 6)", () => {
 });
 
 describe("the Import Markdown menu item (AC 1)", () => {
-  it("opens the import from the New note options", async () => {
+  it("opens the import from the New document options", async () => {
     const onImport = vi.fn();
     render(<NewNoteMenu onCreate={vi.fn()} onImport={onImport} />);
     await userEvent.click(
-      screen.getByRole("button", { name: "New note options" }),
+      screen.getByRole("button", { name: "New document options" }),
     );
     await userEvent.click(
       screen.getByRole("menuitem", { name: "Import Markdown" }),
@@ -167,7 +167,7 @@ describe("the Import Markdown menu item (AC 1)", () => {
       />,
     );
     await userEvent.click(
-      screen.getByRole("button", { name: "New note options" }),
+      screen.getByRole("button", { name: "New document options" }),
     );
     const item = screen.getByRole("menuitem", { name: "Import Markdown" });
     expect(item.getAttribute("aria-disabled")).toBe("true");

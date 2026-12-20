@@ -1,7 +1,13 @@
-import type { MouseEvent as ReactMouseEvent } from "react";
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+} from "react";
 import {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -16,8 +22,36 @@ import { NoteImage } from "./NoteImage";
 import { NoteNav } from "./NoteNav";
 import { useNoteReading } from "../hooks/useNoteReading";
 import { ReadingView } from "./NoteReading";
-import { lockedReason, titleDescription } from "../document/messages";
+import {
+  lockedReason,
+  metadataPatchable,
+  titleDescription,
+} from "../document/messages";
+import { formatEdit } from "../editor/formatting";
+import {
+  editorShortcut,
+  isComposingKey,
+  isMacPlatform,
+  setEditorComposing,
+} from "../editor/shortcuts";
+import * as surface from "../editor/surface";
+import { ChangedOnDiskNotice } from "./editor/ChangedOnDiskNotice";
+import { EditorFooter } from "./editor/EditorFooter";
+import { FormatToolbar, type ToolbarAction } from "./editor/FormatToolbar";
+import { ModeTabs } from "./editor/ModeTabs";
+import {
+  modePanelId,
+  modeTabId,
+  type EditorMode,
+  type EditorSession,
+} from "./editor/session";
 import "../styles/NoteEditor.css";
+import "../styles/EditorChrome.css";
+
+/* Rendering the buffer and changing metadata are never needed to open a
+   note, so neither is in the first chunk (D18.5). */
+const EditorPreview = lazy(() => import("./editor/EditorPreview"));
+const DocumentDetails = lazy(() => import("./editor/DocumentDetails"));
 
 interface NoteEditorProps {
   note: Note;
@@ -51,14 +85,11 @@ interface NoteEditorProps {
    * the note is shown but not editable (notes-02 D4).
    */
   readOnlyReasonId?: string | null;
+  /** Saving, files and recovery (Notes 05). Absent, the editor only edits. */
+  session?: EditorSession;
 }
 
-const SAVE_STATUS_TEXT: Record<SaveStatus, string> = {
-  unsaved: "Unsaved changes",
-  saving: "Saving\u2026",
-  saved: "Saved",
-  failed: "Save failed",
-};
+const SAVE_STATUS_TEXT: Record<SaveStatus, string> = COPY.editor.status;
 
 /**
  * How far right a block of verse has to move to look centred.
@@ -192,6 +223,7 @@ export const NoteEditor = ({
   onRetrySave,
   saveMessage = null,
   readOnlyReasonId = null,
+  session,
 }: NoteEditorProps) => {
   const scrollRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
@@ -216,6 +248,16 @@ export const NoteEditor = ({
   const [verseWidth, setVerseWidth] = useState<number>();
   const [verseShift, setVerseShift] = useState(0);
   const [fontsReady, setFontsReady] = useState(false);
+  const [mode, setMode] = useState<EditorMode>("write");
+  const snapRef = useRef<surface.SurfaceSnapshot | null>(null);
+  const scrollByMode = useRef<Partial<Record<EditorMode, number>>>({});
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  /* A front matter title is typed here and committed on Enter or blur, as
+     one metadata transaction (D1.4, D9). */
+  const [titleDraft, setTitleDraft] = useState<string | null>(null);
+  const [titleError, setTitleError] = useState<string | null>(null);
+  const idBase = useId().replace(/:/g, "");
+  const mac = isMacPlatform();
 
   // A poem is set as it was written. The capital that opens a chapter would
   // indent the first three lines of it out of shape, so verse never takes one.
@@ -312,6 +354,11 @@ export const NoteEditor = ({
   // down its neighbour, halfway through a sentence you have not read. Skipped
   // when a citation is steering, since that effect sets its own position.
   useLayoutEffect(() => {
+    setMode("write");
+    snapRef.current = null;
+    scrollByMode.current = {};
+    setTitleDraft(null);
+    setTitleError(null);
     if (scrollToOffset !== null) return;
     setEditing(false);
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -354,8 +401,9 @@ export const NoteEditor = ({
       return;
     }
     const read = readRef.current;
-    const inner = read?.parentElement?.parentElement;
-    if (!read || !inner) return;
+    const inner = read?.closest<HTMLElement>(".editor__inner");
+    // Hidden in Read and narrow Preview: nothing to measure until it shows.
+    if (!read || !inner || read.getClientRects().length === 0) return;
     const style = getComputedStyle(inner);
     const column =
       inner.clientWidth -
@@ -386,6 +434,7 @@ export const NoteEditor = ({
     note.id,
     editing,
     fontsReady,
+    mode,
   ]);
 
   // A narrower window can wrap a line that fitted a moment ago.
@@ -466,51 +515,127 @@ export const NoteEditor = ({
     [note.body.length, readOffset],
   );
 
-  const lockReason = lockedReason(note.source);
-  const titleLocked = lockReason !== null;
+  /* The field keeps its value, selection and undo history across modes:
+     it is hidden, never unmounted (D2.3). */
+  const changeMode = (next: EditorMode) => {
+    if (next === mode) return;
+    const field = bodyRef.current;
+    if (mode === "write" && field) snapRef.current = surface.snapshot(field);
+    if (scrollRef.current)
+      scrollByMode.current[mode] = scrollRef.current.scrollTop;
+    setMode(next);
+  };
+
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    const at = scrollByMode.current[mode];
+    if (scroller && at !== undefined) scroller.scrollTop = at;
+    if (mode !== "write") return;
+    const field = bodyRef.current;
+    const snap = snapRef.current;
+    if (!field || !snap) return;
+    snapRef.current = null;
+    surface.restore(field, snap);
+    fitToContent();
+  }, [mode, fitToContent]);
+
+  const readOnly = readOnlyReasonId !== null;
+
+  const runAction = (action: ToolbarAction) => {
+    const field = bodyRef.current;
+    if (!field || readOnly || mode === "read") return;
+    if (action === "undo") return surface.undo(field);
+    if (action === "redo") return surface.redo(field);
+    const edit = formatEdit(action, field.value, {
+      start: field.selectionStart,
+      end: field.selectionEnd,
+    });
+    surface.applyEdit(field, edit);
+  };
+
+  /* Cmd/Ctrl+S anywhere in the editor; B, I and K in the body only. Nothing
+     while an input method is composing (D5.2), and the browser's own Save
+     page is held back then too, so the key is simply ignored. */
+  const handleKeyDown = (e: ReactKeyboardEvent<HTMLElement>) => {
+    if (isComposingKey(e)) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s")
+        e.preventDefault();
+      return;
+    }
+    const shortcut = editorShortcut(e, mac);
+    if (shortcut === null) return;
+    if (shortcut === "save") {
+      if (!session) return;
+      e.preventDefault();
+      session.onSave();
+      return;
+    }
+    if (e.target !== bodyRef.current || readOnly || mode === "read") return;
+    e.preventDefault();
+    runAction(shortcut);
+  };
+
+  const source = note.source;
+  const markdown = source?.kind === "markdown";
+  const lockReason = lockedReason(source);
+  const patchable =
+    source !== undefined && markdown && metadataPatchable(source);
+  const onPatchMeta = session?.onPatchMeta;
+  const frontMatterTitle =
+    patchable &&
+    source.titleSource === "front matter" &&
+    onPatchMeta !== undefined;
+  const titleLocked = markdown ? !frontMatterTitle : lockReason !== null;
+  const canSetTitle =
+    patchable && !frontMatterTitle && onPatchMeta !== undefined && !readOnly;
   const titleNoteId = `editor-title-note-${note.id}`;
+
+  const commitTitle = () => {
+    if (titleDraft === null || !onPatchMeta) return;
+    const value = titleDraft.trim();
+    if (value === note.title || value === "") {
+      setTitleDraft(null);
+      return;
+    }
+    void onPatchMeta({ kind: "title", value }).then((result) => {
+      if (result.ok) {
+        setTitleDraft(null);
+        setTitleError(null);
+      } else
+        setTitleError(
+          result.reason === "failed"
+            ? (result.message ?? COPY.editor.status.failed)
+            : result.reason === "conflict"
+              ? COPY.editor.changedOnDisk
+              : COPY.editor.metaBlocked,
+        );
+    });
+  };
+
+  const isNewDoc = session?.isNew ?? isNew;
+  const dirty = session?.dirty ?? false;
+
+  const status = saveStatus === undefined ? undefined : saveStatus;
+  const failed = status === "failed";
 
   return (
     <section
       id="editor-panel"
       aria-label="Note editor"
-      className="editor scroll-fades"
+      className={`editor scroll-fades editor--${mode}`}
       ref={scrollRef}
+      onKeyDown={handleKeyDown}
     >
       <h2 className="sr-only">Editor</h2>
-      <div className="editor__inner">
+      <div
+        className={`editor__inner${mode === "preview" ? " editor__inner--split" : ""}`}
+      >
         {onDone && (
           <div className="editor__bar">
-            <span aria-live="polite">
-              {isNew
-                ? verse
-                  ? COPY.editorBarNewVerse
-                  : COPY.editorBarNewProse
-                : COPY.editorBarEditing}
-            </span>
+            <span>{isNewDoc ? COPY.editor.newBar : ""}</span>
             <button type="button" className="editor__done" onClick={onDone}>
               {COPY.editorDone}
             </button>
-          </div>
-        )}
-        {saveStatus !== undefined && (
-          <div className="editor__save">
-            <span
-              role="status"
-              className={`editor__save-text${saveStatus === "failed" ? " editor__save-text--failed" : ""}`}
-            >
-              {saveStatus === null ? "" : SAVE_STATUS_TEXT[saveStatus]}
-              {saveStatus !== null && saveMessage ? `. ${saveMessage}` : ""}
-            </span>
-            {saveStatus === "failed" && onRetrySave && (
-              <button
-                type="button"
-                className="editor__done"
-                onClick={onRetrySave}
-              >
-                Try saving again
-              </button>
-            )}
           </div>
         )}
         <textarea
@@ -518,29 +643,146 @@ export const NoteEditor = ({
           className="editor__title"
           aria-label="Note title"
           rows={1}
-          placeholder={COPY.placeholderTitle}
-          value={note.title}
-          /* A Markdown document's title is read from its file and never
-             written back (notes-04 D7), so it is shown, not edited. */
-          readOnly={titleLocked || readOnlyReasonId !== null}
-          aria-describedby={
-            titleLocked ? titleNoteId : (readOnlyReasonId ?? undefined)
+          placeholder={
+            isNewDoc ? COPY.editor.newTitlePlaceholder : COPY.placeholderTitle
           }
-          onKeyDown={handleTitleKeyDown}
+          value={frontMatterTitle ? (titleDraft ?? note.title) : note.title}
+          /* A Markdown title is the front matter's, changed as metadata; any
+             other Markdown title is shown, not edited (D1.4). */
+          readOnly={titleLocked || readOnly}
+          aria-invalid={titleError !== null || undefined}
+          aria-describedby={
+            titleLocked || titleError !== null
+              ? titleNoteId
+              : (readOnlyReasonId ?? undefined)
+          }
+          onKeyDown={(e) => {
+            if (frontMatterTitle && e.key === "Enter" && !isComposingKey(e))
+              commitTitle();
+            handleTitleKeyDown(e);
+          }}
+          onBlur={frontMatterTitle ? commitTitle : undefined}
           onChange={(e) => {
-            if (!titleLocked && readOnlyReasonId === null)
-              handleTitleChange(e.target.value);
+            if (titleLocked || readOnly) return;
+            if (frontMatterTitle)
+              setTitleDraft(e.target.value.replace(/\s*\n+\s*/g, " "));
+            else handleTitleChange(e.target.value);
           }}
         />
-        {titleLocked && note.source && (
+        {((titleLocked && source) || titleError !== null) && (
           <p id={titleNoteId} className="editor__title-note">
-            {titleDescription(note.source)}
-            {lockReason && (
-              <>
-                {" "}
-                <span className="editor__title-lock">{lockReason}</span>
-              </>
+            {titleError ??
+              (source && (
+                <>
+                  {titleDescription(source)}
+                  {lockReason && (
+                    <>
+                      {" "}
+                      <span className="editor__title-lock">{lockReason}</span>
+                    </>
+                  )}
+                </>
+              ))}
+          </p>
+        )}
+        {canSetTitle && onPatchMeta && (
+          <button
+            type="button"
+            className="editor-action editor__set-title"
+            onClick={() =>
+              void onPatchMeta({
+                kind: "title",
+                value: note.title.trim() || COPY.editor.newTitlePlaceholder,
+              })
+            }
+          >
+            {COPY.editor.setTitle}
+          </button>
+        )}
+        <div className="editor-controls">
+          <ModeTabs idBase={idBase} mode={mode} onChange={changeMode} />
+          {status !== undefined && (
+            <div className="editor-controls__save">
+              <span
+                role="status"
+                className={`editor__save-text${failed ? " editor__save-text--failed" : ""}`}
+              >
+                {status === null
+                  ? isNewDoc && dirty
+                    ? SAVE_STATUS_TEXT.unsaved
+                    : ""
+                  : SAVE_STATUS_TEXT[status]}
+                {status !== null && saveMessage ? `. ${saveMessage}` : ""}
+              </span>
+              {session && (
+                <button
+                  type="button"
+                  className="editor-save"
+                  aria-keyshortcuts={mac ? "Meta+S" : "Control+S"}
+                  disabled={readOnly && !isNewDoc}
+                  onClick={session.onSave}
+                >
+                  {COPY.editor.save}
+                </button>
+              )}
+            </div>
+          )}
+          {mode !== "read" && (
+            <FormatToolbar mac={mac} disabled={readOnly} onAction={runAction} />
+          )}
+        </div>
+        {failed && !session?.conflict && (onRetrySave || session) && (
+          <div className="editor-failed" role="alert">
+            <div className="editor-failed__actions">
+              {onRetrySave && (
+                <button
+                  type="button"
+                  className="editor-action"
+                  onClick={onRetrySave}
+                >
+                  {COPY.editor.tryAgain}
+                </button>
+              )}
+              {session && (
+                <>
+                  <button
+                    type="button"
+                    className="editor-action"
+                    onClick={session.onCopy}
+                  >
+                    {COPY.editor.copyMarkdown}
+                  </button>
+                  <button
+                    type="button"
+                    className="editor-action"
+                    onClick={session.onKeepDraft}
+                  >
+                    {COPY.editor.keepDraft}
+                  </button>
+                </>
+              )}
+            </div>
+            {session && (
+              <button
+                type="button"
+                className="editor-action"
+                onClick={session.onDownload}
+              >
+                {COPY.editor.download}
+              </button>
             )}
+          </div>
+        )}
+        {session?.conflict && (
+          <ChangedOnDiskNotice
+            onReview={session.onReview}
+            onCopy={session.onCopy}
+            onReload={session.onReload}
+          />
+        )}
+        {session && (
+          <p className="editor__notice" role="status">
+            {session.notice ?? ""}
           </p>
         )}
         {/* Placed above the rule rather than below it, because it says where
@@ -558,58 +800,150 @@ export const NoteEditor = ({
         <div className="editor__ornament" aria-hidden="true">
           <span className="editor__ornament-mark" />
         </div>
-        {image && (
-          <NoteImage src={image.src} alt={image.alt} readAsset={readAsset} />
-        )}
-        <div
-          className={`editor__bodywrap${verse ? " editor__bodywrap--verse" : ""}`}
-          /* Moves the reading view and the field together, so the poem is
+        <div className={`editor-panes editor-panes--${mode}`}>
+          <div
+            className="editor-panes__source"
+            id={mode === "write" ? modePanelId(idBase, "write") : undefined}
+            role={mode === "write" ? "tabpanel" : "group"}
+            aria-labelledby={
+              mode === "write" ? modeTabId(idBase, "write") : undefined
+            }
+            aria-label={
+              mode === "preview" ? COPY.editor.previewSource : undefined
+            }
+            hidden={mode === "read"}
+          >
+            {mode === "preview" && (
+              <p className="editor-panes__label" aria-hidden="true">
+                {COPY.editor.previewSource}
+              </p>
+            )}
+            {image && (
+              <NoteImage
+                src={image.src}
+                alt={image.alt}
+                readAsset={readAsset}
+              />
+            )}
+            <div
+              className={`editor__bodywrap${verse ? " editor__bodywrap--verse" : ""}`}
+              /* Moves the reading view and the field together, so the poem is
              optically centred whether it is being read or written. */
-          style={
-            verse && verseShift !== 0
-              ? { transform: `translateX(${verseShift}px)` }
-              : undefined
-          }
-        >
-          {(!editing || verse) && (
-            /* Hidden from assistive technology on purpose. It is a second copy
+              style={
+                verse && verseShift !== 0
+                  ? { transform: `translateX(${verseShift}px)` }
+                  : undefined
+              }
+            >
+              {(!editing || verse) && (
+                /* Hidden from assistive technology on purpose. It is a second copy
                of text the field below already exposes, and a screen reader
                meeting both would hear the note twice. Sighted readers get the
                prose, everyone else gets the textarea, and neither knows about
                the other. */
-            <ReadingView
-              ref={readRef}
-              reading={reading}
-              decorative
-              measuring={editing}
-              onMouseDown={handleReadMouseDown}
-            />
-          )}
-          <textarea
-            ref={bodyRef}
-            className="editor__body"
-            /* The reading view centres itself on its longest line without any
+                <ReadingView
+                  ref={readRef}
+                  reading={reading}
+                  decorative
+                  measuring={editing}
+                  onMouseDown={handleReadMouseDown}
+                />
+              )}
+              <textarea
+                key={session?.remountKey ?? 0}
+                ref={bodyRef}
+                className="editor__body"
+                /* The reading view centres itself on its longest line without any
                help. A textarea cannot: it has no max-content width to take. So
                it is given the width the reading view worked out, which is what
                keeps the poem from jumping sideways the moment it is clicked. */
-            style={
-              verse && verseWidth !== undefined
-                ? { width: verseWidth }
-                : undefined
-            }
-            data-editing={editing ? "on" : undefined}
-            aria-label="Note body"
-            placeholder={COPY.placeholderBody}
-            value={note.body}
-            readOnly={readOnlyReasonId !== null}
-            aria-describedby={readOnlyReasonId ?? undefined}
-            onFocus={() => setEditing(true)}
-            onBlur={() => setEditing(false)}
-            onChange={(e) => {
-              if (readOnlyReasonId === null) onChangeBody(e.target.value);
-            }}
-          />
+                style={
+                  verse && verseWidth !== undefined
+                    ? { width: verseWidth }
+                    : undefined
+                }
+                data-editing={editing ? "on" : undefined}
+                aria-label="Note body"
+                placeholder={
+                  isNewDoc
+                    ? COPY.editor.newBodyPlaceholder
+                    : COPY.placeholderBody
+                }
+                value={note.body}
+                readOnly={readOnly}
+                aria-describedby={readOnlyReasonId ?? undefined}
+                onFocus={() => setEditing(true)}
+                onBlur={() => setEditing(false)}
+                onCompositionStart={() => {
+                  setEditorComposing(true);
+                  session?.onComposing(true);
+                }}
+                onCompositionEnd={() => {
+                  setEditorComposing(false);
+                  session?.onComposing(false);
+                }}
+                onChange={(e) => {
+                  if (!readOnly) onChangeBody(e.target.value);
+                }}
+              />
+            </div>
+          </div>
+          {mode !== "write" && (
+            <div
+              className="editor-panes__rendered"
+              id={modePanelId(idBase, mode)}
+              role="tabpanel"
+              aria-labelledby={modeTabId(idBase, mode)}
+            >
+              {(mode === "preview" || dirty) && (
+                <p className="editor-panes__label">
+                  {mode === "preview"
+                    ? COPY.editor.previewRendered(dirty)
+                    : COPY.editor.readDirty}
+                </p>
+              )}
+              <Suspense fallback={null}>
+                <EditorPreview
+                  note={note}
+                  idle={mode === "preview"}
+                  readAsset={readAsset}
+                />
+              </Suspense>
+            </div>
+          )}
         </div>
+        {session?.onPatchMeta && !isNewDoc && (
+          <div className="editor-details">
+            <button
+              type="button"
+              className="editor-action editor-details__toggle"
+              aria-expanded={detailsOpen}
+              aria-controls={`${idBase}-details`}
+              onClick={() => setDetailsOpen((open) => !open)}
+            >
+              {COPY.editor.details}
+            </button>
+            <div id={`${idBase}-details`} hidden={!detailsOpen}>
+              {detailsOpen && (
+                <Suspense fallback={null}>
+                  <DocumentDetails
+                    note={note}
+                    readOnly={readOnly}
+                    onPatchMeta={session.onPatchMeta}
+                  />
+                </Suspense>
+              )}
+            </div>
+          </div>
+        )}
+        {session && (
+          <EditorFooter
+            source={source}
+            isNew={isNewDoc}
+            onRename={session.onRename}
+            onShortcuts={session.onShortcuts}
+          />
+        )}
         <NoteColophon note={note} />
         <NoteNav
           previous={previousNote}

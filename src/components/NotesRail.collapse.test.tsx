@@ -135,7 +135,7 @@ describe("NotesRail collapse", () => {
     await user.click(collapseButton());
 
     expect(screen.queryByRole("button", { name: "Search notes" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "New note" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New document" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Notes" })).toBeNull();
     expect(screen.queryByRole("button", { name: COPY.askRow })).toBeNull();
   });

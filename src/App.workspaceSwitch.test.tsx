@@ -449,7 +449,7 @@ describe("switching between two independent workspaces", () => {
     expect(document.getElementById(reasonId ?? "")?.textContent).toContain(
       "This folder is open read-only.",
     );
-    expect(screen.getByRole("button", { name: "New note" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "New document" })).toBeDisabled();
     expect(field.writes()).toEqual([]);
   });
 
@@ -712,13 +712,15 @@ describe("review fixes at the switch boundary", () => {
     const user = userEvent.setup();
     renderApp();
     expect(
-      await screen.findByRole("button", { name: "New note" }),
+      await screen.findByRole("button", { name: "New document" }),
     ).toBeDisabled();
 
     await user.click(screen.getByRole("button", { name: "Reconnect folder" }));
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "New note" })).toBeEnabled(),
+      expect(
+        screen.getByRole("button", { name: "New document" }),
+      ).toBeEnabled(),
     );
     // The notes list is read again from the new generation, so the link the
     // first render showed may be replaced before it is clicked.

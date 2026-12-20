@@ -45,6 +45,18 @@ export interface DocumentSource {
    * became createdAt. Absent for a Glassbox file. Never written back.
    */
   sourceDates?: TypedDate[];
+  /** Notes 05: the file began with a BOM (D10, the footer). */
+  bom?: boolean;
+  /** Notes 05: the front matter block's state, null when there is none (D9.2). */
+  frontMatterState?:
+    "parsed" | "partial" | "unclosed" | "duplicate-keys" | null;
+  /** Notes 05: the line endings between the front matter and the body. */
+  gap?: string;
+  /**
+   * Notes 05 D11: the tags the front matter declares, provenance tags included,
+   * without the body's hashtags. Changed only by a metadata transaction.
+   */
+  storedTags?: string[];
 }
 
 /** A file that could not be loaded at all (D6). */

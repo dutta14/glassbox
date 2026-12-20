@@ -15,6 +15,7 @@ import {
   useLocation,
   useMatch,
   useNavigate,
+  useNavigationType,
   useParams,
 } from "react-router-dom";
 import type {
@@ -73,9 +74,11 @@ import { useNoteNeighbours } from "./hooks/useNoteNeighbours";
 import { groupByYear } from "./utils/groupByYear";
 import { searchNotes } from "./utils/searchNotes";
 import { NoteEditor } from "./components/NoteEditor";
+import type { EditorSession } from "./components/editor/session";
+import { useEditorSession } from "./hooks/useEditorSession";
+import { editorComposing, isComposingKey } from "./editor/shortcuts";
 import { NoteFeed, type ScrollRequest } from "./components/NoteFeed";
 import { ChatPanel } from "./components/ChatPanel";
-import { AdoptionGate } from "./components/AdoptionGate";
 import { FolderProblemPanel } from "./components/FolderProblemPanel";
 import { FolderUnavailable } from "./components/FolderUnavailable";
 import { isFolderStoreSupported } from "./storage/folderSupport";
@@ -115,6 +118,13 @@ const IdentityQuestionDialog = lazy(() =>
 const RecoveryDrafts = lazy(() =>
   import("./components/RecoveryDrafts").then((m) => ({
     default: m.RecoveryDrafts,
+  })),
+);
+/* The adoption review shows only when a folder needs adopting, so it and the
+   adoption flow behind it stay out of the first load (Notes 05, D18.5). */
+const AdoptionGate = lazy(() =>
+  import("./components/AdoptionGate").then((m) => ({
+    default: m.AdoptionGate,
   })),
 );
 /* AI 04: Explore and its way back are only needed once someone goes there. */
@@ -178,13 +188,15 @@ const GateScreen = ({
     case "adoption":
       return (
         // Keyed by the journal too, so a gate re-inspected after a discard starts clean.
-        <AdoptionGate
-          key={`${gate.folderName}:${gate.workspaceId}:${gate.journal?.startedAt ?? "review"}`}
-          gate={gate}
-          onOpen={onOpenAdopted}
-          onCancel={onCancel}
-          onRediscover={onRetry}
-        />
+        <Suspense fallback={null}>
+          <AdoptionGate
+            key={`${gate.folderName}:${gate.workspaceId}:${gate.journal?.startedAt ?? "review"}`}
+            gate={gate}
+            onOpen={onOpenAdopted}
+            onCancel={onCancel}
+            onRediscover={onRetry}
+          />
+        </Suspense>
       );
     case "folder-problem":
       return (
@@ -427,6 +439,9 @@ interface NoteStageProps {
   saveMessageFor: (id: string) => string | null;
   /** Set while the workspace is read-only: the id of the reason to point at. */
   readOnlyReasonId: string | null;
+  /** Saving and files for the note open for writing (Notes 05). */
+  session?: EditorSession;
+  sessionNoteId?: string | null;
 }
 
 interface NoteStageEditorProps extends NoteStageProps {
@@ -456,6 +471,8 @@ const NoteStage = ({
   isNew,
   onDone,
   readOnlyReasonId,
+  session,
+  sessionNoteId,
 }: NoteStageEditorProps) => {
   const { id } = useParams();
   const note = notes.find((n) => n.id === id) ?? null;
@@ -487,6 +504,7 @@ const NoteStage = ({
       onRetrySave={() => onRetrySave(note.id)}
       saveMessage={saveMessageFor(note.id)}
       readOnlyReasonId={readOnlyReasonId}
+      session={sessionNoteId === note.id ? session : undefined}
     />
   );
 };
@@ -529,6 +547,8 @@ const NoteRoute = ({
     if (!editing || !id) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
+      // Escape ends a composition, never the editor (Notes 05 D5.2).
+      if (isComposingKey(e) || editorComposing()) return;
       const target = e.target as Element | null;
       const inEditor =
         target === document.body || target?.closest(".editor") != null;
@@ -716,6 +736,9 @@ export const AppReady = ({
   }, [selectedNoteId, scope?.workspaceId]);
   const selectedBookId = bookMatch?.params.id ?? null;
 
+  /* A commit that is current makes a kept recovery draft redundant (D14.5). */
+  const committedRef = useRef<(id: string) => void>(() => {});
+  const keptDraftsRef = useRef<Set<string>>(new Set());
   const {
     notes,
     status,
@@ -739,7 +762,28 @@ export const AppReady = ({
     loadReport,
     unsavedNotes,
     holdPending,
-  } = useNotes(store, { onAccessLost: backend?.reportAccessLost });
+    newDocuments,
+    saveNow,
+    saveNew,
+    patchMeta,
+    renameNote,
+    reloadFromDisk,
+    remountKeyFor,
+    changedOnDisk,
+    markDraftKept,
+    setComposing,
+    needsSaving,
+    flushNote,
+  } = useNotes(store, {
+    onAccessLost: backend?.reportAccessLost,
+    onCommitted: (id) => committedRef.current(id),
+  });
+  /* The editor opens new documents as well as saved ones; the feed, the rail
+     and Ask only ever see saved ones (D7). */
+  const editableNotes = useMemo(
+    () => (newDocuments.length === 0 ? notes : [...newDocuments, ...notes]),
+    [newDocuments, notes],
+  );
   /* A rendered link to another document opens it in the app (notes-04 D5). */
   const resolveDocument = useMemo(() => documentResolver(notes), [notes]);
 
@@ -961,9 +1005,11 @@ export const AppReady = ({
     if (!draft.seen) return;
     draftRef.current = null;
     setDraftId(null);
-    const note = notes.find((n) => n.id === draft.id);
+    /* Only an empty one goes. One with text was saved, kept as a draft, or is
+       still listed among the unsaved, so nothing typed is thrown away. */
+    const note = newDocuments.find((n) => n.id === draft.id);
     if (note && isEmptyNote(note)) discardNote(note.id);
-  }, [editing, selectedNoteId, notes, discardNote]);
+  }, [editing, selectedNoteId, newDocuments, discardNote]);
 
   /* Where the editor sends the reader: the feed at this note, or an empty
      draft's neighbour, since there is no note to land on. The collection, when
@@ -972,24 +1018,152 @@ export const AppReady = ({
   const doneTarget = useCallback(
     (id: string): { path: string; bookId: string | null } => {
       const draft = draftRef.current?.id === id ? draftRef.current : null;
+      const fresh = newDocuments.some((n) => n.id === id);
       const note = notes.find((n) => n.id === id);
-      if (draft && note && isEmptyNote(note)) {
+      if (fresh || (draft && note && isEmptyNote(note))) {
+        const prev = draft?.prev ?? null;
         const back =
-          draft.prev !== null && posts.some((p) => p.id === draft.prev)
-            ? draft.prev
+          prev !== null && posts.some((p) => p.id === prev)
+            ? prev
             : posts.find((p) => p.id !== id)?.id;
         return { path: back ? notePath(back) : "/", bookId: null };
       }
       return { path: notePath(id), bookId: bookByNoteId.get(id)?.id ?? null };
     },
-    [notes, posts, bookByNoteId],
+    [notes, newDocuments, posts, bookByNoteId],
   );
+
+  const editorNote =
+    editing && selectedNoteId !== null
+      ? (editableNotes.find((n) => n.id === selectedNoteId) ?? null)
+      : null;
+  const editorApi = useMemo(
+    () => ({
+      saveNow,
+      saveNew,
+      patchMeta,
+      renameNote,
+      reloadFromDisk,
+      remountKeyFor,
+      changedOnDisk,
+      markDraftKept: (id: string) => {
+        keptDraftsRef.current.add(id);
+        markDraftKept(id);
+      },
+      setComposing,
+      needsSaving,
+      flushNote,
+      discardNote,
+      saveStatusFor,
+      unsavedNotes,
+    }),
+    [
+      saveNow,
+      saveNew,
+      patchMeta,
+      renameNote,
+      reloadFromDisk,
+      remountKeyFor,
+      changedOnDisk,
+      markDraftKept,
+      setComposing,
+      needsSaving,
+      flushNote,
+      discardNote,
+      saveStatusFor,
+      unsavedNotes,
+    ],
+  );
+  const readDisk = useCallback(
+    async (note: Note): Promise<string | null> => {
+      if (!store.readDocument) return note.source?.text ?? null;
+      try {
+        return (await store.readDocument(note)).source?.text ?? null;
+      } catch {
+        return null;
+      }
+    },
+    [store],
+  );
+  /* A first save can give the document a new id; a leave that waited on that
+     save goes on with the id the document has now. */
+  const savedAsRef = useRef<Map<string, string>>(new Map());
+  const handleSavedNew = useCallback(
+    (fromId: string, toId: string) => {
+      savedAsRef.current.set(fromId, toId);
+      if (draftRef.current?.id === fromId) {
+        draftRef.current = null;
+        setDraftId(null);
+      }
+      if (fromId !== toId) navigate(noteEditPath(toId), { replace: true });
+    },
+    [navigate],
+  );
+  const editor = useEditorSession({
+    api: editorApi,
+    note: editorNote,
+    isNew:
+      editorNote !== null && newDocuments.some((n) => n.id === editorNote.id),
+    notes,
+    storeKind,
+    readOnly: readOnlyReasonId !== null,
+    readDisk,
+    workspaceDb: backend?.workspaceDb,
+    workspaceId: scope?.workspaceId ?? BROWSER_ONLY_WORKSPACE_ID,
+    workspaceName: workspaceLabel ?? BROWSER_ONLY_LABEL,
+    onSavedNew: handleSavedNew,
+  });
+  const guardLeave = editor.guardLeave;
+
+  /* Back and Forward have already moved when the app hears of them. Away
+     from text that has nowhere else to be, the editor comes back and asks
+     (D15.3); a named document's queued autosave just finishes. */
+  const navigationType = useNavigationType();
+  const lastEditorRef = useRef<{ url: string; id: string } | null>(null);
+  const [popLeave, setPopLeave] = useState<{ id: string; to: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    const prev = lastEditorRef.current;
+    lastEditorRef.current =
+      editing && selectedNoteId !== null
+        ? { url: `${pathname}${search}`, id: selectedNoteId }
+        : null;
+    if (navigationType !== "POP" || !prev) return;
+    if (editing && selectedNoteId === prev.id) return;
+    const stranded = newDocuments.some((n) => n.id === prev.id)
+      ? needsSaving(prev.id)
+      : changedOnDisk(prev.id) ||
+        unsavedNotes().some((n) => n.id === prev.id && n.failed);
+    if (!stranded) return;
+    setPopLeave({ id: prev.id, to: `${pathname}${search}` });
+    navigate(prev.url);
+    // Only the location matters here; the rest is read at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, search]);
+  useEffect(() => {
+    if (!popLeave || !editing || selectedNoteId !== popLeave.id) return;
+    const to = popLeave.to;
+    setPopLeave(null);
+    guardLeave(() => navigate(to, { replace: true }));
+  }, [popLeave, editing, selectedNoteId, guardLeave, navigate]);
+  useEffect(() => {
+    committedRef.current = (id) => {
+      if (!keptDraftsRef.current.delete(id)) return;
+      void backend
+        ?.workspaceDb()
+        .then((db) =>
+          db?.removeDraft(scope?.workspaceId ?? BROWSER_ONLY_WORKSPACE_ID, id),
+        )
+        .catch(() => undefined);
+    };
+  }, [backend, scope?.workspaceId]);
 
   /* Closing search puts the pane back on whatever was open when it began. The
      address is remembered at that moment, since the feed rewrites it as the
      reader moves through results. */
   const handleSearchChange = useCallback(
-    (value: string | null) => {
+    function change(value: string | null) {
       if (value === null) {
         searchActiveRef.current = false;
         setSearchQuery(null);
@@ -1002,6 +1176,10 @@ export const AppReady = ({
       }
       // Searching while writing saves and closes the editor first, so the
       // results take the pane and closing search returns to the same post.
+      if (editing && selectedNoteId !== null && editor.unsafeToLeave()) {
+        guardLeave(() => change(value));
+        return;
+      }
       const leaving =
         editing && selectedNoteId !== null ? doneTarget(selectedNoteId) : null;
       if (leaving && selectedNoteId !== null) {
@@ -1026,6 +1204,8 @@ export const AppReady = ({
       selectedNoteId,
       doneTarget,
       flushPending,
+      editor,
+      guardLeave,
     ],
   );
 
@@ -1106,40 +1286,44 @@ export const AppReady = ({
   const handleCreateNote = useCallback(
     (format: NoteFormat = "prose") => {
       if (readOnlyReasonId !== null) return;
-      void flushPending();
-      let prev = selectedNoteId;
-      const earlier = draftRef.current;
-      if (earlier) {
-        if (selectedNoteId === earlier.id) prev = earlier.prev;
-        const note = notes.find((n) => n.id === earlier.id);
-        if (note && isEmptyNote(note)) discardNote(note.id);
-      }
-      const note = createDraft(format);
-      draftRef.current = { id: note.id, prev, seen: false };
-      setDraftId(note.id);
-      if (searchActiveRef.current) {
-        searchActiveRef.current = false;
-        setSearchQuery(null);
-      }
-      setNewPostCount((count) => count + 1);
-      setPendingScrollOffset(null);
-      openingEditorRef.current = true;
-      navigate(noteEditPath(note.id));
+      guardLeave(() => {
+        void flushPending();
+        let prev = selectedNoteId;
+        const earlier = draftRef.current;
+        if (earlier) {
+          if (selectedNoteId === earlier.id) prev = earlier.prev;
+          const note = newDocuments.find((n) => n.id === earlier.id);
+          if (note && isEmptyNote(note)) discardNote(note.id);
+        }
+        const note = createDraft(format);
+        draftRef.current = { id: note.id, prev, seen: false };
+        setDraftId(note.id);
+        if (searchActiveRef.current) {
+          searchActiveRef.current = false;
+          setSearchQuery(null);
+        }
+        setNewPostCount((count) => count + 1);
+        setPendingScrollOffset(null);
+        openingEditorRef.current = true;
+        navigate(noteEditPath(note.id));
+      });
     },
     [
       flushPending,
       selectedNoteId,
-      notes,
+      newDocuments,
       discardNote,
       createDraft,
       navigate,
       readOnlyReasonId,
+      guardLeave,
     ],
   );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
+      if (isComposingKey(e) || editorComposing()) return;
       if (mod && e.key.toLowerCase() === "n") {
         e.preventDefault();
         handleCreateNote();
@@ -1150,17 +1334,18 @@ export const AppReady = ({
   }, [handleCreateNote]);
 
   const handleSelectNote = useCallback(
-    (id: string) => {
-      if (editing) void flushPending();
-      setPendingScrollOffset(null);
-      scrollRequestCount.current += 1;
-      setScrollRequest({ id, n: scrollRequestCount.current });
-      // Choosing the post already open leaves the history alone, unless it is
-      // open for writing, which choosing it from the rail closes.
-      if (selectedNoteId === id && !editing) return;
-      navigate(notePath(id));
-    },
-    [selectedNoteId, editing, flushPending, navigate],
+    (id: string) =>
+      guardLeave(() => {
+        if (editing) void flushPending();
+        setPendingScrollOffset(null);
+        scrollRequestCount.current += 1;
+        setScrollRequest({ id, n: scrollRequestCount.current });
+        // Choosing the post already open leaves the history alone, unless it
+        // is open for writing, which choosing it from the rail closes.
+        if (selectedNoteId === id && !editing) return;
+        navigate(notePath(id));
+      }),
+    [selectedNoteId, editing, flushPending, navigate, guardLeave],
   );
 
   /* The reader moved through the feed. Replace, not push: scrolling is not a
@@ -1174,12 +1359,13 @@ export const AppReady = ({
   );
 
   const handleEditNote = useCallback(
-    (id: string) => {
-      setPendingScrollOffset(null);
-      openingEditorRef.current = true;
-      navigate(noteEditPath(id));
-    },
-    [navigate],
+    (id: string) =>
+      guardLeave(() => {
+        setPendingScrollOffset(null);
+        openingEditorRef.current = true;
+        navigate(noteEditPath(id));
+      }),
+    [navigate, guardLeave],
   );
 
   const handleOpenExploreNote = useCallback(
@@ -1191,12 +1377,13 @@ export const AppReady = ({
   );
 
   const handleExplore = useCallback(
-    (exploreScope: ExploreScope) => {
-      navigate(explorePath(exploreScope), {
-        state: { from: `${pathname}${search}` },
-      });
-    },
-    [navigate, pathname, search],
+    (exploreScope: ExploreScope) =>
+      guardLeave(() => {
+        navigate(explorePath(exploreScope), {
+          state: { from: `${pathname}${search}` },
+        });
+      }),
+    [navigate, pathname, search, guardLeave],
   );
 
   const handleJumpToNote = useCallback(
@@ -1205,11 +1392,16 @@ export const AppReady = ({
       // A jump always scrolls to the top of the target, even when that target
       // is the note already open, so the scroll request is set unconditionally
       // and only the navigation is skipped to avoid a duplicate history entry.
-      setPendingScrollOffset(0);
-      if (selectedNoteId === noteId && editing) return;
-      navigate(noteEditPath(noteId));
+      if (selectedNoteId === noteId && editing) {
+        setPendingScrollOffset(0);
+        return;
+      }
+      guardLeave(() => {
+        setPendingScrollOffset(0);
+        navigate(noteEditPath(noteId));
+      });
     },
-    [notes, selectedNoteId, editing, navigate],
+    [notes, selectedNoteId, editing, navigate, guardLeave],
   );
 
   /* Reached from any row in the rail, so it works on a note the reader is not
@@ -1299,11 +1491,12 @@ export const AppReady = ({
   );
 
   const handleSelectBook = useCallback(
-    (id: string) => {
-      void flushPending();
-      navigate(bookPath(id));
-    },
-    [flushPending, navigate],
+    (id: string) =>
+      guardLeave(() => {
+        void flushPending();
+        navigate(bookPath(id));
+      }),
+    [flushPending, navigate, guardLeave],
   );
 
   /* Held in state rather than passed through the URL. The pick is a one-shot
@@ -1319,13 +1512,18 @@ export const AppReady = ({
   /* A collection's page, at one of its chapters. Edits still waiting on their
      autosave are written first, so the page reads what was just typed. The
      rail follows the route to the Collections tab on its own. */
-  const handleOpenCollection = useCallback(
+  const openCollection = useCallback(
     (bookId: string, noteId: string, replace = false) => {
       void flushPending();
       setOpenAt({ bookId, chapterId: noteId });
       navigate(bookPath(bookId), { replace });
     },
     [flushPending, navigate],
+  );
+  const handleOpenCollection = useCallback(
+    (bookId: string, noteId: string, replace = false) =>
+      guardLeave(() => openCollection(bookId, noteId, replace)),
+    [openCollection, guardLeave],
   );
 
   /* Done or Escape in the editor, and anything else that ends the writing.
@@ -1334,17 +1532,26 @@ export const AppReady = ({
      results are the place it was reached from. Only Done and Escape put focus
      on the feed, since the other ways out have somewhere of their own to be. */
   const closeEditor = useCallback(
-    (id: string, focusFeed: boolean, toCollection = true) => {
-      void flushPending();
-      const target = doneTarget(id);
-      if (target.bookId && toCollection && searchQuery === null) {
-        handleOpenCollection(target.bookId, id, true);
-        return;
-      }
-      navigate(target.path, { replace: true });
-      if (focusFeed) setPendingFocus("feed");
-    },
-    [doneTarget, flushPending, handleOpenCollection, navigate, searchQuery],
+    (openId: string, focusFeed: boolean, toCollection = true) =>
+      guardLeave(() => {
+        void flushPending();
+        const id = savedAsRef.current.get(openId) ?? openId;
+        const target = doneTarget(id);
+        if (target.bookId && toCollection && searchQuery === null) {
+          openCollection(target.bookId, id, true);
+          return;
+        }
+        navigate(target.path, { replace: true });
+        if (focusFeed) setPendingFocus("feed");
+      }),
+    [
+      doneTarget,
+      flushPending,
+      openCollection,
+      navigate,
+      searchQuery,
+      guardLeave,
+    ],
   );
 
   const handleCloseEditor = useCallback(
@@ -1759,6 +1966,9 @@ export const AppReady = ({
                 )}
 
                 {externalConflicts.map((c) => {
+                  // The open editor says this itself, with what to do (D12).
+                  if (editorNote?.id === c.id && changedOnDisk(c.id))
+                    return null;
                   const isNew = !seenConflictIdsRef.current.has(c.id);
                   if (isNew) seenConflictIdsRef.current.add(c.id);
                   return (
@@ -1825,7 +2035,7 @@ export const AppReady = ({
                         path="/note/:id"
                         element={
                           <NoteRoute
-                            notes={notes}
+                            notes={editableNotes}
                             posts={posts}
                             scrollToOffset={pendingScrollOffset}
                             onUpdateNote={updateNote}
@@ -1843,6 +2053,8 @@ export const AppReady = ({
                             onRetrySave={retrySave}
                             saveMessageFor={saveMessageFor}
                             readOnlyReasonId={readOnlyReasonId}
+                            session={editor.session}
+                            sessionNoteId={editorNote?.id ?? null}
                           />
                         }
                       />
@@ -1961,6 +2173,7 @@ export const AppReady = ({
               />
             </Suspense>
           )}
+          {editor.dialogs}
           {importOpen && provenance.doc && (
             <Suspense fallback={null}>
               <ImportDialog

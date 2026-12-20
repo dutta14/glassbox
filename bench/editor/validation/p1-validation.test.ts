@@ -16,6 +16,9 @@ import {
 } from "../fixtures/stub-subject.ts";
 import { summarise } from "../metrics.ts";
 import { collectP1, type P1Options } from "../scenarios/p1-keystroke.ts";
+import { EDITING_MODES } from "../scenarios/modes.ts";
+
+const SOURCE_ONLY = EDITING_MODES.filter((mode) => mode.id === "source");
 
 /**
  * Proves the P1 harness can tell a slow editor from a fast one (criterion 12).
@@ -59,6 +62,8 @@ describe("P1 harness against stub editors", () => {
       note,
       OPTIONS,
       () => {},
+      // The stubs are a bare textarea: they have no Preview tab to open.
+      SOURCE_ONLY,
     );
     expect(runs).toHaveLength(OPTIONS.runsPerPosition * 3);
     return breaches(

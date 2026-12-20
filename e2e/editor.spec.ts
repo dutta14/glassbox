@@ -577,9 +577,11 @@ test.describe("writing swaps the feed for the editor", () => {
     const rows = page.locator("[data-note-id]");
     const before = await rows.count();
 
-    await page.getByRole("button", { name: "New note", exact: true }).click();
+    await page
+      .getByRole("button", { name: "New document", exact: true })
+      .click();
     await expect(
-      page.getByText("New prose · saved as you write"),
+      page.getByText("New document · not saved yet").first(),
     ).toBeVisible();
     await expect(page.getByLabel("Note title")).toBeFocused();
     await page.getByRole("button", { name: "Done" }).click();
@@ -591,15 +593,23 @@ test.describe("writing swaps the feed for the editor", () => {
     expect(await storedCount(page)).toBe(3);
   });
 
-  test("a new post is first in the rail as it is typed, and Done lands on it at the top of the feed", async ({
+  test("a new post joins the rail when it is first saved, and Done lands on it at the top of the feed", async ({
     page,
   }) => {
     await start(page);
 
-    await page.getByRole("button", { name: "New note", exact: true }).click();
+    await page
+      .getByRole("button", { name: "New document", exact: true })
+      .click();
     await page.getByLabel("Note title").fill("On waiting");
     await page.getByLabel("Note body").fill("The kettle takes its time.");
     const first = page.locator("[data-note-id]").first();
+    // Nothing is written, or listed, until the first save (D7).
+    await expect(first).not.toContainText("On waiting");
+    expect(await storedCount(page)).toBe(3);
+
+    // A browser-only workspace has no file name to choose, so Save just saves.
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(first).toContainText("On waiting");
     await expect(first).toHaveAttribute("aria-current", "true");
 
@@ -616,7 +626,7 @@ test.describe("writing swaps the feed for the editor", () => {
     await page
       .getByRole("link", { name: "Edit The older note that came before it" })
       .click();
-    await expect(page.getByText("Editing · saved as you write")).toBeVisible();
+    await expect(page.getByLabel("Note body")).toBeVisible();
 
     await page.keyboard.press("Escape");
 
