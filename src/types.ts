@@ -17,6 +17,13 @@ export interface Note {
    * a migration.
    */
   format?: NoteFormat;
+  /**
+   * The source never said when this was written. createdAt then holds the
+   * import time, so storage and sorting stay valid, but nothing may present
+   * it as the date of the writing: the rail files the note under Undated and
+   * a date question leaves it out. Absent on every note that has a date.
+   */
+  dateUnknown?: true;
 }
 
 export interface Chunk {
@@ -24,6 +31,18 @@ export interface Chunk {
   noteTitle: string;
   position: number;
   text: string;
+  /* Evidence identity (AI 03). Optional, so chunks saved inside conversations
+     before it existed still type-check; they read as legacy evidence. */
+  /** Content fingerprint of the note this was cut from. */
+  revision?: string;
+  /** The note's authorship metadata revision when it was indexed. 0: none. */
+  metaRevision?: number;
+  chunker?: "para-v1";
+  /** UTF-16 offsets into the line-ending-normalised body, covering the
+      paragraph before whitespace was collapsed. */
+  locator?: { start: number; end: number };
+  /** fingerprint(text). */
+  spanHash?: string;
 }
 
 export interface ScoredChunk extends Chunk {
@@ -108,8 +127,10 @@ export interface CandidateDecision {
    */
   meaningTerms?: string[];
   /**
-   * Who wrote the passage, once AI step 3 records it. Unset today: archive
-   * membership never establishes that the owner wrote something.
+   * Who wrote the passage, as declared at import or by the owner. "unknown"
+   * for every note without a declaration: archive membership never
+   * establishes that the owner wrote something. Unset when the caller passed
+   * no authorship (the retrieval bench) and on answers saved before AI 03.
    */
   authorship?: "owner" | "other" | "unknown";
 }

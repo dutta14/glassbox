@@ -52,6 +52,17 @@
   color: var(--color-text-muted);
 }
 
+/* Where an imported note came from. Long archive paths wrap rather than
+   pushing the foot wider than the measure. */
+.editor__provenance {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-xs);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
 /* What the editor is doing, and the way out. Quiet, so the writing is the
    loudest thing on the page. */
 .editor__bar {

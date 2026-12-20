@@ -1,6 +1,6 @@
 import type { Note } from "../types";
 import type { NotesStore } from "./types";
-import { loadNotes, saveNotes } from "./notes";
+import { loadNotes, saveNotesOrThrow } from "./notes";
 import { BROWSER_ONLY_LABEL } from "../workspace/identity";
 
 /**
@@ -14,6 +14,10 @@ import { BROWSER_ONLY_LABEL } from "../workspace/identity";
  * still whole-library. That is fine here because localStorage.setItem is
  * atomic and there is no partial-write risk. The folder store, where the
  * per-note guarantee actually matters, comes next.
+ *
+ * A write that localStorage refuses (quota, disabled storage) rejects, so the
+ * caller can tell the writer the note was not saved rather than show it as
+ * if it had been. Before AI 03 the failure was swallowed.
  */
 
 const isStorageAvailable = (): boolean => {
@@ -31,7 +35,7 @@ export const createLocalStorageStore = (): NotesStore => {
   const readAll = (): Note[] => loadNotes();
 
   const writeAll = (notes: Note[]): void => {
-    saveNotes(notes);
+    saveNotesOrThrow(notes);
   };
 
   return {

@@ -41,9 +41,14 @@ export const loadNotes = (): Note[] => {
   }
 };
 
+/** Throws what localStorage threw, e.g. QuotaExceededError, so a caller can say why. */
+export const saveNotesOrThrow = (notes: Note[]): void => {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+};
+
 export const saveNotes = (notes: Note[]): boolean => {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+    saveNotesOrThrow(notes);
     return true;
   } catch {
     return false;
@@ -75,5 +80,6 @@ export const newNote = (partial: Partial<Note> = {}): Note => {
     // Spread rather than defaulted: a prose note must carry no format key at
     // all, so that it serialises to exactly the file it does today.
     ...(partial.format === undefined ? {} : { format: partial.format }),
+    ...(partial.dateUnknown ? { dateUnknown: true } : {}),
   };
 };

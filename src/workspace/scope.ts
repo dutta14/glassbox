@@ -7,6 +7,7 @@ import type {
   NotesStore,
 } from "../storage/types";
 import type { Book, Conversation, Note } from "../types";
+import type { ProvenanceStore } from "../provenance/store";
 
 /**
  * Workspace identity for async work. A scope is a workspace plus the
@@ -138,4 +139,24 @@ export const scopeConversationStore = (
   put: (conversation: Conversation) =>
     store.put({ ...conversation, workspaceId: scope.workspaceId }),
   remove: (id) => store.remove(id),
+});
+
+/**
+ * AI 03 (specs/roadmap-architecture/ai-03-safe-archive-import.md, D4). A load
+ * that resolves after a swap is dropped like any other read. A commit lands in
+ * the workspace the wrapper was built for, like every other write here.
+ */
+export const scopeProvenanceStore = (
+  store: ProvenanceStore,
+  scope: WorkspaceScope,
+  guard: WorkspaceGuard,
+): Scoped<ProvenanceStore> => ({
+  kind: store.kind,
+  scope,
+  load: async () => {
+    const doc = await store.load();
+    if (!guard.isCurrent(scope)) throw new StaleWorkspaceError(scope);
+    return doc;
+  },
+  commit: (expectedRevision, mutate) => store.commit(expectedRevision, mutate),
 });

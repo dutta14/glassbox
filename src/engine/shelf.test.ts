@@ -38,6 +38,36 @@ const makeSpine = (width: number, height = 160): Spine => ({
 });
 
 describe("buildSpines", () => {
+  it("shelves an import with no source date as Undated, after the years", () => {
+    const notes: Note[] = [
+      makeNote({ id: "a", createdAt: "2014-03-01T00:00:00.000Z" }),
+      {
+        ...makeNote({ id: "b", createdAt: "2026-03-01T00:00:00.000Z" }),
+        dateUnknown: true,
+      },
+    ];
+    expect(buildSpines(notes, []).map((s) => s.label)).toEqual([
+      "2014",
+      "Undated",
+    ]);
+  });
+
+  it("stands a book by its dated chapters, not an undated import's import time", () => {
+    const notes: Note[] = [
+      makeNote({ id: "a", createdAt: "2014-03-01T00:00:00.000Z" }),
+      {
+        ...makeNote({ id: "b", createdAt: "2001-03-01T00:00:00.000Z" }),
+        dateUnknown: true,
+      },
+      makeNote({ id: "c", createdAt: "2010-03-01T00:00:00.000Z" }),
+    ];
+    const book = makeBook({ id: "bk", chapterIds: ["a", "b"] });
+    expect(buildSpines(notes, [book]).map((s) => s.id)).toEqual([
+      "year:2010",
+      "bk",
+    ]);
+  });
+
   it("binds the loose notes of a single year into one volume", () => {
     const notes = [
       makeNote({ id: "a", createdAt: "2014-03-01T00:00:00.000Z" }),

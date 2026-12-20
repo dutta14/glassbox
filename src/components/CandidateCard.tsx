@@ -1,7 +1,8 @@
-import { useId } from "react";
+import { useContext, useId } from "react";
 import type { CandidateDecision } from "../types";
 import { COPY } from "../engine/copy";
 import { excerptOf } from "../engine/select";
+import { ProvenanceContext } from "../hooks/useProvenance";
 import "../styles/CandidateCard.css";
 
 interface CandidateCardProps {
@@ -48,6 +49,20 @@ export const CandidateCard = ({
     ? { text: chunk.text, before: false, after: false }
     : excerptOf(chunk.text, chunk.matchedTerms);
   const meaning = decision.meaningTerms ?? [];
+  /* Contract: specs/roadmap-architecture/ai-03-safe-archive-import.md (D7).
+     A saved answer is checked against the note as it is now. A changed note
+     keeps the quote it was answered from; a deleted or excluded one hides it,
+     and nothing is re-targeted to a similar passage. */
+  const evidence = useContext(ProvenanceContext)?.statusOf(chunk) ?? "legacy";
+  const hidden = evidence === "deleted" || evidence === "excluded";
+  const notice =
+    evidence === "changed"
+      ? COPY.evidenceChanged
+      : evidence === "deleted"
+        ? COPY.evidenceDeleted
+        : evidence === "excluded"
+          ? COPY.evidenceExcluded
+          : null;
 
   return (
     <li className="cand-card">
@@ -65,23 +80,28 @@ export const CandidateCard = ({
       </p>
       {/* The ellipses sit outside the quotation marks: they mark where the
           excerpt was cut, and are not part of what was written. */}
-      <blockquote className="cand-card__excerpt">
-        <p>
-          {excerpt.before && <span aria-hidden="true">… </span>}
-          <q className="cand-card__quote">{excerpt.text}</q>
-          {excerpt.after && <span aria-hidden="true"> …</span>}
-        </p>
-      </blockquote>
+      {!hidden && (
+        <blockquote className="cand-card__excerpt">
+          <p>
+            {excerpt.before && <span aria-hidden="true">… </span>}
+            <q className="cand-card__quote">{excerpt.text}</q>
+            {excerpt.after && <span aria-hidden="true"> …</span>}
+          </p>
+        </blockquote>
+      )}
+      {notice && <p className="cand-card__evidence">{notice}</p>}
       <div className="cand-card__actions">
-        <button
-          type="button"
-          className="btn btn--ghost"
-          onClick={onOpen}
-          disabled={!noteExists}
-          aria-describedby={titleId}
-        >
-          {COPY.openSource}
-        </button>
+        {evidence !== "deleted" && (
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={onOpen}
+            disabled={!noteExists}
+            aria-describedby={titleId}
+          >
+            {evidence === "changed" ? COPY.openCurrentVersion : COPY.openSource}
+          </button>
+        )}
         {onSearchMeaning && meaning.length > 0 && (
           <button
             type="button"

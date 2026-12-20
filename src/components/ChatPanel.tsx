@@ -54,9 +54,11 @@ export const ChatPanel = ({
   /* Years come from the notes themselves rather than a stored "since", so a
      library that is imported, pruned or restored always describes its real
      span. Undated notes would parse to NaN and poison the min/max, so they
-     are dropped before comparing. */
+     are dropped before comparing, as are imports whose source gave no date:
+     their createdAt is the import time, not a year anything was written. */
   const archiveLine = useMemo(() => {
     const years = notes
+      .filter((note) => !note.dateUnknown)
       .map((note) => new Date(note.createdAt).getFullYear())
       .filter((year) => Number.isFinite(year));
     if (years.length === 0) return null;

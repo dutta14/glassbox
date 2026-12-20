@@ -8,7 +8,9 @@ import type { Note, NoteFormat } from "../types";
  * only when the note has one. Omitting it for prose is deliberate: it is the
  * default, and always writing it would rewrite every file already on disk the
  * first time it was touched, for no gain. That makes the parser strict but
- * predictable, which is what a persistence layer wants.
+ * predictable, which is what a persistence layer wants. `createdAtUnknown`
+ * follows the same rule as `format`: written only when true, so every file
+ * without it serialises exactly as before.
  *
  * String values (title) and array-of-string values (tags) are always emitted
  * as JSON literals. That way a title containing a colon, a quote, or a
@@ -36,6 +38,7 @@ export const serialiseNote = (note: Note): string => {
     ...(note.format === undefined
       ? []
       : [`format: ${JSON.stringify(note.format)}`]),
+    ...(note.dateUnknown ? ["createdAtUnknown: true"] : []),
     "---",
     "",
     note.body,
@@ -113,6 +116,7 @@ export const parseNote = (text: string): ParseResult | ParseError => {
       // Only ever present when the file said so, so that a note read from disk
       // and written straight back out is byte-identical.
       ...(format === undefined ? {} : { format }),
+      ...(fields.createdAtUnknown === "true" ? { dateUnknown: true } : {}),
     },
   };
 };

@@ -50,6 +50,15 @@
   quotes: "\201C" "\201D";
 }
 
+/* Why a saved quote is marked or missing. Plain text, not a warning colour:
+   the answer was right when it was given. */
+.cand-card__evidence {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--leading-normal);
+  color: var(--color-text-secondary);
+}
+
 .cand-card__actions {
   display: flex;
   flex-wrap: wrap;

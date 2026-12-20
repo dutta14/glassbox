@@ -382,4 +382,198 @@ and any shown candidate is not owner-classified, add the limitation: "Glassbox d
 
 ## Build notes
 
-(Filled in by the build.)
+### Deviations, with reasons
+
+1. **`src/provenance/lazy.ts` was added.** It holds `lazyProvenanceStore()` and `provenanceOps()`. Every `ProvenanceStore` call is already async, so parsing, serialising, commit-with-retry, `reconcilePending` and `withTombstone` (`store.ts`) load on first use as their own chunk (`store-*.js`, 1.37 KB gzip). That keeps them out of the initial route. The first `load()` at boot pulls the chunk in. Evidence status, fingerprints and the colophon stay eager, as D2 requires.
+2. **`ImportRecord.previous`** holds the record a pending Update replaces. A failed or interrupted update restores it in `reconcilePending`, so a note never shows provenance it doesn't have.
+3. **`SourceRecord.authorshipConflicts`** carries conflicts found while reading, such as `authorship: owner` together with `ai-generated`. The preview then reports them as "Conflicting authorship" without re-deriving them.
+4. **The self-attribution limitation says "has" when N = 1** ("1 of these passages has no owner-authorship declaration").
+5. **`put`/`remove` on the localStorage notes store now throw** on quota and other failures instead of swallowing them. Without this, criterion 10 can't report a per-file quota failure on the browser backend. Existing callers already catch.
+6. **The workspace scope wrappers don't add a write block of their own** for provenance. `scopeProvenanceStore` uses the same guard as the book store (a stale workspace throws `StaleWorkspaceError`), exactly as D4 asks. Writability is decided once in the UI (see 15).
+7. **"Import selected (n)" counts every row that will act.** That means rows that will write, plus changed rows set to Keep current, which records the source revision and writes no note. Only checked writable rows would undercount what the button does.
+8. **The Action column shows the action text plus a "Review" button.** The button opens the detail panel and focuses its heading. The detail panel sits beside the table at 992 px and up. Below 768 px the table renders as cards (`data-label`), and the detail opens in a row right after the focused one.
+9. **A choose phase opens the dialog**, with "Choose files" and "Choose a folder". The mockup starts at the preview, but something has to pick the files. Folder picks skip hidden and non-Markdown files, and the footer counts them as "N other files ignored". A file picked on its own is always read, so a non-Markdown file shows as Cannot read rather than vanishing.
+10. **The footer adds "· n cannot read"** when any row couldn't be read, so the summary accounts for every picked file.
+11. **On a changed row, the checkbox toggles between Update note and Skip.** Keep current is chosen in the detail panel.
+12. **CandidateRow ("Candidates checked") also shows evidence states**, not only CandidateCard. Otherwise a deleted note's text would still be visible inside the disclosure.
+13. **ReasoningDisclosure and ChatMessage show no date for a `dateUnknown` note**, since `createdAt` holds the import time.
+14. **The Import Markdown menu item uses `aria-disabled` with a visible reason** ("Import is unavailable: …") instead of `disabled`. That keeps it reachable, and its reason readable, by keyboard and screen reader.
+15. **Import is unavailable** in three cases:
+    - when the provenance document failed to load ("the import record couldn't be read.");
+    - when the workspace can't be written ("this workspace can't be written to.");
+    - while the document is still loading.
+
+    It is hidden entirely when there is no provenance store. Only tests that render `AppReady` by hand have no store.
+
+16. **Escape and the backdrop don't close the dialog while it is saving.** Closing mid-write would leave the report unseen. On the report, the backdrop doesn't close it either, so a stray click can't dismiss the per-file results. Close import does.
+17. **Status badges lay their translucent tint over `--color-surface`.** On the focused (raised) row the tint otherwise dropped the Ready badge to 4.11:1. The Storybook axe gate caught it.
+
+### Decisions the contract left open
+
+- **A pending new note whose file exists** settles to `saved` on the next load. One found only in a later batch of notes stays pending until the next load. It is never shown as imported early.
+- **`keepOutOfAsk` only adds `no-ask`.** A source with `exclude: true` or `glassbox-exclude: true` becomes a `no-ask` tag too, so there is one exclusion mechanism for the router and for evidence.
+- **A source fingerprint in `seenSourceFingerprints`** (the owner chose Keep current) shows as Already imported.
+- **A Glassbox file whose id matches a tombstone** needs review. If the owner selects it, it is imported under a new id, so deleted evidence can never come back under its old identity.
+- **Imported tags come from front matter only.** Hashtags in the body are left as text, and `mergeTags` keeps `no-ask`/`ai-generated` (`PROVENANCE_TAGS`) through later edits.
+- **An Update without a source date keeps the note's existing `createdAt`.** A Glassbox file keeps its id and gets `updatedAt = importedAt`.
+- **Report outcome `pending` reads "Not saved yet"** and counts with the failures for Retry failed files.
+- **Dates:** a day-precision source date is stored at local 12:00. The preview shows "Unknown" with "Import time kept separately" for undated rows. The rail files undated notes under "Undated".
+
+### Measured
+
+- **Initial route (`npm run bench:bundle`, no `--update`):** 159452 → 163521 B gzip, **+4069 B. That is over the 2 KB budget.**
+  - Nothing from `src/import/` or the dialog is in it. The lazy chunks are:
+    - `ImportDialog-*.js` 10.71 KB and `.css` 1.94 KB gzip;
+    - `store-*.js` 1.37 KB gzip.
+  - Moving the store behind `import()` saved 570 B (4639 → 4069).
+  - The remainder is code the contract puts on the boot path. Minified additions:
+    - `useProvenance` 1.4 KB;
+    - `evidence.ts` 1.1 KB;
+    - App wiring 1.1 KB;
+    - `useNotes` `importNotes`/`beforeRemove` 0.8 KB;
+    - the menu item 0.7 KB;
+    - copy 0.6 KB;
+    - the colophon line 0.6 KB;
+    - router and tfidf evidence identity 0.8 KB;
+    - CandidateCard/Row 0.6 KB;
+    - CSS about 0.1 KB.
+  - Getting under 2 KB would mean lazy-loading boot-time evidence checks, which D2 rules out. This needs an owner decision: accept with `--update "<reason>"`, or name what to defer.
+- **`npm run eval:retrieval`** against `tfidf-503b0c8-20261220-dev`: no metric change.
+  - Recall@5 0.738, MRR 0.682, false-answer 0.423, false-refusal 0.452, ambiguous answered 0.583 and valid citations 1.000 are all identical to the comparator.
+  - The gate is "Not evaluated" (supported-cases-retained), unchanged from AI 01.
+- **Vitest:** 136 files, 1917 tests, all passing.
+- **Storybook (`npm run test:storybook`, axe as error):** 8 files, 40 tests, all passing. `build-storybook` succeeds.
+- **Playwright:** `e2e/import.spec.ts` passes, and so do `rail`, `editor`, `library`, `ask` and `favicon`.
+  - The darwin visual snapshots are unchanged: the menu item only appears with the menu open, and the colophon line only appears on imported notes. Linux baselines are untouched.
+  - In one full parallel run, three poem tests in `editor.spec.ts` (382, 397, 422) hit the 30 s timeout under load. They pass on rerun, alone and with `rail`/`editor`/`import`.
+- **oxlint:** 21 warnings, unchanged.
+
+### QA traceability (spec acceptance criteria → tests)
+
+1. **Non-writing preview; Cancel changes nothing.**
+   - `ImportDialog.test.tsx`: "writes nothing to any store when the owner cancels after previewing" (spies on the notes, books, conversations and provenance stores) and "Escape cancels without writing".
+   - `run.test.ts`: "writes nothing by default".
+   - `e2e/import.spec.ts`: localStorage is null while previewing.
+2. **Ordinary Markdown imports; bad metadata is reported.**
+   - `source.test.ts`: title fallbacks, unclosed and partial blocks, unreadable dates.
+   - `frontmatter.test.ts`: all 8 tests.
+   - `preview.test.ts`: "8. metadata problems…".
+   - `ImportDialog.test.tsx`: "renders every status…" and "shows the raw metadata block behind Inspect original".
+3. **Typed source dates; unknown stays unknown.**
+   - `source.test.ts`: "prefers published over date over created", "keeps the file date but never uses it as the source date" and "reads a full timestamp as an instant".
+   - `run.test.ts`: "keeps the source date as createdAt and marks undated notes".
+   - `markdown.test.ts`: the `createdAtUnknown` round-trip, and byte-identical output for dated notes.
+   - `groupByYear.test.ts`: Undated.
+   - `ImportDialog.test.tsx`: "shows an undated source's date as unknown…".
+   - `provenanceSurfaces.test.tsx`: the provenance line.
+4. **Destination and conversions shown first; originals never touched.**
+   - `ImportDialog.test.tsx`: "…names the destination" and "warns about remote images only when there are some".
+   - `source.test.ts`: BOM and CRLF conversions are listed; "never NFC-normalises the body"; "counts HTTP(S) images without fetching them".
+   - No write handle exists: `readSource` takes a `File`.
+5. **Idempotent re-import; duplicates kept apart from same-title files.**
+   - `preview.test.ts`: rules 2, 3 and 4, plus "a title is never identity".
+   - `run.test.ts`: "re-importing the same selection writes nothing at all".
+   - `e2e/import.spec.ts`: the re-import is all Already imported, and the in-selection copy is reported as an exact duplicate.
+6. **Changed source: update, keep or skip; timestamps never authorise.**
+   - `preview.test.ts`: "6. a changed source defaults to skip… ignores newer file dates" and "6. … kept current … not asked about again".
+   - `run.test.ts`: Update, Keep current, and a failed Update.
+   - `ImportDialog.test.tsx`: "offers Update note, Keep current and Skip…".
+7. **Tags and exclusions survive edits.**
+   - `useNotes.import.test.ts`: "keeps front-matter-only tags and no-ask after a body edit" and "keeps no-ask even when the body once spelled it as a hashtag".
+8. **Evidence identity and authorship.**
+   - `tfidf.test.ts`: locator, CRLF, revision and metadata-revision stamps.
+   - `evidence.test.ts`: FNV vectors, NFC/NFD, edit, delete, title edit, an authorship change with the body unchanged, no re-targeting, span hash.
+   - `source.test.ts`: "never sets authorship from author names alone" and the authorship, quotation and conflict tests.
+   - `preview.test.ts`: "records the source's declared authorship without guessing from names".
+   - `router.provenance.test.ts`: authorship decisions, never filtering by authorship, and the self-attribution limitation.
+   - `ImportDialog.test.tsx`: "records an owner declaration as such".
+   - `run.test.ts`: the owner's authorship is recorded.
+9. **Excluded notes stay out of Ask but remain readable.**
+   - `router.provenance.test.ts`: `no-ask` is excluded, and the index is rebuilt when exclusion changes.
+   - `evidence.test.ts`: "is excluded once the note is tagged no-ask or ai-generated".
+   - `preview.test.ts`: "9. an excluded source is importable but not selected".
+   - `provenanceSurfaces.test.tsx`: an excluded or deleted citation hides its quote; a changed one keeps it with "Open current version".
+10. **Per-file failures, retry, close.**
+    - `run.test.ts`: quota and permission per row, retrying only failures with the same ids, "leaves rows with no write result pending, never saved", and the commit-failure paths.
+    - `useNotes.import.test.ts`: permission, quota, and a queued edit written first.
+    - `ImportDialog.test.tsx`: "reports saved, skipped and failed per file…", "Retry failed files…", "Close import…" and "announces the result politely".
+    - `ImportDialog.stories.tsx`: ReportWithFailures.
+11. **Reconnect and fallback keep the same rules; pending, saved and failed are distinct.**
+    - `store.test.ts`: folder and local stores, stale revisions, a document stamped for another workspace, revoked permission, quota.
+    - `preview.test.ts`: "7. reuses a pending record's id".
+    - `run.test.ts`: "a new preview after a failure reuses the pending id".
+    - `provenanceSurfaces.test.tsx`: the menu item is disabled, with its reason, when the workspace can't be written.
+12. **Fail closed after interruption; deletion survives.**
+    - `store.test.ts`: the reconcile tests, conflict retry, and tombstone cap.
+    - `evidence.test.ts`: "stays deleted when a tombstoned note reappears at the same revision" and "is changed when the located passage no longer matches its hash".
+    - `useNotes.import.test.ts`: `beforeRemove` "runs before the store removes the note" and "still deletes when recording the deletion fails".
+    - `preview.test.ts`: "5. a file whose imported note was deleted needs review".
+
+### Known limits
+
+- `e2e/import.spec.ts` couldn't run on the default port here, because another project's dev server held 5199. It ran through a throwaway config on 5299 with the same settings. The spec itself is unchanged.
+- The Mobile story sets `globals.viewport` to `mobile1`. The vitest browser runner may not resize to it, so the card layout is enforced by CSS and the e2e viewport, not by that story.
+
+### Review fixes
+
+Five issues came back from code review. Each fix has a test that fails without it. I confirmed that by reverting each fix and running its test.
+
+1. **A pending record whose note exists was overwritten silently.**
+   - **Problem.** Rule 7 reused the record's id without checking the library. The row then planned as `new` and wrote over the note.
+   - **Fix in `preview.ts`.** When a pending record's note is already in the library, the row is now judged as a note written from that path:
+     - If the note is unchanged since import, it reads **Already imported**.
+     - Otherwise it goes through `changedSource` with `editedSinceImport` forced to true. It then defaults to skip, and choosing Update plans as `update`.
+   - **Fix in `useNotes`.** It now exposes `loaded`, which turns true only when `list()` resolves. `status` is still "ready" on the first batch.
+   - **Fix in App.** It passes `loaded` to `useProvenance`. The settle therefore sees every note, including ones in later folder batches, so `RECORD_LATE`'s promise holds.
+   - **Retry.** A settle that fails clears `reconciledFor`, so the next change to the notes or the record tries again. No timer retries a store that keeps failing.
+   - **Accepted race.** A retry can overlap an import run. Both commit through `commitWithRetry` against the current revision, and `reconcilePending` only touches records that are still pending. The worst case is that a record the run is about to settle gets settled by the retry first, to the same state.
+   - **Tests in `run.test.ts`**, in "a pending record whose note was written":
+     - "is a changed source, edited since import, when the note was edited". This one fails without the fix.
+     - "reads as already imported when the note is as written". This is a regression guard; rule 4's same-words check already catches this case.
+   - **Tests in `useProvenance.test.ts`:**
+     - "waits until every note is loaded, not just the first batch"
+     - "tries again after a settle that failed"
+     - `useNotes: loaded` "stays false after the first batch until the whole list is read"
+
+2. **Two Glassbox files with one id, neither in the library.**
+   - **Fix.** `buildPreview` tracks the Glassbox ids already used in the selection. A later file with the same id is now **Needs review**, "Same Glassbox id as <path>". It is not selectable and is never given a new id silently. The rule sits after rules 2–3, so a file whose id is already in the library is still judged against that note.
+   - **Test in `preview.test.ts`:** "3. two Glassbox files with one id, not in the library: the second waits".
+
+3. **Update dropped the note's exclusion and verse format.**
+   - **Data.** `PreviewRow.changed` now also carries:
+     - `keptOutOfAsk`: the note is excluded now.
+     - `tagsOrFormatDiffer`: the note's tags, ignoring the exclusion tags, or its format or exclusion differ from what the file gives.
+   - **Choice.** `defaultChoice` starts Keep out of Ask on when the note is excluded.
+   - **Writing.** For an update, `noteFor` keeps the existing note's `format` and any of its `EXCLUDED_TAGS`. Its other tags come from the file, as before.
+   - **Warning.** When tags or format differ, the row adds a review reason, and the detail panel shows it under the change choice: "Tags or format changed in Glassbox. Updating keeps the note's format and Keep out of Ask; its other tags come from the file." The copy is `TAGS_OR_FORMAT` in `preview.ts`.
+   - **Test in `run.test.ts`:** "Update keeps the note's verse format and Keep out of Ask".
+
+4. **Undated imports showed their import date.**
+   - **Fixes:**
+     - `fullDateOf` returns "" for `dateUnknown`. That covers the rail's search results and BookStage's chapter foot.
+     - `searchNotes` sorts these notes with the undated notes, last.
+     - `buildSpines` shelves them in an "Undated" volume after every year. A book's position now ignores undated chapters.
+     - `ChatPanel`'s archive line leaves them out of the year span but still counts them.
+   - **Other paths checked by grep:**
+     - Already correct: NoteColophon, ChatMessage, ReasoningDisclosure, `groupByYear`/`monthDayOf`, the router's `basisTime`, `collectionOrder` (which goes through `yearKeyOf`).
+     - Ordering only, never displayed: `useNoteNeighbours` and the `useNotes` sort.
+   - **Tests:**
+     - `searchNotes.test.ts`: "gives nothing for an import whose source had no date" and "sorts an import with no source date after dated notes".
+     - `shelf.test.ts`: "shelves an import with no source date as Undated, after the years" and "stands a book by its dated chapters…".
+     - `ChatPanel.test.tsx`: "keeps an import with no source date out of the span".
+
+5. **Answers asked before provenance loaded carried metaRevision 0.**
+   - **Fix.** The question is queued. `handleSubmit` stores it in a ref, along with the workspace it was asked in, while `provenance.status` is "loading". An effect answers it once the status is ready, none or error, and drops it if another workspace is open by then.
+   - **Why this option.** It is the least intrusive. The record is one small file, so the wait is normally shorter than a frame. Nothing is disabled and no Loading state flashes. A disabled composer would have flashed on every boot.
+   - **Not queued.** Help is not queued, because it cites nothing.
+   - **Ref, not state.** The queue is a ref because state set in an effect would have added an oxlint warning.
+   - **Test.** `App.provenanceLoad.test.tsx` holds `load()` open and asks a question, then checks two things: nothing is routed while the record loads, and once it resolves, the answer is routed with the note's authorship (metaRevision 3).
+
+**Measured after the fixes:**
+
+- typecheck is clean, oxlint shows 21 warnings, and format check passes.
+- vitest: 138 files and 1930 tests pass. The first full run had 7 timeouts under load, in App-level tests unrelated to these files. The next two full runs were green.
+- storybook: 8 files, 40 tests.
+- `e2e/import.spec.ts`: 1 passed, run on port 5299.
+- **Bundle.** The initial route is 163670 B gzip, up 4218 B from 159452 and 149 B more than before the review. That growth comes from the queue, the `loaded` flag and the date fixes on the boot path. It will be accepted with `--update` after review.
+- **Eval.** I did not re-run `eval:retrieval`: none of these fixes touch `tfidf.ts`, `router.ts` or the index.

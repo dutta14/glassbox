@@ -3,6 +3,12 @@ import type { Note, NoteFormat } from "../types";
 import type { NotesStore } from "../storage/types";
 import { newNote, parseTags } from "../storage/notes";
 import { StaleWorkspaceError } from "../workspace/scope";
+import { classifyFsError } from "../workspace/types";
+
+const errorMessage = (error: unknown): string =>
+  typeof error === "object" && error !== null && "message" in error
+    ? String((error as { message: unknown }).message)
+    : String(error);
 
 const AUTOSAVE_MS = 500;
 
@@ -14,9 +20,13 @@ const AUTOSAVE_MS = 500;
  * `ai-generated` is here because it is load-bearing rather than descriptive:
  * it is what keeps writing the user did not write out of every answer. Losing
  * it does not show up as a missing label, it shows up months later as a poem
- * a machine wrote being quoted back as theirs.
+ * a machine wrote being quoted back as theirs. `no-ask` is the owner's own
+ * exclusion (AI 03) and is load-bearing for the same reason.
  */
-const PROVENANCE_TAGS: ReadonlySet<string> = new Set(["ai-generated"]);
+const PROVENANCE_TAGS: ReadonlySet<string> = new Set([
+  "ai-generated",
+  "no-ask",
+]);
 
 const extractTagsFromBody = (body: string): string[] => {
   const matches = body.match(/#[a-z0-9][a-z0-9-]*/gi) ?? [];
@@ -95,6 +105,22 @@ export type NotesStatus = "loading" | "ready" | "error";
  */
 export type SaveStatus = "saved" | "unsaved" | "saving" | "failed";
 
+/** Why a note could not be written. Mirrors the store's own refusal. */
+export type WriteFailure = "quota" | "permission" | "other";
+
+export type ImportWriteResult =
+  { ok: true } | { ok: false; failure: WriteFailure; message: string };
+
+export interface DeleteOptions {
+  /**
+   * Runs after the note left the screen and its writes settled, before the
+   * store removes it. Import uses it to record a tombstone first, so a
+   * deleted note can never come back as citable evidence. A rejection is
+   * logged and the delete goes ahead: the writer asked for it.
+   */
+  beforeRemove?: () => Promise<void>;
+}
+
 export interface ExternalConflict {
   id: string;
   title: string;
@@ -103,6 +129,12 @@ export interface ExternalConflict {
 export interface UseNotesResult {
   notes: Note[];
   status: NotesStatus;
+  /**
+   * The whole list has been read, not only its first batches. "ready" turns
+   * true on the first batch, so anything that needs every note (settling
+   * pending imports) waits for this instead.
+   */
+  loaded: boolean;
   error: string | null;
   storeLabel: string;
   storeKind: NotesStore["kind"];
@@ -117,7 +149,18 @@ export interface UseNotesResult {
   updateNote: (id: string, patch: { title?: string; body?: string }) => void;
   /** Prose is stored as the absence of the key, which a patch cannot express. */
   setNoteFormat: (id: string, format: NoteFormat) => void;
-  deleteNote: (id: string) => void;
+  deleteNote: (id: string, options?: DeleteOptions) => void;
+  /**
+   * Writes imported notes one at a time, without the autosave delay, through
+   * the same per-note serialisation as edits. A note is put on screen only
+   * after its write resolved, so a failed one never reaches the list, the
+   * index or Ask. An existing note with a queued or in-flight edit has that
+   * edit written first, then is overwritten: the owner chose Update note.
+   */
+  importNotes: (
+    notes: readonly Note[],
+    onResult: (id: string, result: ImportWriteResult) => void,
+  ) => Promise<void>;
   /**
    * Read a file a note points at, such as an image. Resolves to null on any
    * backend that has no folder to look in, so callers must handle absence as
@@ -158,6 +201,7 @@ interface NoteWriteState {
 export const useNotes = (store: NotesStore): UseNotesResult => {
   const [notes, setNotes] = useState<Note[]>([]);
   const [status, setStatus] = useState<NotesStatus>("loading");
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [externalConflicts, setExternalConflicts] = useState<
     ExternalConflict[]
@@ -307,6 +351,7 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
   useEffect(() => {
     let cancelled = false;
     setStatus("loading");
+    setLoaded(false);
     setError(null);
     detachedStates.current = detachedStates.current.filter(
       (state) =>
@@ -342,6 +387,7 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
         if (cancelled) return;
         setNotes(sortByCreated(existing));
         setStatus("ready");
+        setLoaded(true);
       } catch (e) {
         if (cancelled || e instanceof StaleWorkspaceError) return;
         setStatus("error");
@@ -586,7 +632,7 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
   );
 
   const deleteNote = useCallback(
-    (id: string) => {
+    (id: string, options?: DeleteOptions) => {
       draftIds.current.delete(id);
       setNotes((prev) => prev.filter((n) => n.id !== id));
       pendingDeletions.current.add(id);
@@ -595,6 +641,13 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
       void (async () => {
         try {
           await retireWriteState(id);
+          if (options?.beforeRemove) {
+            try {
+              await options.beforeRemove();
+            } catch (err) {
+              console.error("Failed to record the deletion", err);
+            }
+          }
           await bound.remove(id);
         } catch (err) {
           console.error("Failed to delete note", err);
@@ -616,6 +669,65 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
       setNotes((prev) => prev.filter((n) => n.id !== id));
     },
     [deleteNote],
+  );
+
+  const importNotes = useCallback(
+    async (
+      incoming: readonly Note[],
+      onResult: (id: string, result: ImportWriteResult) => void,
+    ): Promise<void> => {
+      // The whole run belongs to the workspace it started in.
+      const bound = storeRef.current;
+      for (const note of incoming) {
+        let state = writeStates.current.get(note.id);
+        if (state && state.store === bound) {
+          if (state.timer !== null) {
+            window.clearTimeout(state.timer);
+            state.timer = null;
+          }
+          await flushState(state);
+        } else {
+          state = {
+            id: note.id,
+            store: bound,
+            timer: null,
+            pending: null,
+            running: null,
+            failed: false,
+          };
+          writeStates.current.set(note.id, state);
+        }
+        let failure: unknown = null;
+        state.running = bound.put(note).catch((err: unknown) => {
+          failure = err ?? new Error("Write failed");
+        });
+        await state.running;
+        state.running = null;
+        if (failure !== null) {
+          const kind = classifyFsError(failure);
+          onResult(note.id, {
+            ok: false,
+            failure:
+              kind === "denied"
+                ? "permission"
+                : kind === "quota"
+                  ? "quota"
+                  : "other",
+            message: errorMessage(failure),
+          });
+          continue;
+        }
+        state.failed = false;
+        if (storeRef.current === bound) {
+          draftIds.current.delete(note.id);
+          setNotes((prev) =>
+            sortByCreated([...prev.filter((n) => n.id !== note.id), note]),
+          );
+        }
+        onResult(note.id, { ok: true });
+      }
+    },
+    [flushState],
   );
 
   const saveStatusFor = useCallback(
@@ -643,6 +755,7 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
   return {
     notes,
     status,
+    loaded,
     error,
     readAsset,
     storeLabel: store.label,
@@ -653,6 +766,7 @@ export const useNotes = (store: NotesStore): UseNotesResult => {
     updateNote,
     setNoteFormat,
     deleteNote,
+    importNotes,
     externalConflicts,
     dismissConflict,
     flushPending: flushAllPending,

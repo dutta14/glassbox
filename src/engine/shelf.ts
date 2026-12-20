@@ -1,4 +1,5 @@
 import type { Book, Note } from "../types";
+import { UNDATED } from "../utils/groupByYear";
 
 /**
  * A shelf is not a list. It is a physical claim about the archive: this year
@@ -67,7 +68,10 @@ const widthFor = (count: number, largest: number): number => {
 const heightFor = (id: string): number =>
   MIN_HEIGHT + (hash(id) % (MAX_HEIGHT - MIN_HEIGHT + 1));
 
-const yearOf = (note: Note): string => note.createdAt.slice(0, 4);
+/* An import whose source gave no date holds its import time in createdAt. It
+   stands in its own volume, after the years, not in the year it was imported. */
+const yearOf = (note: Note): string =>
+  note.dateUnknown ? UNDATED : note.createdAt.slice(0, 4);
 
 const isAi = (note: Note): boolean => note.tags.includes(AI_TAG);
 
@@ -93,10 +97,13 @@ export const buildSpines = (notes: Note[], books: Book[]): Spine[] => {
     const chapters = book.chapterIds
       .map((id) => byId.get(id))
       .filter((note): note is Note => note !== undefined);
-    const earliest = chapters.reduce(
-      (soonest, note) => (note.createdAt < soonest ? note.createdAt : soonest),
-      chapters[0]?.createdAt ?? "9999",
-    );
+    const earliest = chapters
+      .filter((note) => !note.dateUnknown)
+      .reduce(
+        (soonest, note) =>
+          note.createdAt < soonest ? note.createdAt : soonest,
+        "9999",
+      );
     return {
       sortKey: earliest,
       kind: "book" as const,
@@ -118,7 +125,8 @@ export const buildSpines = (notes: Note[], books: Book[]): Spine[] => {
   }
 
   const yearSpines = [...loose.entries()].map(([year, group]) => ({
-    sortKey: year,
+    // After every year, and after a book with no chapters ("9999").
+    sortKey: year === UNDATED ? "9999~" : year,
     kind: "year" as const,
     id: `year:${year}`,
     label: year,

@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useDismissable } from "../hooks/useDismissable";
 import type { NoteFormat } from "../types";
+import { COPY } from "../engine/copy";
 import "../styles/NewNoteMenu.css";
 
 interface NewNoteMenuProps {
   onCreate: (format: NoteFormat) => void;
+  /** Opens the Markdown import. Absent where importing has no place. */
+  onImport?: () => void;
+  /** Why import can't be used right now. The item stays visible, with it. */
+  importDisabledReason?: string | null;
 }
 
 /**
@@ -16,8 +21,13 @@ interface NewNoteMenuProps {
  * Not portalled, unlike the row menu: this sits above the rail's scroll area,
  * so nothing clips it and it can be positioned in normal flow.
  */
-export const NewNoteMenu = ({ onCreate }: NewNoteMenuProps) => {
+export const NewNoteMenu = ({
+  onCreate,
+  onImport,
+  importDisabledReason = null,
+}: NewNoteMenuProps) => {
   const [open, setOpen] = useState(false);
+  const importReasonId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -135,6 +145,51 @@ export const NewNoteMenu = ({ onCreate }: NewNoteMenuProps) => {
             </svg>
             Verse
           </button>
+
+          {onImport && (
+            <>
+              <div className="new-note__separator" role="separator" />
+              {/* aria-disabled rather than disabled, so the item can still
+                  be reached and its reason read. */}
+              <button
+                type="button"
+                role="menuitem"
+                className="new-note__item"
+                aria-disabled={importDisabledReason ? true : undefined}
+                aria-describedby={
+                  importDisabledReason ? importReasonId : undefined
+                }
+                onClick={() => {
+                  if (importDisabledReason) return;
+                  setOpen(false);
+                  onImport();
+                }}
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M8 2.5v7m0 0-3-3m3 3 3-3M3 11.5v2h10v-2"
+                    stroke="currentColor"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                {COPY.importMarkdown}
+              </button>
+              {importDisabledReason && (
+                <p id={importReasonId} className="new-note__reason">
+                  {COPY.importUnavailable}
+                  {importDisabledReason}
+                </p>
+              )}
+            </>
+          )}
         </div>
       )}
     </div>

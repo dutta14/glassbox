@@ -127,4 +127,21 @@ describe("fullDateOf", () => {
     expect(fullDateOf(mk({ id: "a" }))).toBe("June 15, 2024");
     expect(fullDateOf(mk({ id: "b", createdAt: "nope" }))).toBe("");
   });
+
+  it("gives nothing for an import whose source had no date", () => {
+    expect(fullDateOf(mk({ id: "a", dateUnknown: true }))).toBe("");
+  });
+});
+
+describe("searchNotes with undated imports", () => {
+  it("sorts an import with no source date after dated notes", () => {
+    const notes = [
+      mk({ id: "imported", title: "walk", dateUnknown: true }),
+      mk({ id: "old", title: "walk", createdAt: "2001-01-01T12:00:00.000Z" }),
+    ];
+    expect(searchNotes(notes, "walk").map((n) => n.id)).toEqual([
+      "old",
+      "imported",
+    ]);
+  });
 });
