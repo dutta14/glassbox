@@ -1,5 +1,5 @@
 // Contract: specs/roadmap-architecture/notes-01-workspace-adoption.md (Integration, item 6)
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type {
   BrowserSourceId,
   Conflict,
@@ -163,27 +163,31 @@ export const AdoptionReview = ({
   const confirmDiscardRef = useRef<HTMLDivElement>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
+  // Focus moves in layout effects, in the same commit that shows their target.
+  // A passive effect runs later, so for a moment the alert is on screen while
+  // focus is still on the button that was pressed.
+
   // Focus starts on the heading so a keyboard or screen reader user begins at
   // the top of the review, not on a button that would change something.
-  useEffect(() => {
+  useLayoutEffect(() => {
     headingRef.current?.focus();
   }, []);
 
   // A failure takes focus once, when it appears, so it is not missed. Progress
   // and the in-flight button never take focus.
   const hasFailure = failure !== null;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (hasFailure) failureRef.current?.focus();
   }, [hasFailure]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (phase === "complete") successRef.current?.focus();
   }, [phase]);
 
   // Opening the confirmation moves focus into it, so the question is read
   // before the choice. Closing it returns focus to the button that opened it.
   const confirmingBefore = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (confirmingDiscard) confirmDiscardRef.current?.focus();
     else if (confirmingBefore.current) discardRef.current?.focus();
     confirmingBefore.current = confirmingDiscard;
