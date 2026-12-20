@@ -54,9 +54,8 @@ describe("NoteEditor — an ordinary Markdown document (criteria 3, 6, 12)", () 
     expect(title).toHaveAccessibleDescription(
       /Title from first heading — edit the heading in the text\./,
     );
-    expect(title).toHaveAccessibleDescription(
-      /Editing this document's metadata arrives in a later milestone\./,
-    );
+    // Notes 05 (D9.9): a readable block is no longer "a later milestone".
+    expect(title).not.toHaveAccessibleDescription(/later milestone/);
     await userEvent.type(title, "x");
     expect(onChangeTitle).not.toHaveBeenCalled();
   });
@@ -80,7 +79,7 @@ describe("NoteEditor — an ordinary Markdown document (criteria 3, 6, 12)", () 
     expect(
       screen.getByRole("textbox", { name: "Note title" }),
     ).toHaveAccessibleDescription(
-      /Metadata could not be read\. Source was kept unchanged\./,
+      /This metadata needs review before it can be changed here\./,
     );
   });
 

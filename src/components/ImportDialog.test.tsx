@@ -129,7 +129,7 @@ describe("ImportDialog: cancel", () => {
     );
     const user = userEvent.setup();
     await user.click(
-      await screen.findByRole("button", { name: "New note options" }),
+      await screen.findByRole("button", { name: "New document options" }),
     );
     await user.click(
       await screen.findByRole("menuitem", { name: "Import Markdown" }),

@@ -209,11 +209,76 @@ export const COPY = {
   feedNoResults: "Nothing to show.",
   feedSearchPrompt: "Results open here as you type.",
   feedEdit: "Edit",
-  /* The bar above the editor. The middle dot is part of the line. */
-  editorBarEditing: "Editing · saved as you write",
-  editorBarNewProse: "New prose · saved as you write",
-  editorBarNewVerse: "New verse · saved as you write",
   editorDone: "Done",
+  /* Notes 05 (specs/roadmap-architecture/notes-05-one-editor.md, D16). The
+     middle dots are part of the lines. */
+  editor: {
+    modes: "Editor mode",
+    modeRead: "Read",
+    modeWrite: "Write",
+    modePreview: "Preview",
+    readDirty: "Reading the unsaved buffer",
+    previewSource: "Markdown source · edited buffer",
+    previewRendered: (dirty: boolean) =>
+      dirty ? "Reading preview · unsaved buffer" : "Reading preview",
+    toolbar: "Formatting",
+    bold: "Bold",
+    italic: "Italic",
+    link: "Link",
+    list: "List",
+    code: "Code",
+    undo: "Undo",
+    redo: "Redo",
+    toolbarHint: (mac: boolean) =>
+      mac ? "Markdown · ⌘S Save" : "Markdown · Ctrl+S Save",
+    save: "Save",
+    status: {
+      unsaved: "Unsaved changes",
+      saving: "Saving…",
+      saved: "Saved",
+      draft: "Draft kept in this browser",
+      failed: "Save failed",
+    },
+    tryAgain: "Try again",
+    copyMarkdown: "Copy Markdown",
+    keepDraft: "Keep a draft in this browser",
+    download: "Download .md",
+    copied: "Markdown copied.",
+    copyFailed: "Couldn't copy. Select the text and copy it yourself.",
+    draftQuota:
+      "Couldn't keep a draft in this browser: storage is full. Copy your Markdown or download it before leaving.",
+    oneDocument: (name: string) =>
+      `One Markdown document · filename stays ${name}`,
+    footerKept: (
+      metadata: boolean,
+      newline: "lf" | "crlf" | "mixed",
+      bom: boolean,
+    ) =>
+      `${metadata ? "Untouched metadata kept · " : ""}${
+        newline === "crlf"
+          ? "CRLF"
+          : newline === "mixed"
+            ? "Mixed line endings"
+            : "LF"
+      } · UTF-8${bom ? " · BOM" : ""}`,
+    footerHeading: "Heading edits do not rename the file.",
+    renameFile: "Rename file",
+    shortcuts: "Keyboard shortcuts",
+    newDocument: "New document",
+    newDocumentOptions: "New document options",
+    newTitlePlaceholder: "Untitled",
+    newBodyPlaceholder: "Write in Markdown. Use #tags to group related notes.",
+    newBar: "New document · not saved yet",
+    renamePartial: "Renamed, but the old file could not be removed.",
+    changedOnDisk: "File changed outside Glassbox",
+    changedOnDiskBody:
+      "This file changed on disk after you opened it. Your text is still here and was not saved over it.",
+    reviewVersions: "Review versions",
+    reloadFile: "Reload file",
+    details: "Document details",
+    setTitle: "Set title in metadata",
+    metaBlocked: "This metadata needs review before it can be changed here.",
+  },
   booksPageTitle: "Collections",
   /* Placeholder and label share their words: a placeholder is not a label, but
      there is no reason for the two to say different things. */

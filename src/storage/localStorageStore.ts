@@ -71,5 +71,14 @@ export const createLocalStorageStore = (): NotesStore => {
       const notes = readAll().filter((n) => n.id !== id);
       writeAll(notes);
     },
+
+    // No file names here (Notes 05 D7.9): the record is the document.
+    createDocument: async (note: Note): Promise<Note> => {
+      const notes = readAll();
+      if (notes.some((n) => n.id === note.id))
+        throw new Error("A note with this id already exists.");
+      writeAll([...notes, note]);
+      return note;
+    },
   };
 };

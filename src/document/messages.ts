@@ -3,8 +3,8 @@ import type { DiagnosticCode, DocumentSource } from "./types";
 
 export const METADATA_UNREADABLE =
   "Metadata could not be read. Source was kept unchanged.";
-export const METADATA_LATER =
-  "Editing this document's metadata arrives in a later milestone.";
+export const METADATA_NEEDS_REVIEW =
+  "This metadata needs review before it can be changed here.";
 
 /** A malformed, partial, duplicate-key or oversized front matter block (D2). */
 export const isBlockProblem = (code: DiagnosticCode): boolean =>
@@ -13,15 +13,27 @@ export const isBlockProblem = (code: DiagnosticCode): boolean =>
 export const hasMetadataProblem = (source: DocumentSource): boolean =>
   source.diagnostics.some((d) => isBlockProblem(d.code));
 
-/** Why a document's title, tags and format cannot be edited here, or null. */
+/**
+ * Whether a Markdown document's title and tags can be changed as metadata
+ * transactions (Notes 05 D9.2): a parsed block, or none, and no block problem.
+ */
+export const metadataPatchable = (source: DocumentSource): boolean => {
+  if (hasMetadataProblem(source)) return false;
+  const state =
+    source.frontMatterState ?? (source.rawFrontMatter ? "parsed" : null);
+  return state === null || state === "parsed";
+};
+
+/**
+ * Why a document's title and tags cannot be edited here, or null. A legacy
+ * note and a patchable Markdown document have none (Notes 05 D9.9).
+ */
 export const lockedReason = (
   source: DocumentSource | undefined,
 ): string | null =>
-  !source?.metadataLocked
+  !source?.metadataLocked || metadataPatchable(source)
     ? null
-    : hasMetadataProblem(source)
-      ? METADATA_UNREADABLE
-      : METADATA_LATER;
+    : METADATA_NEEDS_REVIEW;
 
 /** "Title from first heading", or null when the title is the front matter's own. */
 export const titleSourceLabel = (source: DocumentSource): string | null =>

@@ -29,6 +29,26 @@ export const lazyFileSystemStore = (
     put: async (note) => (await get()).put(note),
     remove: async (id) => (await get()).remove(id),
     readAsset: async (path) => (await get()).readAsset?.(path) ?? null,
+    createDocument: async (note, name) => {
+      const store = await get();
+      if (!store.createDocument) throw new Error("Unsupported");
+      return store.createDocument(note, name);
+    },
+    putMeta: async (note, change) => {
+      const store = await get();
+      if (!store.putMeta) throw new Error("Unsupported");
+      return store.putMeta(note, change);
+    },
+    renameDocument: async (note, name) => {
+      const store = await get();
+      if (!store.renameDocument) throw new Error("Unsupported");
+      return store.renameDocument(note, name);
+    },
+    readDocument: async (note) => {
+      const store = await get();
+      if (!store.readDocument) throw new Error("Unsupported");
+      return store.readDocument(note);
+    },
     lastDiagnostics: () => loaded?.lastDiagnostics?.() ?? [],
     lastLoadReport: () =>
       loaded?.lastLoadReport?.() ?? {

@@ -36,7 +36,9 @@ const renderEditor = (note: Note = mkNote()) =>
  * anything else.
  */
 describe("NoteEditor chapter layout", () => {
-  it("puts only the chapter rule between the title and the writing", () => {
+  /* Notes 05 puts the mode tabs, toolbar and save control (and the editor's
+     notice line) under the title; the date and tags still stay at the foot. */
+  it("puts only the editor controls and the chapter rule between the title and the writing", () => {
     const { container } = renderEditor();
     const children = Array.from(
       container.querySelector(".editor__inner")?.children ?? [],
@@ -46,8 +48,12 @@ describe("NoteEditor chapter layout", () => {
 
     const title = at("editor__title");
     expect(title).toBeGreaterThanOrEqual(0);
-    expect(at("editor__ornament")).toBe(title + 1);
-    expect(at("editor__bodywrap")).toBe(title + 2);
+    expect(at("editor-controls")).toBe(title + 1);
+    expect(at("editor__ornament")).toBe(title + 2);
+    expect(at("editor-panes")).toBe(title + 3);
+    expect(
+      children[title + 3].querySelector(".editor__bodywrap"),
+    ).not.toBeNull();
   });
 
   it("keeps the chapter rule out of the accessibility tree", () => {

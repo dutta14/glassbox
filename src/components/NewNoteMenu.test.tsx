@@ -1,46 +1,60 @@
+// Contract: specs/roadmap-architecture/notes-05-one-editor.md (D7.1)
+/* Notes 05 replaced the prose/verse split control with one "New document"
+   button; Import is the only thing behind the caret. */
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NewNoteMenu } from "./NewNoteMenu";
 
-const renderMenu = () => {
+const renderMenu = (withImport = true) => {
   const onCreate = vi.fn();
+  const onImport = vi.fn();
   render(
     <div>
       <button type="button">outside</button>
-      <NewNoteMenu onCreate={onCreate} />
+      <NewNoteMenu
+        onCreate={onCreate}
+        onImport={withImport ? onImport : undefined}
+      />
     </div>,
   );
-  return { onCreate };
+  return { onCreate, onImport };
 };
 
-const primary = () => screen.getByRole("button", { name: "New note" });
+const primary = () => screen.getByRole("button", { name: "New document" });
 const disclosure = () =>
-  screen.getByRole("button", { name: "New note options" });
-const noteItem = () => screen.queryByRole("menuitem", { name: "Note" });
-const verseItem = () => screen.queryByRole("menuitem", { name: "Verse" });
+  screen.getByRole("button", { name: "New document options" });
+const importItem = () =>
+  screen.queryByRole("menuitem", { name: "Import Markdown" });
 
-describe("the one-click default stays prose (AC 4, 6, 29)", () => {
-  it("creates a prose note from the primary button without opening the menu", async () => {
+describe("one New document button (D7.1)", () => {
+  it("creates a document from one click, without a menu", async () => {
     const { onCreate } = renderMenu();
 
     await userEvent.click(primary());
 
     expect(onCreate).toHaveBeenCalledTimes(1);
-    expect(onCreate).toHaveBeenCalledWith("prose");
-    // The point of a split control: the common case never sees a menu.
-    expect(noteItem()).toBeNull();
-    expect(verseItem()).toBeNull();
+    expect(onCreate).toHaveBeenCalledWith();
+    expect(importItem()).toBeNull();
   });
 
-  it("keeps both choices behind the caret until it is pressed", async () => {
+  it("offers no prose or verse choice", async () => {
     renderMenu();
 
-    expect(noteItem()).toBeNull();
     await userEvent.click(disclosure());
 
-    expect(noteItem()).toBeInTheDocument();
-    expect(verseItem()).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Note" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Verse" })).toBeNull();
+    expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+  });
+
+  it("has no caret at all where importing has no place", () => {
+    renderMenu(false);
+
+    expect(primary()).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "New document options" }),
+    ).toBeNull();
   });
 
   it("reports whether the menu is showing, so the caret is not a mystery button", async () => {
@@ -51,75 +65,49 @@ describe("the one-click default stays prose (AC 4, 6, 29)", () => {
 
     expect(disclosure()).toHaveAttribute("aria-expanded", "true");
   });
-});
 
-describe("choosing a format (AC 5, 29)", () => {
-  it("creates a verse note when Verse is chosen", async () => {
-    const { onCreate } = renderMenu();
+  it("opens the import and closes the menu when Import Markdown is chosen", async () => {
+    const { onImport, onCreate } = renderMenu();
 
     await userEvent.click(disclosure());
-    await userEvent.click(verseItem()!);
+    await userEvent.click(importItem()!);
 
-    expect(onCreate).toHaveBeenCalledWith("verse");
-  });
-
-  it("creates a prose note when Note is chosen", async () => {
-    const { onCreate } = renderMenu();
-
-    await userEvent.click(disclosure());
-    await userEvent.click(noteItem()!);
-
-    expect(onCreate).toHaveBeenCalledWith("prose");
-  });
-
-  it("closes the menu after choosing, so focus can land on the new note", async () => {
-    renderMenu();
-
-    await userEvent.click(disclosure());
-    await userEvent.click(verseItem()!);
-
-    await waitFor(() => expect(verseItem()).toBeNull());
+    expect(onImport).toHaveBeenCalledTimes(1);
+    expect(onCreate).not.toHaveBeenCalled();
+    await waitFor(() => expect(importItem()).toBeNull());
   });
 });
 
-describe("the menu is reachable and escapable by keyboard (AC 7, 31)", () => {
-  it("opens from the keyboard and puts focus on the first choice", async () => {
+describe("the menu is reachable and escapable by keyboard", () => {
+  it("opens from the keyboard and puts focus on Import Markdown", async () => {
     renderMenu();
 
     disclosure().focus();
     await userEvent.keyboard("{Enter}");
 
-    await waitFor(() => expect(noteItem()).toHaveFocus());
+    await waitFor(() => expect(importItem()).toHaveFocus());
   });
 
-  it("closes on Escape without creating anything", async () => {
-    const { onCreate } = renderMenu();
+  it("closes on Escape, returns focus to the caret and creates nothing", async () => {
+    const { onCreate, onImport } = renderMenu();
 
     await userEvent.click(disclosure());
     await userEvent.keyboard("{Escape}");
 
-    await waitFor(() => expect(noteItem()).toBeNull());
-    // Dismissing is not a decision. Nothing may be written to the folder
-    // because a menu was opened and thought better of.
-    expect(onCreate).not.toHaveBeenCalled();
-  });
-
-  it("returns focus to the caret on Escape rather than dropping it at the top of the page", async () => {
-    renderMenu();
-
-    await userEvent.click(disclosure());
-    await userEvent.keyboard("{Escape}");
-
+    await waitFor(() => expect(importItem()).toBeNull());
     await waitFor(() => expect(disclosure()).toHaveFocus());
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(onImport).not.toHaveBeenCalled();
   });
 
-  it("closes without creating anything when the press lands outside", async () => {
-    const { onCreate } = renderMenu();
+  it("closes without doing anything when the press lands outside", async () => {
+    const { onCreate, onImport } = renderMenu();
 
     await userEvent.click(disclosure());
     await userEvent.click(screen.getByRole("button", { name: "outside" }));
 
-    await waitFor(() => expect(noteItem()).toBeNull());
+    await waitFor(() => expect(importItem()).toBeNull());
     expect(onCreate).not.toHaveBeenCalled();
+    expect(onImport).not.toHaveBeenCalled();
   });
 });

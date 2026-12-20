@@ -1,5 +1,6 @@
 import type { Book, Conversation, Note } from "../types";
 import type { FileDiagnostic } from "../document/types";
+import type { MetaChange } from "../document/metaPatch";
 import type { WorkspaceScope } from "../workspace/scope";
 
 /**
@@ -17,6 +18,17 @@ import type { WorkspaceScope } from "../workspace/scope";
 export interface NotePutResult {
   /** The revision of the document as written (notes-04 D3). */
   revision?: string;
+}
+
+/** What a metadata transaction did (Notes 05 D9). */
+export type MetaPutResult =
+  | { ok: true; note: Note; changed: boolean }
+  | { ok: false; reason: "blocked" | "protected" | "invalid-tag" };
+
+/** Rename file kept the id; `oldRemoved` is false when the old file stayed (D8.3). */
+export interface RenameResult {
+  note: Note;
+  oldRemoved: boolean;
 }
 
 export interface NotesStore {
@@ -75,6 +87,30 @@ export interface NotesStore {
 
   /** The rest of what the last load found, for the rail's problems panel. */
   lastLoadReport?(): LoadReport;
+
+  /**
+   * Notes 05 D7: writes a new document under `fileName` and resolves to the
+   * note as read back. Never overwrites: an existing name, including one that
+   * differs only in case, rejects with `DocumentExists`. A store without file
+   * names (the browser workspace) ignores the name.
+   */
+  createDocument?(note: Note, fileName: string): Promise<Note>;
+
+  /**
+   * Notes 05 D9: one title or tag change written into the document's front
+   * matter. The body written is the one on disk, never the buffer. Runs the
+   * write guard; a patch that changes nothing writes nothing.
+   */
+  putMeta?(note: Note, change: MetaChange): Promise<MetaPutResult>;
+
+  /**
+   * Notes 05 D8: same folder, same id, never over an existing file. A name
+   * that differs from the current one only in case is refused.
+   */
+  renameDocument?(note: Note, fileName: string): Promise<RenameResult>;
+
+  /** Notes 05 D12: the document as it is on disk now, for Reload file. */
+  readDocument?(note: Note): Promise<Note>;
 }
 
 export interface LoadReport {

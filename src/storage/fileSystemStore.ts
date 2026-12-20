@@ -1,6 +1,12 @@
 import type { Note } from "../types";
 import { errorName } from "../workspace/types";
-import type { LoadReport, NotePutResult, NotesStore } from "./types";
+import type {
+  LoadReport,
+  MetaPutResult,
+  NotePutResult,
+  NotesStore,
+  RenameResult,
+} from "./types";
 import { noteFilename, normaliseDate, serialiseNote } from "./markdown";
 import {
   MAX_DOCUMENT_BYTES,
@@ -17,9 +23,13 @@ import {
 } from "../document/registry";
 import {
   DocumentChangedOnDisk,
+  DocumentExists,
   MarkdownDocumentNotReplaceable,
   serialiseDocument,
 } from "../document/write";
+import { planMetaPatch, type MetaChange } from "../document/metaPatch";
+import { nameTaken, validateFileName } from "../editor/fileName";
+import { EDITOR_COPY } from "../engine/editorCopy";
 import type {
   Diagnostic,
   DocumentSource,
@@ -41,10 +51,10 @@ import type {
  * Two invariants that matter and are easy to break:
  *
  * 1. Writes must be serialised per file. `useNotes` already serialises per
- *    id; this store also handles the rename case: if a title changes, the
- *    new write goes to the new filename and the old file is deleted only
- *    AFTER the new write closes. A crash between them leaves both files;
- *    the next list() will union them and the newer wins.
+ *    id. A file's name never follows its title (notes-05 D8): only Rename
+ *    file moves it, writing the new file before the old one is removed. A
+ *    crash between them leaves both files; the next list() unions them and
+ *    the duplicate-id rule keeps both.
  *
  * 2. Adoption is unioned, never blind-overwritten. A folder pre-populated by
  *    Obsidian, a git checkout, or the user's own editor is honoured. Every
@@ -317,10 +327,13 @@ export const createFileSystemStore = (
     return run;
   };
 
-  const writeFile = async (name: string, contents: string): Promise<void> => {
-    const fileHandle = await (
-      await dir()
-    ).getFileHandle(name, { create: true });
+  const writeFile = async (
+    name: string,
+    contents: string,
+    handle?: FileSystemFileHandle,
+  ): Promise<void> => {
+    const fileHandle =
+      handle ?? (await (await dir()).getFileHandle(name, { create: true }));
     const writable = await fileHandle.createWritable();
     try {
       await writable.write(contents);
@@ -372,17 +385,196 @@ export const createFileSystemStore = (
       throw new DocumentChangedOnDisk(envelope.path);
 
     const written = serialiseDocument(envelope, note.body);
+    // A save that changes nothing writes nothing (notes-05 D10.2).
+    if (written === (envelope.bom ? "\ufeff" : "") + envelope.text)
+      return { revision: envelope.revision };
     await writeFile(envelope.path, written);
-    const text = envelope.bom ? written.slice(1) : written;
-    const next = readEnvelope(
-      envelope.path,
-      text,
-      envelope.bom,
-      bytesFingerprint(new TextEncoder().encode(written)),
-    );
+    const next = afterWrite(envelope.path, written, envelope.bom);
     loadedFrom.set(note.source, next);
     filenamesById.set(note.id, envelope.path);
     return { revision: next.revision };
+  };
+
+  const afterWrite = (
+    path: string,
+    written: string,
+    bom: boolean,
+  ): DocumentEnvelope =>
+    readEnvelope(
+      path,
+      bom ? written.slice(1) : written,
+      bom,
+      bytesFingerprint(new TextEncoder().encode(written)),
+    );
+
+  /** The envelope, checked against the bytes on disk now (the write guard). */
+  const guarded = async (
+    note: Note & { source: DocumentSource },
+  ): Promise<DocumentEnvelope> => {
+    const envelope = await envelopeFor(note);
+    const bytes = await currentBytes(envelope.path);
+    if (!bytes || bytesFingerprint(bytes) !== envelope.bytesFingerprint)
+      throw new DocumentChangedOnDisk(envelope.path);
+    return envelope;
+  };
+
+  const withSource = (note: Note): Note & { source: DocumentSource } => {
+    if (!note.source) throw new Error("This note has no file to change.");
+    return { ...note, source: note.source };
+  };
+
+  const noteFrom = (
+    envelope: DocumentEnvelope,
+    id: string,
+    origin: DocumentSource["idOrigin"],
+  ): Note => {
+    const note = noteFromEnvelope(envelope, id, origin, Date.now());
+    if (note.source) loadedFrom.set(note.source, envelope);
+    return note;
+  };
+
+  /* Notes 05 D7.5. The check and the create are not atomic in the File
+     System Access API; the window is the time between the two calls. */
+  const createDocument = async (
+    note: Note,
+    fileName: string,
+  ): Promise<Note> => {
+    const valid = validateFileName(fileName);
+    if (!valid.ok) throw new Error(valid.error);
+    const name = valid.name;
+    const folder = await dir();
+    if (nameTaken(name, filenamesById.values())) throw new DocumentExists(name);
+    try {
+      await folder.getFileHandle(name);
+      throw new DocumentExists(name);
+    } catch (error) {
+      if (error instanceof DocumentExists) throw error;
+      if (errorName(error) !== "NotFoundError") throw error;
+    }
+    for await (const entry of folder.values())
+      if (entry.name.toLowerCase() === name.toLowerCase())
+        throw new DocumentExists(entry.name);
+
+    /* The body, LF, with a final newline so the file's body reads back as the
+       buffer exactly. A typed title is kept in a new front matter block
+       rather than dropped (Build notes). */
+    const title = note.title.trim();
+    const plan = title
+      ? planMetaPatch(
+          { raw: null, state: null, gap: "\n", newline: "lf" },
+          { kind: "title", value: title },
+        )
+      : null;
+    const head = plan?.ok ? plan.raw + plan.gap : "";
+    const body = note.body.replace(/\r\n?/g, "\n");
+    const written = head + body + (body === "" ? "" : "\n");
+    const handle = await folder.getFileHandle(name, { create: true });
+    await writeFile(name, written, handle);
+
+    /* Always a fresh id: a deleted file's entry at this path must not hand
+       its provenance, drafts or tombstone to the new document. */
+    const registry = await sessionRegistry();
+    const id = registry.assign(name);
+    await registry.save();
+    filenamesById.set(id, name);
+    markdownIds.add(id);
+    const envelope = afterWrite(name, written, false);
+    const created = noteFrom(envelope, id, "registry");
+    return { ...created, createdAt: note.createdAt };
+  };
+
+  /* Notes 05 D9: BOM + patched block + gap + the body as it is on disk. */
+  const putMeta = async (
+    input: Note,
+    change: MetaChange,
+  ): Promise<MetaPutResult> => {
+    const note = withSource(input);
+    const envelope = await guarded(note);
+    const plan = planMetaPatch(
+      {
+        raw: envelope.frontMatter?.raw || null,
+        state: envelope.frontMatter?.state ?? null,
+        gap: envelope.gap,
+        newline: envelope.newline,
+      },
+      change,
+    );
+    if (!plan.ok) return plan;
+    if (!plan.changed) return { ok: true, note, changed: false };
+    const written = serialiseDocument(envelope, envelope.body, {
+      raw: plan.raw,
+      gap: envelope.frontMatter?.raw ? envelope.gap : plan.gap,
+    });
+    await writeFile(envelope.path, written);
+    const next = afterWrite(envelope.path, written, envelope.bom);
+    // A text commit queued with the old source writes through the new bytes.
+    loadedFrom.set(note.source, next);
+    const updated = noteFrom(next, note.id, note.source.idOrigin);
+    return { ok: true, note: updated, changed: true };
+  };
+
+  /* Notes 05 D8.3: new file first, then the registry, then the old file. */
+  const renameDocument = async (
+    input: Note,
+    fileName: string,
+  ): Promise<RenameResult> => {
+    const note = withSource(input);
+    const valid = validateFileName(fileName);
+    if (!valid.ok) throw new Error(valid.error);
+    const envelope = await guarded(note);
+    const from = envelope.path;
+    const name = valid.name;
+    if (name === from) return { note, oldRemoved: true };
+    const folder = await dir();
+    const others = [...filenamesById.values()].filter((n) => n !== from);
+    if (nameTaken(name, others)) throw new DocumentExists(name);
+    // Only the file itself may share the name, even on a case-sensitive disk.
+    for await (const entry of folder.values())
+      if (
+        entry.name !== from &&
+        entry.name.toLowerCase() === name.toLowerCase()
+      )
+        throw new DocumentExists(entry.name);
+    /* A case-only rename is refused (review fix): on a case-insensitive disk
+       the new name opens the same file, so writing it and removing the old
+       name would delete the document. */
+    if (name.toLowerCase() === from.toLowerCase())
+      throw new Error(EDITOR_COPY.fileNameErrors.caseOnly);
+    try {
+      await folder.getFileHandle(name);
+      throw new DocumentExists(name);
+    } catch (error) {
+      if (error instanceof DocumentExists) throw error;
+      if (errorName(error) !== "NotFoundError") throw error;
+    }
+    const written = (envelope.bom ? "\ufeff" : "") + envelope.text;
+    const handle = await folder.getFileHandle(name, { create: true });
+    await writeFile(name, written, handle);
+
+    const registry = await sessionRegistry();
+    registry.move(from, name);
+    await registry.save();
+    filenamesById.set(note.id, name);
+
+    let oldRemoved = true;
+    try {
+      await folder.removeEntry(from);
+    } catch {
+      oldRemoved = false;
+    }
+    const next = afterWrite(name, written, envelope.bom);
+    loadedFrom.set(note.source, next);
+    const renamed = noteFrom(next, note.id, note.source.idOrigin);
+    return { note: renamed, oldRemoved };
+  };
+
+  /** Notes 05 D12: the file as it is now, for an explicit Reload file. */
+  const readDocument = async (input: Note): Promise<Note> => {
+    const note = withSource(input);
+    const handle = await (await dir()).getFileHandle(note.source.path);
+    const read = await readFile(handle);
+    if (!read.ok) throw new Error(read.diagnostic.message);
+    return noteFrom(read.envelope, note.id, note.source.idOrigin);
   };
 
   const put = async (note: Note): Promise<void | NotePutResult> => {
@@ -402,21 +594,18 @@ export const createFileSystemStore = (
       note.title === loadedAs.title;
     const stored = keepEmptyTitle ? { ...note, title: "" } : note;
 
-    const newName = noteFilename(stored);
-    const oldName = filenamesById.get(note.id);
+    /* The file keeps the name it has (notes-05 D8.1). Only a note that was
+       never written is named from its title. */
+    const name = filenamesById.get(note.id) ?? noteFilename(stored);
     const contents = serialiseNote(stored);
+    if (loadedAs && loadedAs.path === name && loadedAs.text === contents)
+      return;
 
-    await writeFile(newName, contents);
-    filenamesById.set(note.id, newName);
-
-    if (oldName && oldName !== newName) {
-      try {
-        await (await dir()).removeEntry(oldName);
-      } catch {
-        // The old file may already be gone (external delete, or a previous
-        // rename that finished halfway). Nothing to do.
-      }
-    }
+    await writeFile(name, contents);
+    filenamesById.set(note.id, name);
+    // What is on disk now: the next no-op check and the guard compare with it.
+    if (note.source)
+      loadedFrom.set(note.source, afterWrite(name, contents, false));
   };
 
   const remove = async (id: string): Promise<void> => {
@@ -439,13 +628,20 @@ export const createFileSystemStore = (
     }
     if (!name) return;
 
+    let gone = true;
     try {
       await (await dir()).removeEntry(name);
-    } catch {
+    } catch (error) {
       // Unknown id or already deleted. Silent by contract.
+      gone = errorName(error) === "NotFoundError";
     }
     filenamesById.delete(id);
     markdownIds.delete(id);
+    /* The path no longer holds this document: a file created there later
+       gets its own id (review fix). A file that is still there keeps it. */
+    if (!gone) return;
+    const registry = await sessionRegistry();
+    if (registry.vacate(name, id)) await registry.save();
   };
 
   /**
@@ -490,6 +686,10 @@ export const createFileSystemStore = (
     put,
     remove,
     readAsset,
+    createDocument,
+    putMeta,
+    renameDocument,
+    readDocument,
     lastDiagnostics: () => report.files,
     lastLoadReport: () => report,
   };

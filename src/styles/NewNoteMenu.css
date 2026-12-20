@@ -91,12 +91,6 @@
   color: var(--color-text-secondary);
 }
 
-.new-note__separator {
-  height: 1px;
-  margin: var(--space-1) var(--space-2);
-  background: var(--color-border);
-}
-
 .new-note__item[aria-disabled="true"] {
   color: var(--color-text-muted);
   cursor: not-allowed;

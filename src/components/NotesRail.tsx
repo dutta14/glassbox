@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
-import type { Book, Note, NoteFormat } from "../types";
+import type { Book, Note } from "../types";
 import { NoteListItem } from "./NoteListItem";
 import { BookListItem } from "./BookListItem";
 import { NewNoteMenu } from "./NewNoteMenu";
@@ -149,7 +149,7 @@ interface NotesRailProps {
   /** The search text as it changes, and null once search closes, so the
       reading pane can show the same results the rail lists. */
   onSearchChange?: (query: string | null) => void;
-  onCreate: (format: NoteFormat) => void;
+  onCreate: () => void;
   /** Opens the Markdown import (AI 03). */
   onImport?: () => void;
   /** Why import is unavailable, shown on the menu item. */
@@ -672,9 +672,9 @@ export const NotesRail = ({
               ) : (
                 <>
                   <NewNoteMenu
-                    onCreate={(format) => {
+                    onCreate={() => {
                       chosen(false);
-                      onCreate(format);
+                      onCreate();
                     }}
                     onImport={onImport}
                     importDisabledReason={importDisabledReason}

@@ -491,3 +491,128 @@ bench/editor/scenarios/modes.ts change  adds "preview" so P1 measures typing wit
 7. **Browser-only workspace first save** commits without a file-name dialog, because there is no file.
 
 ## Build notes
+
+### Owner decisions
+
+The owner accepted the architect's defaults for all seven open questions:
+
+1. Autosave stays for named documents (IME-safe, 500 ms quiet). Explicit save is used only for a new document's first save.
+2. New documents go only in top-level `notes/`. Subfolders are refused with an explanation.
+3. The minimal same-folder Rename file ships. It keeps the id and does not update links.
+4. Tag editing ships here, alongside title patches.
+5. Legacy notes stop renaming their file when the title changes. Existing file names are kept.
+6. Side-by-side Preview starts at 992 px. Below that, Preview replaces the source.
+7. In a browser-only workspace, the first save commits without the file-name dialog.
+
+### Deviations
+
+- **More lazy splits than the eager list in D18.**
+  - Lazy: `hooks/notesDocumentOps` (create, rename, patch), `hooks/editorActions`, `engine/editorCopy` (`EDITOR_COPY`), `components/editor/LazyEditorDialogs`, and the adoption gate (AdoptionGate, AdoptionReview, useAdoptionSession, adopt).
+  - The adoption gate is not editor code. Lazy-loading it is what brought the initial route well under budget. Risk item 4 (lazy footer and notice) was not needed.
+- **Dialogs use the portal plus `useModalDialog` pattern,** not `<dialog>`, to match the existing ImportDialog and RecoveryDrafts. Escape is IME-guarded (`isComposing` / keyCode 229).
+- **The toolbar sits on its own row** under the modes and Save, as in the mockup. DOM and tab order: modes, Save, toolbar. In narrow Preview the toolbar is hidden.
+- **`source.path` is a bare file name** relative to `notes/`. `storedTags` lives on `DocumentSource`, or is derived through `storedTagsOf`.
+- **The save generation counter belongs to the `useNotes` hook,** not the store. Saved means the saved bytes match the buffer at that generation.
+- **Front matter output on new files:**
+  - A title typed into a new document becomes a `title:` front matter block.
+  - New files end in a single `\n` unless the body is empty.
+  - Existing files keep their own bytes (BOM, CRLF, comments, key order, final newline).
+- **Unusual YAML blocks patching.** A trailing comment on a flow list (`tags: [a] # comment`) blocks patching with an explanation, the same as anchors, multi-line values and duplicate keys.
+- **New documents appear in the rail only after their first save.**
+  - Leaving a new document, Discard, or Keep as draft (recoverable through Recovery drafts) removes it from memory.
+  - Keep as draft with no workspace DB shows the draft-quota notice and stays put.
+  - A non-empty new document left through an unguarded path (for example a workspace switch) stays in memory until reload.
+- **`createDocument` returns the new id.** The app then replace-navigates to it (`savedAsRef`), so Back does not return to `/new`.
+- **Restored new-document drafts** still go through the legacy `createNote` path.
+- **A copy key was renamed:** `useSuggestion` became `suggestionLabel`, because the hooks lint rule misread the `use` prefix.
+- **Test file names differ from this contract:**
+  - `e2e/editor-one.spec.ts` instead of `one-editor.spec.ts`;
+  - new behaviour lives in `useNotes.notes05.test.ts`, `fileSystemStore.notes05.test.ts`, `App.editorOne.test.tsx` and `NoteEditor.session.test.tsx`, rather than extending the existing large files.
+- **The bundle baseline was not updated with `--update`** (the owner's instruction). The initial route shrank, so no update is needed.
+- **The verse layout fix:** `.editor-panes__source` is a flex column, so verse `margin-inline: auto` centring survives the new pane wrapper.
+
+### Results
+
+- **Bundle:** initial route **164,886 B gzip**. The baseline is 172,193 B and the budget 175,265 B, so this is 7,307 B under the baseline.
+- **Bench smoke:** base 00403fd and head were run back-to-back on the same machine. The gate passes.
+
+  | Measure | Base | Head | Change |
+  |---|---|---|---|
+  | P1-small p95 | 31.8 ms | 31.1 ms | −2% |
+  | P2 p95 | 139.2 ms | 113.7 ms | −18% |
+  | P3a p95 | 166.4 ms | 169.8 ms | +2% |
+
+  - **P1-small at head, by mode** (start / middle / end): Source 30.9 / 31.2 / 31.1 ms; Write with Preview open 30.8 / 31.2 / 31.5 ms.
+  - **IME:** at base, `ime-escape` and `ime-autosave` fail. At head, all 7 scenarios pass, including `ime-escape`, `ime-autosave` and `ime-save-shortcut`.
+  - **A11y:** passes at both base and head.
+- **`bench:editor:validate`** passes. The stub editors have no Preview tab, so `p1-validation.test.ts` collects P1 in source mode only.
+- **Unit tests:** vitest 167 files and 2,414 tests pass. Coverage passes its thresholds (87.44% statements, 79.21% branches, 88.37% functions, 89.79% lines).
+- **Storybook:** `test:storybook` 15 files, 90 tests pass. New stories: `EditorDialogs.stories.tsx` and `EditorChrome.stories.tsx`.
+- **Playwright:** 88 tests pass. `editor-one.spec.ts` and `editor.spec.ts` also passed 3 repeats.
+  - The new spec covers toolbar Bold plus a single undo, Read/Write/Preview, Cmd+S and the leave dialog.
+  - Over a real OPFS folder it also covers: BOM/CRLF bytes preserved, a no-op save writing nothing, a file changed on disk not being overwritten, and a first-save collision.
+- **Other gates:**
+  - oxlint: 26 warnings, 0 errors (limit 30).
+  - tsc clean; prettier clean.
+  - `eval:retrieval` unchanged against the comparator.
+- **Snapshots:** `editor-light-chromium-darwin.png` and `editor-dark-chromium-darwin.png` were updated, because the new controls rows replace "Editing · saved as you write".
+
+### Existing tests changed (intentional behaviour changes)
+
+- **App level:** App.routing, App.saveStatus, App.indexcost, App.workspaceSwitch.
+- **Components:**
+  - NewNoteMenu was rewritten ("New document").
+  - ImportDialog, provenanceSurfaces.
+  - NotesRail.search, NotesRail.collapse.
+  - NoteEditor.document and NoteEditor.date (the new status line; no rename on title change).
+- **e2e:**
+  - `editor.spec.ts`: the new-note label and status, the new-post flow (saved on first Save), and Escape.
+  - `rail.spec.ts` and `import.spec.ts`: the "New document" labels.
+- **Bench:** `p1-validation.test.ts` (source mode only).
+
+### Known limitations
+
+- Toolbar undo cannot be tested in jsdom (it uses `execCommand` and the native undo stack), so it is covered in e2e only.
+- No visual baselines were added for the narrow layout or for Preview. Stories are not duplicated per theme.
+- Rename does not update links that point to the file (Notes 08).
+- Subfolder destinations are refused (owner decision 2).
+
+### Review fixes
+
+1. **Case-only Rename file is refused (high severity).**
+   - **The bug:** `renameDocument` skipped the no-overwrite checks when the new name differed only in case.
+     - On a case-sensitive disk, `Map.md` → `map.md` overwrote an unrelated `map.md` and left `Map.md` behind.
+     - On a case-insensitive disk, `getFileHandle(create: true)` opened `Map.md` itself, while the registry recorded `map.md`. The next load then minted a fresh id, losing provenance, books and drafts.
+   - **The fix:**
+     - Every rename now lists the folder and refuses with `DocumentExists` if any entry other than exactly `from` matches the new name, ignoring case.
+     - A case-only rename is then refused with `EDITOR_COPY.fileNameErrors.caseOnly`. The rename dialog shows that message and nothing is written.
+     - The old-file removal is no longer skipped for case-only names, because that path can't be reached.
+   - **Why refuse rather than rename in two steps through a temporary name:** refusal never writes, removes or moves a registry entry. The two-step version has crash windows that leave a temporary file or a half-moved id, and it can't be checked reliably across case-sensitive and case-insensitive backends. Case-only renames are rare, and the message points the writer to their file manager.
+2. **A new document never inherits a deleted file's id (medium severity).**
+   - **The bug:** `createDocument` used `registry.idFor(name)`. That returned the id still registered to a deleted file at the same path, so the new document inherited its provenance, metadata revision, drafts and tombstone.
+   - **The fix in the registry:** `DocumentRegistry` gains two methods.
+     - `assign(path)` always mints a fresh id, replacing any entry at that path; `createDocument` uses it.
+     - `vacate(path, id)` forgets a path only while it still holds that id; `remove()` calls it after the file is actually gone.
+     - If the removal fails for a reason other than NotFound, the entry is kept, so a file that is still there keeps its id.
+   - **Registry `save()` now applies changes in this order:** vacated paths, then paths added in this session (if not already on disk), then moved or assigned entries. As a result, an id added for a path vacated in the same session is not dropped against the old on-disk entry.
+     - `known()` likewise returns an id added this session for a vacated path.
+   - **Delete and tombstone flows are unchanged.** Tombstones are keyed by note id and are written before `store.remove`. Vacating only means a later file at that path is a different document.
+   - **Files deleted outside Glassbox:** a stale entry is replaced by `assign` when Glassbox creates a document there. A file that simply reappears at the path keeps the old id, as before.
+3. **Regression tests:**
+   - `fileSystemStore.notes05.test.ts`:
+     - case-only rename refused on case-sensitive and simulated case-insensitive disks, with no mutations and the id kept across reload;
+     - an unrelated `map.md` beside `Map.md` gives `DocumentExists`;
+     - a case-variant name that appeared after listing is refused;
+     - delete vacates the registry entry;
+     - a document created at a deleted path gets a fresh id across reloads;
+     - a stale entry from a deletion outside Glassbox is replaced;
+     - a file that reappears at a deleted path gets one stable new id;
+     - an entry is kept when removal fails.
+   - `App.editorOne.test.tsx`: the rename dialog explains a case-only rename, keeps focus in the field and changes nothing on disk.
+   - Six of the new store tests fail against the pre-fix code.
+4. **Gates after the fixes:**
+   - tsc clean; oxlint 26 warnings; prettier clean.
+   - vitest 2,424 tests pass. Two files timed out under machine load in the parallel run and pass when rerun serially.
+   - Storybook 90 tests pass.
+   - Initial route 164,885 B gzip.
+   - e2e editor specs (`editor.spec.ts`, `editor-one.spec.ts`): 33 tests pass.
