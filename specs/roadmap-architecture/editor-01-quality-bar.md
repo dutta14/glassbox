@@ -132,3 +132,8 @@ Recorded as `bench/editor/baselines/textarea-e639bf6-20261220-absolute.json` (+ 
 
 - The first CI run failed the P7 check: Linux built an initial route 68 B larger (153,876 B) than the recorded 153,808 B. A clean `npm ci` build on the Mac also gave 153,876 B, so the cause was a local `node_modules` that had drifted from the lockfile, not the platform. `bundle.json` entry 2 (appended, entry 1 kept) records the clean figure. Rule: record bundle entries only from `npm ci` builds. The absolute baseline's timings came from the drifted install; the 68 B difference is immaterial to them, and that is noted here rather than re-running the 46-minute run.
 - `bench-baselines.yml` can only be dispatched once it exists on `main`, so `smoke-ci.json` is recorded from a follow-up branch after this PR merges. Until then the smoke comparison reports `Not measured: no CI baseline recorded`.
+
+### CI follow-up (main after PR #81)
+
+- The first `main` run after the CI baseline landed failed the smoke comparison with no code change: P1-small p95 41.6 ms against `smoke-ci.json`'s 34.3 ms (21%, 7.3 ms), while P2 read 24% faster and P3a 45% faster. Within that run P1-small's per-run stdev was 0.5 ms, so the gap was runner hardware, not noise inside the run. A number recorded on one hosted runner cannot be compared with a number from another under a 20% limit.
+- Fix: the `bench` job now builds and measures the base commit (PR base, or the previous `main` tip) with its own harness on the same runner, records it to the runner's temp directory, and compares head against that. `smoke-ci.json` is kept as the fallback when the base cannot be measured. The job is still informational.
