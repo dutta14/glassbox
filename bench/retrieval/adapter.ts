@@ -1,0 +1,152 @@
+import { createIndex, route } from "../../src/engine/router.ts";
+import { search, type TfIdfIndex } from "../../src/engine/tfidf.ts";
+import { COPY } from "../../src/engine/copy.ts";
+import type { Note, ScoredChunk } from "../../src/types.ts";
+
+/**
+ * The seam every retrieval approach plugs into. Later adapters (BM25, dense,
+ * synthesis) implement the same interface, so historical metrics are never
+ * redefined to fit a new approach.
+ */
+export interface RankedItem {
+  noteId: string;
+  /** `<noteId>#<paragraph position>`, or null when the adapter lists notes. */
+  chunkId: string | null;
+  /** Null when the adapter ranks without a score (a dated list). */
+  score: number | null;
+}
+
+export interface Selection {
+  noteId: string;
+  chunkId: string | null;
+  /** The exact text the adapter presents as the answer. */
+  quote: string;
+}
+
+export interface Retrieval {
+  ranked: RankedItem[];
+  /** A passage answer: the one passage presented. Null for a list or a refusal. */
+  selected: Selection | null;
+  /**
+   * A list answer: every note presented, in order, each cited by the text
+   * shown for it (its title). Empty for a passage answer or a refusal. A list
+   * is evaluated as a list; no single item stands in for the answer.
+   */
+  listed: Selection[];
+  /** True when the adapter presented nothing from the notes. */
+  refused: boolean;
+  /** The adapter's own route name, for diagnosis only. */
+  route: string;
+}
+
+export interface RetrievalCorpus {
+  notes: readonly Note[];
+  /** How many ranked chunks to return. */
+  rankDepth: number;
+}
+
+export interface RetrievalAdapter {
+  name: string;
+  revision: string;
+  description: string;
+  retrieve: (query: string, corpus: RetrievalCorpus, now: Date) => Retrieval;
+}
+
+export const chunkIdOf = (chunk: Pick<ScoredChunk, "noteId" | "position">) =>
+  `${chunk.noteId}#${chunk.position}`;
+
+const indexes = new WeakMap<readonly Note[], TfIdfIndex>();
+
+/** One index per corpus. createIndex is pure, so caching changes nothing. */
+export const indexFor = (notes: readonly Note[]): TfIdfIndex => {
+  const cached = indexes.get(notes);
+  if (cached) return cached;
+  const built = createIndex([...notes]);
+  indexes.set(notes, built);
+  return built;
+};
+
+/**
+ * A recent or tag answer is a list of `Title (date)` lines. Map each line
+ * back to its note by title, in the order shown.
+ */
+const listedNotes = (text: string, notes: readonly Note[]): Note[] => {
+  const byLength = [...notes].sort((a, b) => b.title.length - a.title.length);
+  return text
+    .split("\n")
+    .map((line) => byLength.find((n) => line.startsWith(`${n.title} (`)))
+    .filter((n): n is Note => n !== undefined);
+};
+
+const LIST_EMPTY: readonly string[] = [COPY.recentEmpty];
+
+/**
+ * The current engine, unchanged: `createIndex` then `route`, with a fixed
+ * `now`. The selected passage is `answer.sources[0]`; a refusal is an answer
+ * with no sources. The ranking is the engine's own `search` over the same
+ * index to `rankDepth` chunks, so a supporting passage ranked below the five
+ * that `route` shows is still visible as missed. The router's recent and tag
+ * routes ("what did I write yesterday") answer with a list of titles: the
+ * ranking is the listed notes in order, and the answer is the whole list,
+ * each item cited by its title.
+ */
+export const createTfidfRouterAdapter = (
+  revision: string,
+): RetrievalAdapter => ({
+  name: "tfidf",
+  revision,
+  description:
+    "TF-IDF router: src/engine createIndex + route, unchanged, GATE minScore 0.15 / minCoverage 0.5",
+  retrieve: (query, corpus, now) => {
+    const index = indexFor(corpus.notes);
+    const answer = route(query, [...corpus.notes], index, now);
+    const intent = answer.trace.intent;
+
+    if (intent === "recent" || intent === "tag") {
+      const listed = LIST_EMPTY.includes(answer.text)
+        ? []
+        : listedNotes(answer.text, corpus.notes);
+      return {
+        ranked: listed.map((n) => ({
+          noteId: n.id,
+          chunkId: null,
+          score: null,
+        })),
+        selected: null,
+        listed: listed.map((n) => ({
+          noteId: n.id,
+          chunkId: null,
+          quote: n.title,
+        })),
+        refused: listed.length === 0,
+        route: intent,
+      };
+    }
+
+    if (intent !== "search") {
+      return {
+        ranked: [],
+        selected: null,
+        listed: [],
+        refused: true,
+        route: intent,
+      };
+    }
+
+    const ranked = search(index, query, corpus.rankDepth).map((c) => ({
+      noteId: c.noteId,
+      chunkId: chunkIdOf(c),
+      score: c.score,
+    }));
+    const top = answer.sources[0];
+    return {
+      ranked,
+      selected: top
+        ? { noteId: top.noteId, chunkId: chunkIdOf(top), quote: top.text }
+        : null,
+      listed: [],
+      refused: top === undefined,
+      route: intent,
+    };
+  },
+});

@@ -127,6 +127,29 @@ jobs:
           path: bench/editor/results/
           retention-days: 14
 
+  eval:
+    name: eval
+    # The retrieval evaluation's development partition, compared with the
+    # committed baseline (bench/retrieval/README.md). Informational: not a
+    # required check and not a dependency of deploy. It reads only
+    # bench/retrieval/ and the engine it imports, and never the held-out set.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Development partition, compared with the committed baseline
+        run: npm run eval:retrieval
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: eval-retrieval-dev
+          path: bench/retrieval/results/
+          retention-days: 14
+
   build:
     name: build
     runs-on: ubuntu-latest

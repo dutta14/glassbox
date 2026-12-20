@@ -17,3 +17,5 @@ blob-report
 
 # Editor benchmark run output. Baselines live in bench/editor/baselines/.
 bench/editor/results/
+# Retrieval evaluation run output. Baselines live in bench/retrieval/baselines/.
+bench/retrieval/results/

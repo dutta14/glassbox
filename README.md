@@ -141,25 +141,27 @@ npm install
 npm run dev
 ```
 
-| Command                                   | What it does                                                                                                                       |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`                             | Dev server                                                                                                                         |
-| `npm run build`                           | `tsc -b` then Vite production build                                                                                                |
-| `npm run build:pages`                     | The same build with the `/glassbox/` base path used on GitHub Pages                                                                |
-| `npm run test`                            | Vitest in watch mode                                                                                                               |
-| `npm run test:run`                        | Single unit test run                                                                                                               |
-| `npm run test:coverage`                   | Unit tests with the coverage thresholds enforced                                                                                   |
-| `npm run test:storybook`                  | Every story and its play function, in real Chromium, with accessibility checks                                                     |
-| `npm run test:e2e`                        | Playwright end to end and screenshot tests                                                                                         |
-| `npm run storybook`                       | Storybook dev server on port 6006                                                                                                  |
-| `npm run bench:editor`                    | Editor benchmark, absolute tier: 5,000-note corpus, budgets P1 to P7, IME and accessibility matrices (needs `npm run build` first) |
-| `npm run bench:editor:smoke`              | Editor benchmark, smoke tier: small corpus, regression check only                                                                  |
-| `npm run bench:editor:validate`           | Proves the P1 harness fails a deliberately slow stub editor and passes a fast one                                                  |
-| `npm run bench:bundle`                    | Initial-route gzip size against `bench/editor/baselines/bundle.json`                                                               |
-| `npm run lint`                            | Oxlint                                                                                                                             |
-| `npm run format` / `npm run format:check` | Prettier, write or verify                                                                                                          |
-| `npm run typecheck`                       | `tsc -b`                                                                                                                           |
-| `npm run check`                           | Lint, format, typecheck and coverage together: what CI's fast gates run                                                            |
+| Command                                   | What it does                                                                                                                                  |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                             | Dev server                                                                                                                                    |
+| `npm run build`                           | `tsc -b` then Vite production build                                                                                                           |
+| `npm run build:pages`                     | The same build with the `/glassbox/` base path used on GitHub Pages                                                                           |
+| `npm run test`                            | Vitest in watch mode                                                                                                                          |
+| `npm run test:run`                        | Single unit test run                                                                                                                          |
+| `npm run test:coverage`                   | Unit tests with the coverage thresholds enforced                                                                                              |
+| `npm run test:storybook`                  | Every story and its play function, in real Chromium, with accessibility checks                                                                |
+| `npm run test:e2e`                        | Playwright end to end and screenshot tests                                                                                                    |
+| `npm run storybook`                       | Storybook dev server on port 6006                                                                                                             |
+| `npm run bench:editor`                    | Editor benchmark, absolute tier: 5,000-note corpus, budgets P1 to P7, IME and accessibility matrices (needs `npm run build` first)            |
+| `npm run bench:editor:smoke`              | Editor benchmark, smoke tier: small corpus, regression check only                                                                             |
+| `npm run bench:editor:validate`           | Proves the P1 harness fails a deliberately slow stub editor and passes a fast one                                                             |
+| `npm run eval:retrieval`                  | Retrieval evaluation on the development partition, compared with the newest baseline: recall, MRR, false answers and refusals, failure labels |
+| `npm run eval:retrieval:release`          | The same on the held-out partition; logs the exposure, local only                                                                             |
+| `npm run bench:bundle`                    | Initial-route gzip size against `bench/editor/baselines/bundle.json`                                                                          |
+| `npm run lint`                            | Oxlint                                                                                                                                        |
+| `npm run format` / `npm run format:check` | Prettier, write or verify                                                                                                                     |
+| `npm run typecheck`                       | `tsc -b`                                                                                                                                      |
+| `npm run check`                           | Lint, format, typecheck and coverage together: what CI's fast gates run                                                                       |
 
 `npm run build` is the real gate, not `tsc --noEmit`. The build runs `tsc -b` with `erasableSyntaxOnly`, which is stricter and rejects things like TypeScript constructor parameter properties.
 
@@ -190,7 +192,7 @@ The data-loss regression the code review caught (deleting a note while its write
 
 ## Quality gates and delivery
 
-Every pull request runs five gating jobs in `.github/workflows/ci.yml`, and a push to `main` only publishes if all five pass. A sixth, `bench`, runs the editor benchmark's bundle check and smoke tier; it is informational, not a required check.
+Every pull request runs five gating jobs in `.github/workflows/ci.yml`, and a push to `main` only publishes if all five pass. A sixth, `bench`, runs the editor benchmark's bundle check and smoke tier, and a seventh, `eval`, runs the retrieval evaluation's development partition against its committed baseline. Both are informational, not required checks.
 
 | Job         | Gate                                                                                          |
 | ----------- | --------------------------------------------------------------------------------------------- |
@@ -232,6 +234,12 @@ Stories sit beside their component as `*.stories.tsx`. A story's `play` function
 `bench/editor/` measures the writing experience against the editor lane's budgets (P1 to P7), scripts seven IME scenarios and checks editor accessibility, all against the production build in a real browser. Read [bench/editor/README.md](bench/editor/README.md) for how to run it and read a report. Baselines in `bench/editor/baselines/` are append-only.
 
 Public claims about editor quality follow the honest-claims rule: "Obsidian-grade for writing" may appear only after Editor 10 passes, with corpus, machine and budgets attached. Until then quote a measured number with its tier and machine, for example "p95 keystroke latency of N ms on the reference machine". Anything a report marks Not measured is not a claim.
+
+### Retrieval evaluation
+
+`bench/retrieval/` runs Ask's retrieval engine, unchanged, over a versioned synthetic corpus of 46 notes and 120 questions in six categories, split into development and held-out partitions. It reports recall at 5, mean reciprocal rank, false-answer and false-refusal rates, each with its numerator and denominator, and labels every failure. Read [bench/retrieval/README.md](bench/retrieval/README.md) for how to run it and read a report, and [bench/retrieval/RUBRIC.md](bench/retrieval/RUBRIC.md) for the human-judgment rubric. Baselines in `bench/retrieval/baselines/` are append-only.
+
+Quote retrieval quality only from a report, with its partition, corpus checksum and commit. Its numbers describe the synthetic corpus, not your library.
 
 ## Known limitations
 

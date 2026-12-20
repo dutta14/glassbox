@@ -5,6 +5,7 @@ This contract governs `specs/roadmap/ai-02-retrieval-evaluation.md`, which has 1
 The milestone delivers a decision instrument and a pinned baseline. It is not a claim that today's retrieval is accurate. **Do not change retrieval, the router, its thresholds or any app behaviour.**
 
 ## Today (verify before building)
+
 - Ask runs through pure functions in `src/engine/`.
   - `router.ts` provides `route()`, `createIndex()`, `answerable()`, `classify()`, `passesGate()`, `tierFor()`, and `GATE = { minScore: 0.15, minCoverage: 0.5 }`.
   - `tfidf.ts` provides `buildIndex()` and `search()`.
@@ -15,6 +16,7 @@ The milestone delivers a decision instrument and a pinned baseline. It is not a 
 - The repository has a `LICENSE` file for code. Criterion 10 says that license does **not** cover fixtures or datasets.
 
 ## Layout
+
 ```
 bench/retrieval/
   README.md            how to run, how to read a report, rubric pointer, partition procedure, licensing status, limits
@@ -41,9 +43,11 @@ bench/retrieval/
   baselines/           append-only (refuse to overwrite), e.g. tfidf-<shortsha>-<YYYYMMDD>-dev.json/.md
   validation/          adversarial fixtures used by tests only (see "Validation")
 ```
+
 npm scripts: `eval:retrieval` runs the development partition and `eval:retrieval:release` runs the held-out partition. The release script requires `--release`, appends to `exposure-log.json`, and never runs in PR CI. Unit tests run through the existing `vitest.bench.config.ts` (or the main config if that is where `bench/**` tests already run; follow Editor 01).
 
 ## Decisions the spec leaves open
+
 1. **Fixtures (criterion 2).** At least 120 queries over a synthetic corpus of short English notes with invented people, places and events. Never use real personal data. Each fixture is written in a deliberate, varied voice and carries a `family` id.
    - **Categories:** `answerable`, `unanswerable`, `ambiguous`, `temporal`, `paraphrase`, `overlap-trap`. Each category needs at least 15 queries, with at least 10 in development and 5 held out.
    - **Overlap traps:** queries whose words appear in an irrelevant note. Include the spec's "authentic irrelevant quote" pattern, for example a word that is a person's name in one note and a company in another, as in the mockup's Amazon example.
@@ -90,7 +94,9 @@ npm scripts: `eval:retrieval` runs the development partition and `eval:retrieval
 12. **Baseline.** Record the development baseline at the current `main` commit with `--record`. Baselines are append-only. Do not record a held-out baseline in PR CI. Record one locally once with `--release`, append its exposure entry, and commit both, because criterion 4 needs a baseline before tuning.
 
 ## Validation (spec)
+
 Write unit tests for:
+
 - the metrics on tiny hand-checked corpora;
 - partition leakage detection (both the family check and the near-duplicate check);
 - the missing-licence failure;
@@ -98,14 +104,81 @@ Write unit tests for:
 - a deliberately bad adapter that must fail the gate.
 
 These adversarial fixtures must each fail for the **correct reason** and never count as supported:
+
 - a fake-but-parseable citation, whose note id does not resolve or whose quote is not in the note;
 - an authentic irrelevant quote, whose citation is valid but whose support is unsupported, giving 'Wrong selected passage';
 - an absent required category, which must report `Not evaluated` and leave its gate unevaluated;
 - an intentionally bad eligible-candidate selector.
 
 ## Non-negotiables
+
 - No changes under `src/`. The harness imports engine functions read-only.
 - No `any`. Use erasable TypeScript only. `npm run check` and `npm run build` must pass, and existing tests must stay green.
 - Use synthetic data only. Never read a user folder, localStorage or the network.
 - Never invent a licence, a human judgment or a number. Every figure comes from a real run.
 - Append `## Build notes` to this file, covering deviations, the decisions taken, the fixture counts per category and partition, and a summary of the baseline headline metrics.
+
+## Build notes
+
+Built on branch `feat/ai-02-retrieval-evaluation`. Nothing under `src/` changed. The harness lives in `bench/retrieval/`; see its `README.md` and `RUBRIC.md`.
+
+### Fixture counts
+
+46 synthetic English notes (`licence: Synthetic`, author "Glassbox maintainers (drafted with GitHub Copilot for this repository)", date 2026-12-19) and 120 queries, split by family.
+
+| Category     | Development | Held-out | Total   |
+| ------------ | ----------- | -------- | ------- |
+| answerable   | 15          | 7        | 22      |
+| unanswerable | 15          | 7        | 22      |
+| ambiguous    | 12          | 6        | 18      |
+| temporal     | 12          | 6        | 18      |
+| paraphrase   | 13          | 7        | 20      |
+| overlap-trap | 13          | 7        | 20      |
+| **Total**    | **80**      | **40**   | **120** |
+
+Answerability cuts across categories: the development set has 42 answerable, 26 unanswerable and 12 ambiguous questions; the held-out set 22, 12 and 6.
+
+### Baseline headline metrics
+
+Adapter `tfidf` (the unchanged `createIndex` + `route` from `src/engine/router.ts`), fixed `now` 2026-03-14T12:00:00Z, TZ UTC, commit `d70c4eb`, `src/engine` tree `2eb79db3`, engine clean. Two in-process runs were identical.
+
+| Metric                       | Development (`tfidf-d70c4eb-20261220-dev`) | Held-out (`tfidf-d70c4eb-20261220-heldout`) |
+| ---------------------------- | ------------------------------------------ | ------------------------------------------- |
+| Recall@5                     | 0.762 (32/42)                              | 0.773 (17/22)                               |
+| MRR                          | 0.639 (26.819/42)                          | 0.693 (15.250/22)                           |
+| False-answer rate            | 0.654 (17/26)                              | 0.667 (8/12)                                |
+| False-refusal rate           | 0.333 (14/42)                              | 0.273 (6/22)                                |
+| Ambiguous questions answered | 12/12                                      | 5/6                                         |
+| Valid citations              | 57/57                                      | 29/29                                       |
+| Supported answers            | Not evaluated (no adjudicated judgments)   | Not evaluated                               |
+
+Failure labels, development: No supporting passage 12, Wrong selected passage 22, Missed supporting passage 2, Needs human judgment 35, passes 9. Held-out: 6, 10, 0, 20, passes 4. Development corpus checksum `sha256:d3e6214404e9b3d3b8fac98e489bf1b8ff6ddde027ba4a6fedc98a46ad2a5be2`; held-out run (which also covers `heldout.json`) `sha256:96c7676a063a840857473e79785bd225c20426a361c82cdb42db4e76453cc434`.
+
+Against its own dev baseline, `npm run eval:retrieval` gives: no new false answers, Pass (0 across 26 unanswerable cases); supported cases retained, Not evaluated (0 supported of 23 candidate cases, all 23 unadjudicated, ids listed). `--gate` would exit 2.
+
+The weakest category is paraphrase (development Recall@5 5/13, false refusals 10/13): the lexical engine misses reworded questions, as expected. Overlap traps are answered falsely 7 times in 9 unanswerable cases. These are measurements of the synthetic corpus, not of any real library.
+
+### Decisions and deviations
+
+- **Baseline commit.** The baselines are pinned to `d70c4eb` (the branch head, which adds only the contract and spec documents) rather than `main`. Its `src/` tree is identical to `main` at `419b5e6`, so the engine measured is `main`'s.
+- **Labels live in the partition files.** The manifest's membership index holds id, category, partition, family, answerability and date semantics; question text and relevance labels live in `fixtures/dev.json` and `fixtures/heldout.json`. A development run therefore never parses held-out labels, and a test asserts the held-out loader is never called without `--release`.
+- **Leakage checks by mode.** Every run checks families from the index and checks that the development file matches the index. The near-duplicate check (normalised token Jaccard ≥ 0.8) needs both question texts, so it runs on `--release` and in the unit tests over the committed fixtures, not on development runs.
+- **Separate tsconfig and a resolve hook.** `src/engine` uses extensionless imports, which `bench/tsconfig.json` (`nodenext`) rejects and Node cannot resolve. `bench/retrieval/tsconfig.json` uses `moduleResolution: bundler` (referenced from the root `tsconfig.json`, excluded from `bench/tsconfig.json`), and `run.ts` registers `resolve-hooks.ts` (`module.registerHooks`) to retry extensionless relative imports with `.ts`.
+- **Tests run in the main Vitest config,** as Editor 01's do (`vite.config.ts` already includes `bench/**/*.test.ts`). `vitest.bench.config.ts` is unchanged.
+- **Taxonomy precedence.** A refusal where a grade-2 note was ranked below the top five is 'Missed supporting passage'; otherwise a refusal of an answerable question is 'No supporting passage'. An answered unanswerable question is 'Wrong selected passage'. Ambiguous questions are always 'Needs human judgment'.
+- **List answers.** The router's recent and tag routes answer with a list of titles. The adapter returns the whole list (`listed`) and the listed notes as the ranking (no scores). The list is one answer: a citation check per title (valid only if all are), grade = best listed grade, support only from a human judgment keyed `list:<ids>`. Every other non-search route counts as a refusal.
+- **Ranks count notes.** The adapter asks for 50 ranked passages; Recall@5 and MRR de-duplicate by note, first occurrence wins.
+- **Additional metrics.** Citation validity, supported answers and ambiguous-answered are reported beside the four required metrics. Ambiguous questions are excluded from both error rates.
+- **Draft judgments.** 49 judgments cover the development baseline's selected passages (15 supported, 9 partial, 25 unsupported in draft). List answers (q023, q081 to q087) have none. All are `rater: "ai-assisted draft, needs owner review"`, `adjudicated: false`, so supported answers and the supported-case gate row are Not evaluated until the owner adjudicates. No held-out judgments were written.
+- **Comparator.** `--compare` without a path picks the newest baseline for the same partition and adapter. Any comparator, auto or explicit, whose corpus checksum or adapter name differs from this run's leaves both regression rows Not evaluated. `npm run eval:retrieval` and the CI `eval` job compare against `tfidf-d70c4eb-20261220-dev`.
+- **Exposure log.** `exposure-log.json` has two entries, both genuine reads at commit `d70c4eb`: 2026-12-20T04:11:51Z, for the first held-out baseline, discarded after code review; and 2026-12-20T04:26:41Z, for the held-out baseline recorded after the review fixes. Both reads were for baselines only. The fixes came from code review of the harness, not from held-out results, and no fixture or engine change was made between them. The held-out metrics were identical on both reads.
+- **Distribution.** Public dataset release is Blocked pending the owner's licence decision (criterion 10).
+
+### Review fixes (iteration pass)
+
+Code review found three valid issues. All three are fixed, and the baselines were deleted and re-recorded (both uncommitted at the time).
+
+1. **Supported-case gate.** A comparator's supported case is now lost only for a measured reason (refused, grade-2 note left the top five, invalid citation, grade-0 answer, adjudicated partial or unsupported). A sound current answer whose support is unadjudicated is pending, and the row is Not evaluated with its ids. If any comparator candidate is unadjudicated, or the comparator has no supported case, the row is Not evaluated, so it can never pass on draft evidence. The bad-selector test now uses a 7-note corpus: the worst-first selector puts both grade-2 notes at rank 7, and the test asserts the reason "grade-2 note no longer in the top 5". A second test checks the adjudicated-unsupported and grade-0 reasons.
+2. **List answers** are evaluated as lists (above). The 8 draft judgments that rated a bare first title (q023, q081 to q087) were removed. Dev metrics are unchanged. Four lists whose first title was grade 0 but which list a grade-2 note (q023, q082, q083, q086) moved from 'Wrong selected passage' to 'Needs human judgment'.
+3. **Comparator identity.** The comparator's `corpus.checksum`, `corpus.version` and `adapter.name` are parsed (missing fields exit 2). A mismatch makes both regression rows Not evaluated with the reason "comparator corpus differs: comparator …, this run …" or "comparator adapter differs: …", and adds a Known-limitations line. CLI tests cover an edited checksum, an edited adapter name (explicit path) and a missing checksum.
+

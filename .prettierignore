@@ -9,3 +9,6 @@ package-lock.json
 bench/editor/__golden__
 bench/editor/baselines
 bench/editor/results
+# Retrieval evaluation output; baselines are byte-exact records.
+bench/retrieval/baselines
+bench/retrieval/results

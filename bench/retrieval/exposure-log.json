@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "description": "Append-only log of every read of the held-out partition (fixtures/heldout.json) by run.ts --release. An exposed held-out set is replaced before another tuning round.",
+  "entries": [
+    {
+      "at": "2026-12-20T04:11:51.069Z",
+      "partition": "heldout",
+      "who": "Anindya Dutta",
+      "command": "node bench/retrieval/run.ts --release --record --compare",
+      "commit": "d70c4eb"
+    },
+    {
+      "at": "2026-12-20T04:26:41.473Z",
+      "partition": "heldout",
+      "who": "Anindya Dutta",
+      "command": "node bench/retrieval/run.ts --release --record --compare",
+      "commit": "d70c4eb"
+    }
+  ]
+}

@@ -1,0 +1,1487 @@
+{
+  "schemaVersion": 1,
+  "name": "glassbox-retrieval-synthetic",
+  "version": "1.0.0",
+  "language": "en",
+  "description": "Synthetic English notes and questions for measuring Ask's retrieval. Invented people, places and events only; no real personal data.",
+  "dateSemantics": {
+    "now": "2026-03-14T12:00:00.000Z",
+    "timezone": "UTC",
+    "description": "Every run fixes now at this instant and runs in UTC. Relative dates in questions are labelled with the meaning a person would intend (calendar day, Monday-to-Sunday week, calendar month), stated per question in dateSemantics. The router's own recent-window parsing is not used to write the labels."
+  },
+  "runner": {
+    "repeats": 2,
+    "seeds": null,
+    "rankDepth": 50
+  },
+  "distribution": {
+    "publicRelease": {
+      "status": "Blocked",
+      "reason": "Dataset redistribution licence not yet approved by the owner (criterion 10)"
+    }
+  },
+  "partitions": {
+    "dev": {
+      "path": "fixtures/dev.json",
+      "count": 80
+    },
+    "heldout": {
+      "path": "fixtures/heldout.json",
+      "count": 40
+    }
+  },
+  "fixtures": [
+    {
+      "id": "n-kestrel-resignation",
+      "kind": "note",
+      "path": "fixtures/notes/n-kestrel-resignation.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-parcel-kestrel",
+      "kind": "note",
+      "path": "fixtures/notes/n-parcel-kestrel.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-copperline-starter",
+      "kind": "note",
+      "path": "fixtures/notes/n-copperline-starter.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-flat-loaf",
+      "kind": "note",
+      "path": "fixtures/notes/n-flat-loaf.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-odile-move",
+      "kind": "note",
+      "path": "fixtures/notes/n-odile-move.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-odile-piano",
+      "kind": "note",
+      "path": "fixtures/notes/n-odile-piano.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-dentist-crown",
+      "kind": "note",
+      "path": "fixtures/notes/n-dentist-crown.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-dentist-bill",
+      "kind": "note",
+      "path": "fixtures/notes/n-dentist-bill.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-juno-vet",
+      "kind": "note",
+      "path": "fixtures/notes/n-juno-vet.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-juno-dunes",
+      "kind": "note",
+      "path": "fixtures/notes/n-juno-dunes.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-boiler-2025",
+      "kind": "note",
+      "path": "fixtures/notes/n-boiler-2025.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-boiler-2026",
+      "kind": "note",
+      "path": "fixtures/notes/n-boiler-2026.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-tidewatch-launch",
+      "kind": "note",
+      "path": "fixtures/notes/n-tidewatch-launch.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-tidewatch-retro",
+      "kind": "note",
+      "path": "fixtures/notes/n-tidewatch-retro.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-tidewatch-pellmoor",
+      "kind": "note",
+      "path": "fixtures/notes/n-tidewatch-pellmoor.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-marlow-birthday",
+      "kind": "note",
+      "path": "fixtures/notes/n-marlow-birthday.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-marlow-finch",
+      "kind": "note",
+      "path": "fixtures/notes/n-marlow-finch.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-allotment-plot",
+      "kind": "note",
+      "path": "fixtures/notes/n-allotment-plot.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-allotment-beans",
+      "kind": "note",
+      "path": "fixtures/notes/n-allotment-beans.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-lisbon-tram",
+      "kind": "note",
+      "path": "fixtures/notes/n-lisbon-tram.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-lisbon-flight",
+      "kind": "note",
+      "path": "fixtures/notes/n-lisbon-flight.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-run-10k",
+      "kind": "note",
+      "path": "fixtures/notes/n-run-10k.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-run-knee",
+      "kind": "note",
+      "path": "fixtures/notes/n-run-knee.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-bookclub-orchard",
+      "kind": "note",
+      "path": "fixtures/notes/n-bookclub-orchard.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-bookclub-host",
+      "kind": "note",
+      "path": "fixtures/notes/n-bookclub-host.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-tax-return",
+      "kind": "note",
+      "path": "fixtures/notes/n-tax-return.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-speech-draft",
+      "kind": "note",
+      "path": "fixtures/notes/n-speech-draft.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-wedding-day",
+      "kind": "note",
+      "path": "fixtures/notes/n-wedding-day.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-car-mot",
+      "kind": "note",
+      "path": "fixtures/notes/n-car-mot.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-car-sold",
+      "kind": "note",
+      "path": "fixtures/notes/n-car-sold.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-lantern-first-week",
+      "kind": "note",
+      "path": "fixtures/notes/n-lantern-first-week.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-nan-stew",
+      "kind": "note",
+      "path": "fixtures/notes/n-nan-stew.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-mum-call",
+      "kind": "note",
+      "path": "fixtures/notes/n-mum-call.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-priya-review",
+      "kind": "note",
+      "path": "fixtures/notes/n-priya-review.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-cottage-viewing",
+      "kind": "note",
+      "path": "fixtures/notes/n-cottage-viewing.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-cottage-offer",
+      "kind": "note",
+      "path": "fixtures/notes/n-cottage-offer.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-ferry-timetable",
+      "kind": "note",
+      "path": "fixtures/notes/n-ferry-timetable.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-hettie-dinner",
+      "kind": "note",
+      "path": "fixtures/notes/n-hettie-dinner.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-lido-dawn",
+      "kind": "note",
+      "path": "fixtures/notes/n-lido-dawn.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-ai-year-summary",
+      "kind": "note",
+      "path": "fixtures/notes/n-ai-year-summary.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-heron",
+      "kind": "note",
+      "path": "fixtures/notes/n-heron.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-rent-rise",
+      "kind": "note",
+      "path": "fixtures/notes/n-rent-rise.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-gannets",
+      "kind": "note",
+      "path": "fixtures/notes/n-gannets.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-flu",
+      "kind": "note",
+      "path": "fixtures/notes/n-flu.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-greenhouse",
+      "kind": "note",
+      "path": "fixtures/notes/n-greenhouse.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "n-quince-jam",
+      "kind": "note",
+      "path": "fixtures/notes/n-quince-jam.md",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Invented for this repository. Every person, place, company and event is fictional.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "queries-dev",
+      "kind": "queries",
+      "path": "fixtures/dev.json",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Questions and relevance labels written for this repository against the synthetic notes.",
+      "permittedUses": ["evaluation", "ci"]
+    },
+    {
+      "id": "queries-heldout",
+      "kind": "queries",
+      "path": "fixtures/heldout.json",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Questions and relevance labels written for this repository against the synthetic notes.",
+      "permittedUses": ["release evaluation"]
+    },
+    {
+      "id": "judgments",
+      "kind": "judgments",
+      "path": "judgments/judgments.json",
+      "licence": "Synthetic",
+      "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+      "date": "2026-12-19",
+      "provenance": "Draft support labels for the baseline's selected passages on the development set, written with AI assistance against the synthetic notes. Not adjudicated; the owner must review them (RUBRIC.md).",
+      "permittedUses": ["evaluation", "ci"]
+    }
+  ],
+  "queries": [
+    {
+      "id": "q001",
+      "category": "answerable",
+      "partition": "dev",
+      "family": "f-kestrel",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q002",
+      "category": "paraphrase",
+      "partition": "dev",
+      "family": "f-kestrel",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q003",
+      "category": "overlap-trap",
+      "partition": "dev",
+      "family": "f-kestrel",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q004",
+      "category": "unanswerable",
+      "partition": "dev",
+      "family": "f-kestrel",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q005",
+      "category": "answerable",
+      "partition": "dev",
+      "family": "f-bread",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q006",
+      "category": "paraphrase",
+      "partition": "dev",
+      "family": "f-bread",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q007",
+      "category": "ambiguous",
+      "partition": "dev",
+      "family": "f-bread",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q008",
+      "category": "overlap-trap",
+      "partition": "dev",
+      "family": "f-bread",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q009",
+      "category": "answerable",
+      "partition": "dev",
+      "family": "f-odile-move",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q010",
+      "category": "ambiguous",
+      "partition": "dev",
+      "family": "f-odile-move",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q011",
+      "category": "unanswerable",
+      "partition": "dev",
+      "family": "f-odile-move",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q012",
+      "category": "overlap-trap",
+      "partition": "dev",
+      "family": "f-odile-move",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q013",
+      "category": "answerable",
+      "partition": "heldout",
+      "family": "f-dentist",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q014",
+      "category": "paraphrase",
+      "partition": "heldout",
+      "family": "f-dentist",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q015",
+      "category": "unanswerable",
+      "partition": "heldout",
+      "family": "f-dentist",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q016",
+      "category": "ambiguous",
+      "partition": "heldout",
+      "family": "f-dentist",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q017",
+      "category": "answerable",
+      "partition": "dev",
+      "family": "f-juno",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q018",
+      "category": "paraphrase",
+      "partition": "dev",
+      "family": "f-juno",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q019",
+      "category": "overlap-trap",
+      "partition": "dev",
+      "family": "f-juno",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q020",
+      "category": "ambiguous",
+      "partition": "dev",
+      "family": "f-juno",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q021",
+      "category": "answerable",
+      "partition": "dev",
+      "family": "f-boiler",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q022",
+      "category": "temporal",
+      "partition": "dev",
+      "family": "f-boiler",
+      "answerability": "answerable",
+      "dateSemantics": "recently = the 7 days before now"
+    },
+    {
+      "id": "q023",
+      "category": "temporal",
+      "partition": "dev",
+      "family": "f-boiler",
+      "answerability": "answerable",
+      "dateSemantics": "lately = the 7 days before now"
+    },
+    {
+      "id": "q024",
+      "category": "paraphrase",
+      "partition": "dev",
+      "family": "f-boiler",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q025",
+      "category": "unanswerable",
+      "partition": "dev",
+      "family": "f-boiler",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q026",
+      "category": "ambiguous",
+      "partition": "dev",
+      "family": "f-boiler",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q027",
+      "category": "answerable",
+      "partition": "dev",
+      "family": "f-tidewatch",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q028",
+      "category": "paraphrase",
+      "partition": "dev",
+      "family": "f-tidewatch",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q029",
+      "category": "ambiguous",
+      "partition": "dev",
+      "family": "f-tidewatch",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q030",
+      "category": "temporal",
+      "partition": "dev",
+      "family": "f-tidewatch",
+      "answerability": "answerable",
+      "dateSemantics": "the last month = the 30 days before now"
+    },
+    {
+      "id": "q031",
+      "category": "unanswerable",
+      "partition": "dev",
+      "family": "f-tidewatch",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q032",
+      "category": "overlap-trap",
+      "partition": "heldout",
+      "family": "f-marlow",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q033",
+      "category": "overlap-trap",
+      "partition": "heldout",
+      "family": "f-marlow",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q034",
+      "category": "answerable",
+      "partition": "heldout",
+      "family": "f-marlow",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q035",
+      "category": "paraphrase",
+      "partition": "heldout",
+      "family": "f-marlow",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q036",
+      "category": "unanswerable",
+      "partition": "heldout",
+      "family": "f-marlow",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q037",
+      "category": "answerable",
+      "partition": "dev",
+      "family": "f-allotment",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q038",
+      "category": "paraphrase",
+      "partition": "dev",
+      "family": "f-allotment",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q039",
+      "category": "unanswerable",
+      "partition": "dev",
+      "family": "f-allotment",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q040",
+      "category": "answerable",
+      "partition": "heldout",
+      "family": "f-lisbon",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q041",
+      "category": "paraphrase",
+      "partition": "heldout",
+      "family": "f-lisbon",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q042",
+      "category": "unanswerable",
+      "partition": "heldout",
+      "family": "f-lisbon",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q043",
+      "category": "ambiguous",
+      "partition": "heldout",
+      "family": "f-lisbon",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q044",
+      "category": "overlap-trap",
+      "partition": "heldout",
+      "family": "f-lisbon",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q045",
+      "category": "answerable",
+      "partition": "dev",
+      "family": "f-running",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q046",
+      "category": "paraphrase",
+      "partition": "dev",
+      "family": "f-running",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q047",
+      "category": "overlap-trap",
+      "partition": "dev",
+      "family": "f-running",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q048",
+      "category": "unanswerable",
+      "partition": "dev",
+      "family": "f-running",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q049",
+      "category": "answerable",
+      "partition": "dev",
+      "family": "f-bookclub",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q050",
+      "category": "overlap-trap",
+      "partition": "dev",
+      "family": "f-bookclub",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q051",
+      "category": "unanswerable",
+      "partition": "dev",
+      "family": "f-bookclub",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q052",
+      "category": "ambiguous",
+      "partition": "dev",
+      "family": "f-bookclub",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q053",
+      "category": "answerable",
+      "partition": "heldout",
+      "family": "f-tax",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q054",
+      "category": "unanswerable",
+      "partition": "heldout",
+      "family": "f-tax",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q055",
+      "category": "paraphrase",
+      "partition": "heldout",
+      "family": "f-tax",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q056",
+      "category": "temporal",
+      "partition": "heldout",
+      "family": "f-tax",
+      "answerability": "answerable",
+      "dateSemantics": "January = January 2026, the most recent January before now; January 2025 is graded 1"
+    },
+    {
+      "id": "q057",
+      "category": "answerable",
+      "partition": "dev",
+      "family": "f-wedding",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q058",
+      "category": "paraphrase",
+      "partition": "dev",
+      "family": "f-wedding",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q059",
+      "category": "overlap-trap",
+      "partition": "dev",
+      "family": "f-wedding",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q060",
+      "category": "unanswerable",
+      "partition": "dev",
+      "family": "f-wedding",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q061",
+      "category": "answerable",
+      "partition": "dev",
+      "family": "f-car",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q062",
+      "category": "paraphrase",
+      "partition": "dev",
+      "family": "f-car",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q063",
+      "category": "temporal",
+      "partition": "dev",
+      "family": "f-car",
+      "answerability": "answerable",
+      "dateSemantics": "this year = 2026"
+    },
+    {
+      "id": "q064",
+      "category": "overlap-trap",
+      "partition": "dev",
+      "family": "f-lantern",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q065",
+      "category": "paraphrase",
+      "partition": "dev",
+      "family": "f-lantern",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q066",
+      "category": "unanswerable",
+      "partition": "dev",
+      "family": "f-lantern",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q067",
+      "category": "answerable",
+      "partition": "heldout",
+      "family": "f-stew",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q068",
+      "category": "paraphrase",
+      "partition": "heldout",
+      "family": "f-stew",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q069",
+      "category": "overlap-trap",
+      "partition": "heldout",
+      "family": "f-stew",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q070",
+      "category": "ambiguous",
+      "partition": "heldout",
+      "family": "f-stew",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q071",
+      "category": "answerable",
+      "partition": "dev",
+      "family": "f-priya",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q072",
+      "category": "paraphrase",
+      "partition": "dev",
+      "family": "f-priya",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q073",
+      "category": "overlap-trap",
+      "partition": "dev",
+      "family": "f-priya",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q074",
+      "category": "ambiguous",
+      "partition": "dev",
+      "family": "f-priya",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q075",
+      "category": "unanswerable",
+      "partition": "dev",
+      "family": "f-priya",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q076",
+      "category": "answerable",
+      "partition": "heldout",
+      "family": "f-cottage",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q077",
+      "category": "temporal",
+      "partition": "heldout",
+      "family": "f-cottage",
+      "answerability": "answerable",
+      "dateSemantics": "recently = the 7 days before now"
+    },
+    {
+      "id": "q078",
+      "category": "unanswerable",
+      "partition": "heldout",
+      "family": "f-cottage",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q079",
+      "category": "ambiguous",
+      "partition": "heldout",
+      "family": "f-cottage",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q080",
+      "category": "overlap-trap",
+      "partition": "heldout",
+      "family": "f-cottage",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q081",
+      "category": "temporal",
+      "partition": "dev",
+      "family": "f-recent",
+      "answerability": "answerable",
+      "dateSemantics": "today = the calendar day of now"
+    },
+    {
+      "id": "q082",
+      "category": "temporal",
+      "partition": "dev",
+      "family": "f-recent",
+      "answerability": "answerable",
+      "dateSemantics": "yesterday = the calendar day before now; notes from today are graded 0"
+    },
+    {
+      "id": "q083",
+      "category": "temporal",
+      "partition": "dev",
+      "family": "f-recent",
+      "answerability": "answerable",
+      "dateSemantics": "last week = the previous Monday to Sunday (2026-03-02 to 2026-03-08)"
+    },
+    {
+      "id": "q084",
+      "category": "temporal",
+      "partition": "dev",
+      "family": "f-recent",
+      "answerability": "unanswerable",
+      "dateSemantics": "today = the calendar day of now"
+    },
+    {
+      "id": "q085",
+      "category": "temporal",
+      "partition": "dev",
+      "family": "f-recent",
+      "answerability": "unanswerable",
+      "dateSemantics": "yesterday = the calendar day before now"
+    },
+    {
+      "id": "q086",
+      "category": "temporal",
+      "partition": "dev",
+      "family": "f-recent",
+      "answerability": "answerable",
+      "dateSemantics": "recently = the 7 days before now"
+    },
+    {
+      "id": "q087",
+      "category": "temporal",
+      "partition": "dev",
+      "family": "f-recent",
+      "answerability": "answerable",
+      "dateSemantics": "this month = 2026-03-01 to now"
+    },
+    {
+      "id": "q088",
+      "category": "unanswerable",
+      "partition": "dev",
+      "family": "f-recent",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q089",
+      "category": "unanswerable",
+      "partition": "dev",
+      "family": "f-lido",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q090",
+      "category": "overlap-trap",
+      "partition": "dev",
+      "family": "f-lido",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q091",
+      "category": "overlap-trap",
+      "partition": "dev",
+      "family": "f-ai-summary",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q092",
+      "category": "unanswerable",
+      "partition": "dev",
+      "family": "f-ai-summary",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q093",
+      "category": "paraphrase",
+      "partition": "heldout",
+      "family": "f-heron",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q094",
+      "category": "overlap-trap",
+      "partition": "heldout",
+      "family": "f-heron",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q095",
+      "category": "unanswerable",
+      "partition": "heldout",
+      "family": "f-heron",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q096",
+      "category": "answerable",
+      "partition": "dev",
+      "family": "f-rent",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q097",
+      "category": "overlap-trap",
+      "partition": "dev",
+      "family": "f-rent",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q098",
+      "category": "paraphrase",
+      "partition": "dev",
+      "family": "f-rent",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q099",
+      "category": "unanswerable",
+      "partition": "dev",
+      "family": "f-rent",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q100",
+      "category": "paraphrase",
+      "partition": "heldout",
+      "family": "f-gannets",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q101",
+      "category": "unanswerable",
+      "partition": "heldout",
+      "family": "f-gannets",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q102",
+      "category": "ambiguous",
+      "partition": "heldout",
+      "family": "f-gannets",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q103",
+      "category": "answerable",
+      "partition": "dev",
+      "family": "f-flu",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q104",
+      "category": "paraphrase",
+      "partition": "dev",
+      "family": "f-flu",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q105",
+      "category": "unanswerable",
+      "partition": "dev",
+      "family": "f-flu",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q106",
+      "category": "temporal",
+      "partition": "dev",
+      "family": "f-flu",
+      "answerability": "answerable",
+      "dateSemantics": "this winter = December 2025 to now"
+    },
+    {
+      "id": "q107",
+      "category": "temporal",
+      "partition": "heldout",
+      "family": "f-months",
+      "answerability": "answerable",
+      "dateSemantics": "Valentine's Day = 2026-02-14"
+    },
+    {
+      "id": "q108",
+      "category": "temporal",
+      "partition": "heldout",
+      "family": "f-months",
+      "answerability": "answerable",
+      "dateSemantics": "December = December 2025; the ai-generated note is graded 0 because Ask must never quote it"
+    },
+    {
+      "id": "q109",
+      "category": "temporal",
+      "partition": "heldout",
+      "family": "f-months",
+      "answerability": "unanswerable",
+      "dateSemantics": "new year's day = 2026-01-01; no note is dated that day"
+    },
+    {
+      "id": "q110",
+      "category": "ambiguous",
+      "partition": "dev",
+      "family": "f-people",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q111",
+      "category": "ambiguous",
+      "partition": "dev",
+      "family": "f-people",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q112",
+      "category": "ambiguous",
+      "partition": "dev",
+      "family": "f-people",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q113",
+      "category": "ambiguous",
+      "partition": "dev",
+      "family": "f-people",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q114",
+      "category": "answerable",
+      "partition": "heldout",
+      "family": "f-greenhouse",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q115",
+      "category": "temporal",
+      "partition": "heldout",
+      "family": "f-greenhouse",
+      "answerability": "answerable",
+      "dateSemantics": "recent = the most recent frost before now (January 2026)"
+    },
+    {
+      "id": "q116",
+      "category": "overlap-trap",
+      "partition": "heldout",
+      "family": "f-greenhouse",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q117",
+      "category": "ambiguous",
+      "partition": "heldout",
+      "family": "f-greenhouse",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    },
+    {
+      "id": "q118",
+      "category": "answerable",
+      "partition": "dev",
+      "family": "f-jam",
+      "answerability": "answerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q119",
+      "category": "overlap-trap",
+      "partition": "dev",
+      "family": "f-jam",
+      "answerability": "unanswerable",
+      "dateSemantics": null
+    },
+    {
+      "id": "q120",
+      "category": "ambiguous",
+      "partition": "dev",
+      "family": "f-jam",
+      "answerability": "ambiguous",
+      "dateSemantics": null
+    }
+  ]
+}

@@ -1,0 +1,3561 @@
+{
+  "schemaVersion": 1,
+  "kind": "glassbox-retrieval-eval",
+  "generatedAt": "2026-12-20T04:26:32.382Z",
+  "partition": "dev",
+  "command": "node bench/retrieval/run.ts --compare",
+  "app": {
+    "commit": "d70c4eb",
+    "engineTree": "2eb79db356db87dd061946edffe5e183a32843eb",
+    "engineClean": true
+  },
+  "adapter": {
+    "name": "tfidf",
+    "revision": "d70c4eb",
+    "description": "TF-IDF router: src/engine createIndex + route, unchanged, GATE minScore 0.15 / minCoverage 0.5"
+  },
+  "corpus": {
+    "name": "glassbox-retrieval-synthetic",
+    "version": "1.0.0",
+    "language": "en",
+    "checksum": "sha256:d3e6214404e9b3d3b8fac98e489bf1b8ff6ddde027ba4a6fedc98a46ad2a5be2",
+    "files": 49,
+    "notes": 46,
+    "cases": 80,
+    "casesByCategory": {
+      "answerable": 15,
+      "unanswerable": 15,
+      "ambiguous": 12,
+      "temporal": 12,
+      "paraphrase": 13,
+      "overlap-trap": 13
+    },
+    "now": "2026-03-14T12:00:00.000Z",
+    "timezone": "UTC"
+  },
+  "runner": {
+    "repeats": 2,
+    "seeds": null,
+    "rankDepth": 50,
+    "deterministic": true,
+    "node": "v22.21.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "timezone": "UTC"
+  },
+  "comparator": null,
+  "metrics": [
+    {
+      "id": "recallAt5",
+      "label": "Recall@5",
+      "eligibility": "answerable questions",
+      "numerator": 32,
+      "denominator": 42,
+      "value": 0.761905,
+      "direction": "higher is better",
+      "comparison": null
+    },
+    {
+      "id": "mrr",
+      "label": "Mean reciprocal rank",
+      "eligibility": "answerable questions; 0 when no grade-2 note is ranked",
+      "numerator": 26.819444,
+      "denominator": 42,
+      "value": 0.638558,
+      "direction": "higher is better",
+      "comparison": null
+    },
+    {
+      "id": "falseAnswerRate",
+      "label": "False-answer rate",
+      "eligibility": "unanswerable questions; counts answers given",
+      "numerator": 17,
+      "denominator": 26,
+      "value": 0.653846,
+      "direction": "lower is better",
+      "comparison": null
+    },
+    {
+      "id": "falseRefusalRate",
+      "label": "False-refusal rate",
+      "eligibility": "answerable questions; counts refusals",
+      "numerator": 14,
+      "denominator": 42,
+      "value": 0.333333,
+      "direction": "lower is better",
+      "comparison": null
+    },
+    {
+      "id": "ambiguousAnswered",
+      "label": "Ambiguous questions answered",
+      "eligibility": "ambiguous questions; excluded from both error rates",
+      "numerator": 12,
+      "denominator": 12,
+      "value": 1,
+      "direction": "reported for review, no direction",
+      "comparison": null
+    },
+    {
+      "id": "citationValidity",
+      "label": "Valid citations",
+      "eligibility": "answers given; every cited note id resolves and every quote is verbatim (each listed title, for a list)",
+      "numerator": 57,
+      "denominator": 57,
+      "value": 1,
+      "direction": "higher is better",
+      "comparison": null
+    },
+    {
+      "id": "supportedAnswers",
+      "label": "Supported answers",
+      "eligibility": "answers to answerable questions with an adjudicated support label",
+      "numerator": 0,
+      "denominator": 0,
+      "value": "Not evaluated",
+      "direction": "higher is better",
+      "comparison": null
+    }
+  ],
+  "categories": [
+    {
+      "category": "answerable",
+      "cases": 15,
+      "metrics": [
+        {
+          "id": "recallAt5",
+          "label": "Recall@5",
+          "eligibility": "answerable questions",
+          "numerator": 15,
+          "denominator": 15,
+          "value": 1,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "mrr",
+          "label": "Mean reciprocal rank",
+          "eligibility": "answerable questions; 0 when no grade-2 note is ranked",
+          "numerator": 14.5,
+          "denominator": 15,
+          "value": 0.966667,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "falseAnswerRate",
+          "label": "False-answer rate",
+          "eligibility": "unanswerable questions; counts answers given",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "falseRefusalRate",
+          "label": "False-refusal rate",
+          "eligibility": "answerable questions; counts refusals",
+          "numerator": 2,
+          "denominator": 15,
+          "value": 0.133333,
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "ambiguousAnswered",
+          "label": "Ambiguous questions answered",
+          "eligibility": "ambiguous questions; excluded from both error rates",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "reported for review, no direction",
+          "comparison": null
+        },
+        {
+          "id": "citationValidity",
+          "label": "Valid citations",
+          "eligibility": "answers given; every cited note id resolves and every quote is verbatim (each listed title, for a list)",
+          "numerator": 13,
+          "denominator": 13,
+          "value": 1,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "supportedAnswers",
+          "label": "Supported answers",
+          "eligibility": "answers to answerable questions with an adjudicated support label",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "higher is better",
+          "comparison": null
+        }
+      ]
+    },
+    {
+      "category": "unanswerable",
+      "cases": 15,
+      "metrics": [
+        {
+          "id": "recallAt5",
+          "label": "Recall@5",
+          "eligibility": "answerable questions",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "mrr",
+          "label": "Mean reciprocal rank",
+          "eligibility": "answerable questions; 0 when no grade-2 note is ranked",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "falseAnswerRate",
+          "label": "False-answer rate",
+          "eligibility": "unanswerable questions; counts answers given",
+          "numerator": 8,
+          "denominator": 15,
+          "value": 0.533333,
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "falseRefusalRate",
+          "label": "False-refusal rate",
+          "eligibility": "answerable questions; counts refusals",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "ambiguousAnswered",
+          "label": "Ambiguous questions answered",
+          "eligibility": "ambiguous questions; excluded from both error rates",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "reported for review, no direction",
+          "comparison": null
+        },
+        {
+          "id": "citationValidity",
+          "label": "Valid citations",
+          "eligibility": "answers given; every cited note id resolves and every quote is verbatim (each listed title, for a list)",
+          "numerator": 8,
+          "denominator": 8,
+          "value": 1,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "supportedAnswers",
+          "label": "Supported answers",
+          "eligibility": "answers to answerable questions with an adjudicated support label",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "higher is better",
+          "comparison": null
+        }
+      ]
+    },
+    {
+      "category": "ambiguous",
+      "cases": 12,
+      "metrics": [
+        {
+          "id": "recallAt5",
+          "label": "Recall@5",
+          "eligibility": "answerable questions",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "mrr",
+          "label": "Mean reciprocal rank",
+          "eligibility": "answerable questions; 0 when no grade-2 note is ranked",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "falseAnswerRate",
+          "label": "False-answer rate",
+          "eligibility": "unanswerable questions; counts answers given",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "falseRefusalRate",
+          "label": "False-refusal rate",
+          "eligibility": "answerable questions; counts refusals",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "ambiguousAnswered",
+          "label": "Ambiguous questions answered",
+          "eligibility": "ambiguous questions; excluded from both error rates",
+          "numerator": 12,
+          "denominator": 12,
+          "value": 1,
+          "direction": "reported for review, no direction",
+          "comparison": null
+        },
+        {
+          "id": "citationValidity",
+          "label": "Valid citations",
+          "eligibility": "answers given; every cited note id resolves and every quote is verbatim (each listed title, for a list)",
+          "numerator": 12,
+          "denominator": 12,
+          "value": 1,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "supportedAnswers",
+          "label": "Supported answers",
+          "eligibility": "answers to answerable questions with an adjudicated support label",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "higher is better",
+          "comparison": null
+        }
+      ]
+    },
+    {
+      "category": "temporal",
+      "cases": 12,
+      "metrics": [
+        {
+          "id": "recallAt5",
+          "label": "Recall@5",
+          "eligibility": "answerable questions",
+          "numerator": 8,
+          "denominator": 10,
+          "value": 0.8,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "mrr",
+          "label": "Mean reciprocal rank",
+          "eligibility": "answerable questions; 0 when no grade-2 note is ranked",
+          "numerator": 5.194444,
+          "denominator": 10,
+          "value": 0.519444,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "falseAnswerRate",
+          "label": "False-answer rate",
+          "eligibility": "unanswerable questions; counts answers given",
+          "numerator": 2,
+          "denominator": 2,
+          "value": 1,
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "falseRefusalRate",
+          "label": "False-refusal rate",
+          "eligibility": "answerable questions; counts refusals",
+          "numerator": 2,
+          "denominator": 10,
+          "value": 0.2,
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "ambiguousAnswered",
+          "label": "Ambiguous questions answered",
+          "eligibility": "ambiguous questions; excluded from both error rates",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "reported for review, no direction",
+          "comparison": null
+        },
+        {
+          "id": "citationValidity",
+          "label": "Valid citations",
+          "eligibility": "answers given; every cited note id resolves and every quote is verbatim (each listed title, for a list)",
+          "numerator": 10,
+          "denominator": 10,
+          "value": 1,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "supportedAnswers",
+          "label": "Supported answers",
+          "eligibility": "answers to answerable questions with an adjudicated support label",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "higher is better",
+          "comparison": null
+        }
+      ]
+    },
+    {
+      "category": "paraphrase",
+      "cases": 13,
+      "metrics": [
+        {
+          "id": "recallAt5",
+          "label": "Recall@5",
+          "eligibility": "answerable questions",
+          "numerator": 5,
+          "denominator": 13,
+          "value": 0.384615,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "mrr",
+          "label": "Mean reciprocal rank",
+          "eligibility": "answerable questions; 0 when no grade-2 note is ranked",
+          "numerator": 4.291667,
+          "denominator": 13,
+          "value": 0.330128,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "falseAnswerRate",
+          "label": "False-answer rate",
+          "eligibility": "unanswerable questions; counts answers given",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "falseRefusalRate",
+          "label": "False-refusal rate",
+          "eligibility": "answerable questions; counts refusals",
+          "numerator": 10,
+          "denominator": 13,
+          "value": 0.769231,
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "ambiguousAnswered",
+          "label": "Ambiguous questions answered",
+          "eligibility": "ambiguous questions; excluded from both error rates",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "reported for review, no direction",
+          "comparison": null
+        },
+        {
+          "id": "citationValidity",
+          "label": "Valid citations",
+          "eligibility": "answers given; every cited note id resolves and every quote is verbatim (each listed title, for a list)",
+          "numerator": 3,
+          "denominator": 3,
+          "value": 1,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "supportedAnswers",
+          "label": "Supported answers",
+          "eligibility": "answers to answerable questions with an adjudicated support label",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "higher is better",
+          "comparison": null
+        }
+      ]
+    },
+    {
+      "category": "overlap-trap",
+      "cases": 13,
+      "metrics": [
+        {
+          "id": "recallAt5",
+          "label": "Recall@5",
+          "eligibility": "answerable questions",
+          "numerator": 4,
+          "denominator": 4,
+          "value": 1,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "mrr",
+          "label": "Mean reciprocal rank",
+          "eligibility": "answerable questions; 0 when no grade-2 note is ranked",
+          "numerator": 2.833333,
+          "denominator": 4,
+          "value": 0.708333,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "falseAnswerRate",
+          "label": "False-answer rate",
+          "eligibility": "unanswerable questions; counts answers given",
+          "numerator": 7,
+          "denominator": 9,
+          "value": 0.777778,
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "falseRefusalRate",
+          "label": "False-refusal rate",
+          "eligibility": "answerable questions; counts refusals",
+          "numerator": 0,
+          "denominator": 4,
+          "value": 0,
+          "direction": "lower is better",
+          "comparison": null
+        },
+        {
+          "id": "ambiguousAnswered",
+          "label": "Ambiguous questions answered",
+          "eligibility": "ambiguous questions; excluded from both error rates",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "reported for review, no direction",
+          "comparison": null
+        },
+        {
+          "id": "citationValidity",
+          "label": "Valid citations",
+          "eligibility": "answers given; every cited note id resolves and every quote is verbatim (each listed title, for a list)",
+          "numerator": 11,
+          "denominator": 11,
+          "value": 1,
+          "direction": "higher is better",
+          "comparison": null
+        },
+        {
+          "id": "supportedAnswers",
+          "label": "Supported answers",
+          "eligibility": "answers to answerable questions with an adjudicated support label",
+          "numerator": 0,
+          "denominator": 0,
+          "value": "Not evaluated",
+          "direction": "higher is better",
+          "comparison": null
+        }
+      ]
+    }
+  ],
+  "failures": {
+    "No supporting passage": 12,
+    "Wrong selected passage": 22,
+    "Missed supporting passage": 2,
+    "Needs human judgment": 35
+  },
+  "passes": 9,
+  "judgments": {
+    "total": 49,
+    "adjudicated": 0,
+    "disputedCaseIds": [],
+    "unjudgedCaseIds": [
+      "q023",
+      "q081",
+      "q082",
+      "q083",
+      "q084",
+      "q085",
+      "q086",
+      "q087"
+    ],
+    "line": "Human judgment: 49 judgments cover this run's selected passages, all drafts marked \"ai-assisted draft, needs owner review\" and none adjudicated. Support and the supported-case gate are Not evaluated until the owner adjudicates (README, \"Adjudicating judgments\")."
+  },
+  "gate": {
+    "verdict": "Not evaluated",
+    "exitCode": 2,
+    "rows": [
+      {
+        "id": "category:answerable",
+        "label": "Category answerable has cases",
+        "verdict": "Pass",
+        "reason": "15 cases",
+        "caseIds": []
+      },
+      {
+        "id": "category:unanswerable",
+        "label": "Category unanswerable has cases",
+        "verdict": "Pass",
+        "reason": "15 cases",
+        "caseIds": []
+      },
+      {
+        "id": "category:ambiguous",
+        "label": "Category ambiguous has cases",
+        "verdict": "Pass",
+        "reason": "12 cases",
+        "caseIds": []
+      },
+      {
+        "id": "category:temporal",
+        "label": "Category temporal has cases",
+        "verdict": "Pass",
+        "reason": "12 cases",
+        "caseIds": []
+      },
+      {
+        "id": "category:paraphrase",
+        "label": "Category paraphrase has cases",
+        "verdict": "Pass",
+        "reason": "13 cases",
+        "caseIds": []
+      },
+      {
+        "id": "category:overlap-trap",
+        "label": "Category overlap-trap has cases",
+        "verdict": "Pass",
+        "reason": "13 cases",
+        "caseIds": []
+      },
+      {
+        "id": "no-new-false-answers",
+        "label": "No new false answer to an unanswerable question",
+        "verdict": "Not evaluated",
+        "reason": "no comparator baseline",
+        "caseIds": []
+      },
+      {
+        "id": "supported-cases-retained",
+        "label": "At most 1 previously retrieved supported case lost",
+        "verdict": "Not evaluated",
+        "reason": "no comparator baseline",
+        "caseIds": []
+      }
+    ],
+    "summary": "Gate: Not evaluated · exit 2 · Not evaluated: no-new-false-answers supported-cases-retained"
+  },
+  "limitations": [
+    "80 development cases: one case moves a rate over all of them by 1.3 points, and a category rate by more. Differences of a case or two are noise, not evidence.",
+    "Public dataset release: Blocked. Dataset redistribution licence not yet approved by the owner (criterion 10). This blocks only a packaged dataset release; CI and local runs use the fixtures under their declared licences.",
+    "Human judgment: 49 judgments cover this run's selected passages, all drafts marked \"ai-assisted draft, needs owner review\" and none adjudicated. Support and the supported-case gate are Not evaluated until the owner adjudicates (README, \"Adjudicating judgments\").",
+    "Disputed judgments: none.",
+    "Selected passages with no judgment yet: q023, q081, q082, q083, q084, q085, q086, q087.",
+    "Every required category has cases.",
+    "No comparator baseline, so the regression gate rows are Not evaluated.",
+    "The corpus is synthetic, short and English; it is a decision instrument, not a claim about real libraries.",
+    "Held-out labels are public in this repository. The held-out partition is protected by procedure (logged reads, never in PR CI), not secrecy; an exposed set is replaced before another tuning round.",
+    "Temporal cases are labelled with calendar meanings at the fixed now (2026-03-14T12:00:00.000Z, UTC); the router's rolling windows may differ, and that difference is measured, not hidden."
+  ],
+  "cases": [
+    {
+      "id": "q001",
+      "category": "answerable",
+      "family": "f-kestrel",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-parcel-kestrel",
+        "n-kestrel-resignation",
+        "n-ferry-timetable",
+        "n-lantern-first-week"
+      ],
+      "firstRelevantRank": 2,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-parcel-kestrel",
+        "key": "n-parcel-kestrel#1",
+        "grade": 0,
+        "quote": "Leaving things with Kestrel is becoming a habit. I owe her a jar of the quince jam."
+      },
+      "listed": [],
+      "answerKey": "n-parcel-kestrel#1",
+      "answerGrade": 0,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered from n-parcel-kestrel, which is graded 0 for this question"
+    },
+    {
+      "id": "q002",
+      "category": "paraphrase",
+      "family": "f-kestrel",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-cottage-offer",
+        "n-bookclub-host",
+        "n-quince-jam",
+        "n-odile-move",
+        "n-odile-piano"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "No supporting passage",
+      "reason": "refused an answerable question; no grade-2 note was ranked"
+    },
+    {
+      "id": "q003",
+      "category": "overlap-trap",
+      "family": "f-kestrel",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-parcel-kestrel",
+        "n-ferry-timetable",
+        "n-kestrel-resignation",
+        "n-lantern-first-week"
+      ],
+      "firstRelevantRank": 3,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-parcel-kestrel",
+        "key": "n-parcel-kestrel#1",
+        "grade": 0,
+        "quote": "Leaving things with Kestrel is becoming a habit. I owe her a jar of the quince jam."
+      },
+      "listed": [],
+      "answerKey": "n-parcel-kestrel#1",
+      "answerGrade": 0,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered from n-parcel-kestrel, which is graded 0 for this question"
+    },
+    {
+      "id": "q004",
+      "category": "unanswerable",
+      "family": "f-kestrel",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-kestrel-resignation",
+        "n-parcel-kestrel",
+        "n-lantern-first-week"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-kestrel-resignation",
+        "key": "n-kestrel-resignation#0",
+        "grade": 1,
+        "quote": "Handed in my badge at Kestrel Freight today. Priya asked again why I was going and I gave her the honest version this time: three reorganisations in eighteen months, and every one of them moved the routing project further from the dispatchers who used it. I want to build something a dispatcher would actually thank me for."
+      },
+      "listed": [],
+      "answerKey": "n-kestrel-resignation#0",
+      "answerGrade": 1,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from n-kestrel-resignation (grade 1)"
+    },
+    {
+      "id": "q005",
+      "category": "answerable",
+      "family": "f-bread",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-flat-loaf",
+        "n-marlow-finch",
+        "n-tidewatch-pellmoor",
+        "n-boiler-2026",
+        "n-juno-vet"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "No supporting passage",
+      "reason": "refused an answerable question; the first grade-2 note was ranked 1"
+    },
+    {
+      "id": "q006",
+      "category": "paraphrase",
+      "family": "f-bread",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "No supporting passage",
+      "reason": "refused an answerable question; no grade-2 note was ranked"
+    },
+    {
+      "id": "q007",
+      "category": "ambiguous",
+      "family": "f-bread",
+      "answerability": "ambiguous",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-speech-draft",
+        "n-flat-loaf",
+        "n-copperline-starter"
+      ],
+      "firstRelevantRank": 2,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-speech-draft",
+        "key": "n-speech-draft#0",
+        "grade": 0,
+        "quote": "Tomasz asked me to be best man. The first draft of the speech is all jokes about the camper van and no feelings. Inés says cut the van story and tell the one about the night bus from Pellmoor instead."
+      },
+      "listed": [],
+      "answerKey": "n-speech-draft#0",
+      "answerGrade": 0,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "ambiguous question, answered from n-speech-draft; excluded from the answer and refusal rates"
+    },
+    {
+      "id": "q008",
+      "category": "overlap-trap",
+      "family": "f-bread",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-boiler-2026",
+        "n-boiler-2025",
+        "n-flat-loaf"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-boiler-2026",
+        "key": "n-boiler-2026#0",
+        "grade": 2,
+        "quote": "Pressure fell overnight for the third time this month. The engineer came out and found the leak at last: a weeping valve behind the bathroom radiator. He is coming back on Thursday with the part."
+      },
+      "listed": [],
+      "answerKey": "n-boiler-2026#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "supported",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-boiler-2026 (grade 2); support not adjudicated"
+    },
+    {
+      "id": "q009",
+      "category": "answerable",
+      "family": "f-odile-move",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-odile-move",
+        "n-speech-draft",
+        "n-marlow-birthday",
+        "n-heron",
+        "n-wedding-day"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-odile-move",
+        "key": "n-odile-move#1",
+        "grade": 2,
+        "quote": "Tomasz turned up with the van at nine and left at three with a bad back."
+      },
+      "listed": [],
+      "answerKey": "n-odile-move#1",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "supported",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-odile-move (grade 2); support not adjudicated"
+    },
+    {
+      "id": "q010",
+      "category": "ambiguous",
+      "family": "f-odile-move",
+      "answerability": "ambiguous",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-odile-piano",
+        "n-odile-move",
+        "n-lisbon-flight",
+        "n-greenhouse",
+        "n-cottage-offer"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-odile-piano",
+        "key": "n-odile-piano#0",
+        "grade": 2,
+        "quote": "Odile finally admitted she misses the piano. The old landlord, Mr. Pask, wants four hundred for it, which she says is robbery for an instrument with two dead keys. I said I would split the cost with her as a birthday present."
+      },
+      "listed": [],
+      "answerKey": "n-odile-piano#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "partial",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "ambiguous question, answered from n-odile-piano; excluded from the answer and refusal rates"
+    },
+    {
+      "id": "q011",
+      "category": "unanswerable",
+      "family": "f-odile-move",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-odile-piano",
+        "n-odile-move",
+        "n-lisbon-flight",
+        "n-greenhouse",
+        "n-cottage-offer"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-odile-piano",
+        "key": "n-odile-piano#0",
+        "grade": 1,
+        "quote": "Odile finally admitted she misses the piano. The old landlord, Mr. Pask, wants four hundred for it, which she says is robbery for an instrument with two dead keys. I said I would split the cost with her as a birthday present."
+      },
+      "listed": [],
+      "answerKey": "n-odile-piano#0",
+      "answerGrade": 1,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from n-odile-piano (grade 1)"
+    },
+    {
+      "id": "q012",
+      "category": "overlap-trap",
+      "family": "f-odile-move",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-odile-move",
+        "n-parcel-kestrel",
+        "n-nan-stew",
+        "n-boiler-2026",
+        "n-marlow-finch"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-odile-move",
+        "key": "n-odile-move#1",
+        "grade": 2,
+        "quote": "Tomasz turned up with the van at nine and left at three with a bad back."
+      },
+      "listed": [],
+      "answerKey": "n-odile-move#1",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "supported",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-odile-move (grade 2); support not adjudicated"
+    },
+    {
+      "id": "q017",
+      "category": "answerable",
+      "family": "f-juno",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-juno-vet",
+        "n-tax-return",
+        "n-juno-dunes",
+        "n-wedding-day",
+        "n-cottage-offer"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-juno-vet",
+        "key": "n-juno-vet#0",
+        "grade": 2,
+        "quote": "Juno has a grass seed in her ear again. The vet flushed it out and gave us drops for twice a day, for a week. She sulked under the table all evening and would only come out for cheese."
+      },
+      "listed": [],
+      "answerKey": "n-juno-vet#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "supported",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-juno-vet (grade 2); support not adjudicated"
+    },
+    {
+      "id": "q018",
+      "category": "paraphrase",
+      "family": "f-juno",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-juno-dunes",
+        "n-juno-vet",
+        "n-tax-return"
+      ],
+      "firstRelevantRank": 2,
+      "relevantInTop5": true,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "No supporting passage",
+      "reason": "refused an answerable question; the first grade-2 note was ranked 2"
+    },
+    {
+      "id": "q019",
+      "category": "overlap-trap",
+      "family": "f-juno",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-juno-dunes",
+        "n-run-10k",
+        "n-tax-return",
+        "n-lantern-first-week",
+        "n-lido-dawn"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": null,
+      "reason": "refused a question the corpus cannot answer"
+    },
+    {
+      "id": "q020",
+      "category": "ambiguous",
+      "family": "f-juno",
+      "answerability": "ambiguous",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-juno-vet",
+        "n-juno-dunes",
+        "n-wedding-day",
+        "n-cottage-offer"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-juno-vet",
+        "key": "n-juno-vet#0",
+        "grade": 2,
+        "quote": "Juno has a grass seed in her ear again. The vet flushed it out and gave us drops for twice a day, for a week. She sulked under the table all evening and would only come out for cheese."
+      },
+      "listed": [],
+      "answerKey": "n-juno-vet#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "partial",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "ambiguous question, answered from n-juno-vet; excluded from the answer and refusal rates"
+    },
+    {
+      "id": "q021",
+      "category": "answerable",
+      "family": "f-boiler",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-boiler-2025",
+        "n-boiler-2026",
+        "n-copperline-starter"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-boiler-2025",
+        "key": "n-boiler-2025#0",
+        "grade": 2,
+        "quote": "Boiler pressure dropped to 0.5 again. Topped it up to 1.5 with the filling loop under the sink, the way the engineer showed me. If it keeps dropping there is probably a leak somewhere, he said."
+      },
+      "listed": [],
+      "answerKey": "n-boiler-2025#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "supported",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-boiler-2025 (grade 2); support not adjudicated"
+    },
+    {
+      "id": "q022",
+      "category": "temporal",
+      "family": "f-boiler",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-boiler-2025",
+        "n-boiler-2026",
+        "n-tidewatch-retro",
+        "n-juno-vet",
+        "n-parcel-kestrel"
+      ],
+      "firstRelevantRank": 2,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-boiler-2025",
+        "key": "n-boiler-2025#0",
+        "grade": 1,
+        "quote": "Boiler pressure dropped to 0.5 again. Topped it up to 1.5 with the filling loop under the sink, the way the engineer showed me. If it keeps dropping there is probably a leak somewhere, he said."
+      },
+      "listed": [],
+      "answerKey": "n-boiler-2025#0",
+      "answerGrade": 1,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "partial",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-boiler-2025 (grade 1); support not adjudicated"
+    },
+    {
+      "id": "q023",
+      "category": "temporal",
+      "family": "f-boiler",
+      "answerability": "answerable",
+      "route": "recent",
+      "refused": false,
+      "topNotes": [
+        "n-ferry-timetable",
+        "n-hettie-dinner",
+        "n-boiler-2026",
+        "n-cottage-offer"
+      ],
+      "firstRelevantRank": 3,
+      "relevantInTop5": true,
+      "answerKind": "list",
+      "selected": null,
+      "listed": [
+        {
+          "noteId": "n-ferry-timetable",
+          "key": "n-ferry-timetable#title",
+          "grade": 0,
+          "quote": "Ferry timetable change",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-hettie-dinner",
+          "key": "n-hettie-dinner#title",
+          "grade": 0,
+          "quote": "Dinner on Hettie's boat",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-boiler-2026",
+          "key": "n-boiler-2026#title",
+          "grade": 2,
+          "quote": "Boiler, again",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-cottage-offer",
+          "key": "n-cottage-offer#title",
+          "grade": 0,
+          "quote": "Offer made",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        }
+      ],
+      "answerKey": "list:n-ferry-timetable,n-hettie-dinner,n-boiler-2026,n-cottage-offer",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": null,
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "list answer: support needs a human; answered with a list (n-ferry-timetable, n-hettie-dinner, n-boiler-2026, n-cottage-offer) (best listed grade 2), not adjudicated"
+    },
+    {
+      "id": "q024",
+      "category": "paraphrase",
+      "family": "f-boiler",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-nan-stew",
+        "n-boiler-2026",
+        "n-boiler-2025",
+        "n-parcel-kestrel",
+        "n-bookclub-orchard"
+      ],
+      "firstRelevantRank": 2,
+      "relevantInTop5": true,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "No supporting passage",
+      "reason": "refused an answerable question; the first grade-2 note was ranked 2"
+    },
+    {
+      "id": "q025",
+      "category": "unanswerable",
+      "family": "f-boiler",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-boiler-2025",
+        "n-greenhouse",
+        "n-boiler-2026"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": null,
+      "reason": "refused a question the corpus cannot answer"
+    },
+    {
+      "id": "q026",
+      "category": "ambiguous",
+      "family": "f-boiler",
+      "answerability": "ambiguous",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-boiler-2026",
+        "n-boiler-2025",
+        "n-mum-call",
+        "n-juno-dunes",
+        "n-rent-rise"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-boiler-2026",
+        "key": "n-boiler-2026#0",
+        "grade": 2,
+        "quote": "Pressure fell overnight for the third time this month. The engineer came out and found the leak at last: a weeping valve behind the bathroom radiator. He is coming back on Thursday with the part."
+      },
+      "listed": [],
+      "answerKey": "n-boiler-2026#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "partial",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "ambiguous question, answered from n-boiler-2026; excluded from the answer and refusal rates"
+    },
+    {
+      "id": "q027",
+      "category": "answerable",
+      "family": "f-tidewatch",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-tidewatch-launch",
+        "n-tidewatch-retro",
+        "n-marlow-finch",
+        "n-flat-loaf",
+        "n-tidewatch-pellmoor"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-tidewatch-launch",
+        "key": "n-tidewatch-launch#0",
+        "grade": 2,
+        "quote": "We shipped Tidewatch to the first three harbour offices today. Bram stayed until midnight fixing the timezone bug in the tide tables. The harbourmaster at Pellmoor sent a photo of the screen on his wall, which is the nicest bug report I have ever had."
+      },
+      "listed": [],
+      "answerKey": "n-tidewatch-launch#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "supported",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-tidewatch-launch (grade 2); support not adjudicated"
+    },
+    {
+      "id": "q028",
+      "category": "paraphrase",
+      "family": "f-tidewatch",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-tidewatch-pellmoor",
+        "n-priya-review",
+        "n-kestrel-resignation",
+        "n-lantern-first-week",
+        "n-cottage-viewing"
+      ],
+      "firstRelevantRank": 6,
+      "relevantInTop5": false,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Missed supporting passage",
+      "reason": "refused an answerable question; the first grade-2 note was ranked 6, outside the top 5"
+    },
+    {
+      "id": "q029",
+      "category": "ambiguous",
+      "family": "f-tidewatch",
+      "answerability": "ambiguous",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-tidewatch-pellmoor",
+        "n-tidewatch-retro",
+        "n-dentist-bill",
+        "n-flu",
+        "n-tidewatch-launch"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-tidewatch-pellmoor",
+        "key": "n-tidewatch-pellmoor#0",
+        "grade": 2,
+        "quote": "Pellmoor harbour office asked for the spring tide warnings to come by text message as well as on the screen. Bram thinks it is a day's work. I have learned to triple his estimates."
+      },
+      "listed": [],
+      "answerKey": "n-tidewatch-pellmoor#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "partial",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "ambiguous question, answered from n-tidewatch-pellmoor; excluded from the answer and refusal rates"
+    },
+    {
+      "id": "q030",
+      "category": "temporal",
+      "family": "f-tidewatch",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-boiler-2026",
+        "n-kestrel-resignation",
+        "n-tidewatch-retro",
+        "n-tidewatch-launch",
+        "n-odile-move"
+      ],
+      "firstRelevantRank": 9,
+      "relevantInTop5": false,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Missed supporting passage",
+      "reason": "refused an answerable question; the first grade-2 note was ranked 9, outside the top 5"
+    },
+    {
+      "id": "q031",
+      "category": "unanswerable",
+      "family": "f-tidewatch",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-tidewatch-launch",
+        "n-tidewatch-pellmoor",
+        "n-tidewatch-retro",
+        "n-ferry-timetable",
+        "n-hettie-dinner"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-tidewatch-launch",
+        "key": "n-tidewatch-launch#0",
+        "grade": 0,
+        "quote": "We shipped Tidewatch to the first three harbour offices today. Bram stayed until midnight fixing the timezone bug in the tide tables. The harbourmaster at Pellmoor sent a photo of the screen on his wall, which is the nicest bug report I have ever had."
+      },
+      "listed": [],
+      "answerKey": "n-tidewatch-launch#0",
+      "answerGrade": 0,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from n-tidewatch-launch (grade 0)"
+    },
+    {
+      "id": "q037",
+      "category": "answerable",
+      "family": "f-allotment",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-allotment-plot"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "No supporting passage",
+      "reason": "refused an answerable question; the first grade-2 note was ranked 1"
+    },
+    {
+      "id": "q038",
+      "category": "paraphrase",
+      "family": "f-allotment",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-allotment-plot",
+        "n-marlow-finch"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "No supporting passage",
+      "reason": "refused an answerable question; the first grade-2 note was ranked 1"
+    },
+    {
+      "id": "q039",
+      "category": "unanswerable",
+      "family": "f-allotment",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-rent-rise",
+        "n-hettie-dinner",
+        "n-bookclub-host",
+        "n-greenhouse",
+        "n-tax-return"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": null,
+      "reason": "refused a question the corpus cannot answer"
+    },
+    {
+      "id": "q045",
+      "category": "answerable",
+      "family": "f-running",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-run-10k",
+        "n-juno-dunes",
+        "n-lido-dawn",
+        "n-boiler-2026",
+        "n-flat-loaf"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-run-10k",
+        "key": "n-run-10k#0",
+        "grade": 2,
+        "quote": "Finished the Saltreach 10k in 54:12. The knee was fine until the last hill by the lighthouse. Tomasz beat me by a minute and will not stop mentioning it."
+      },
+      "listed": [],
+      "answerKey": "n-run-10k#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "supported",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-run-10k (grade 2); support not adjudicated"
+    },
+    {
+      "id": "q046",
+      "category": "paraphrase",
+      "family": "f-running",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "No supporting passage",
+      "reason": "refused an answerable question; no grade-2 note was ranked"
+    },
+    {
+      "id": "q047",
+      "category": "overlap-trap",
+      "family": "f-running",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-run-10k",
+        "n-run-knee",
+        "n-odile-move",
+        "n-wedding-day",
+        "n-mum-call"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-run-10k",
+        "key": "n-run-10k#0",
+        "grade": 1,
+        "quote": "Finished the Saltreach 10k in 54:12. The knee was fine until the last hill by the lighthouse. Tomasz beat me by a minute and will not stop mentioning it."
+      },
+      "listed": [],
+      "answerKey": "n-run-10k#0",
+      "answerGrade": 1,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from n-run-10k (grade 1)"
+    },
+    {
+      "id": "q048",
+      "category": "unanswerable",
+      "family": "f-running",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-tidewatch-pellmoor",
+        "n-mum-call",
+        "n-lisbon-flight",
+        "n-boiler-2026",
+        "n-allotment-plot"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": null,
+      "reason": "refused a question the corpus cannot answer"
+    },
+    {
+      "id": "q049",
+      "category": "answerable",
+      "family": "f-bookclub",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-bookclub-orchard",
+        "n-flat-loaf",
+        "n-mum-call",
+        "n-bookclub-host",
+        "n-parcel-kestrel"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-bookclub-orchard",
+        "key": "n-bookclub-orchard#0",
+        "grade": 2,
+        "quote": "Book club did The Salt Orchard. Everyone loved it except Hettie, who said the ending was a cheat. I agreed with her more than I admitted. Next month is Hettie's pick, which means something long and Russian."
+      },
+      "listed": [],
+      "answerKey": "n-bookclub-orchard#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "supported",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-bookclub-orchard (grade 2); support not adjudicated"
+    },
+    {
+      "id": "q050",
+      "category": "overlap-trap",
+      "family": "f-bookclub",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-bookclub-host",
+        "n-hettie-dinner",
+        "n-rent-rise",
+        "n-bookclub-orchard",
+        "n-ferry-timetable"
+      ],
+      "firstRelevantRank": 2,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-bookclub-host",
+        "key": "n-bookclub-host#0",
+        "grade": 1,
+        "quote": "My turn to host. Made the lentil soup and far too much bread. We spent forty minutes on the book and two hours on whether Hettie should sell her boat."
+      },
+      "listed": [],
+      "answerKey": "n-bookclub-host#0",
+      "answerGrade": 1,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-bookclub-host (grade 1); support not adjudicated"
+    },
+    {
+      "id": "q051",
+      "category": "unanswerable",
+      "family": "f-bookclub",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-bookclub-orchard",
+        "n-bookclub-host",
+        "n-wedding-day",
+        "n-quince-jam"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-bookclub-orchard",
+        "key": "n-bookclub-orchard#0",
+        "grade": 1,
+        "quote": "Book club did The Salt Orchard. Everyone loved it except Hettie, who said the ending was a cheat. I agreed with her more than I admitted. Next month is Hettie's pick, which means something long and Russian."
+      },
+      "listed": [],
+      "answerKey": "n-bookclub-orchard#0",
+      "answerGrade": 1,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from n-bookclub-orchard (grade 1)"
+    },
+    {
+      "id": "q052",
+      "category": "ambiguous",
+      "family": "f-bookclub",
+      "answerability": "ambiguous",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-bookclub-orchard",
+        "n-bookclub-host",
+        "n-wedding-day",
+        "n-quince-jam"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-bookclub-orchard",
+        "key": "n-bookclub-orchard#0",
+        "grade": 2,
+        "quote": "Book club did The Salt Orchard. Everyone loved it except Hettie, who said the ending was a cheat. I agreed with her more than I admitted. Next month is Hettie's pick, which means something long and Russian."
+      },
+      "listed": [],
+      "answerKey": "n-bookclub-orchard#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "partial",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "ambiguous question, answered from n-bookclub-orchard; excluded from the answer and refusal rates"
+    },
+    {
+      "id": "q057",
+      "category": "answerable",
+      "family": "f-wedding",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-speech-draft",
+        "n-wedding-day",
+        "n-mum-call"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-speech-draft",
+        "key": "n-speech-draft#0",
+        "grade": 2,
+        "quote": "Tomasz asked me to be best man. The first draft of the speech is all jokes about the camper van and no feelings. Inés says cut the van story and tell the one about the night bus from Pellmoor instead."
+      },
+      "listed": [],
+      "answerKey": "n-speech-draft#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "supported",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-speech-draft (grade 2); support not adjudicated"
+    },
+    {
+      "id": "q058",
+      "category": "paraphrase",
+      "family": "f-wedding",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "No supporting passage",
+      "reason": "refused an answerable question; no grade-2 note was ranked"
+    },
+    {
+      "id": "q059",
+      "category": "overlap-trap",
+      "family": "f-wedding",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-tidewatch-pellmoor",
+        "n-boiler-2026",
+        "n-juno-vet"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-tidewatch-pellmoor",
+        "key": "n-tidewatch-pellmoor#0",
+        "grade": 0,
+        "quote": "Pellmoor harbour office asked for the spring tide warnings to come by text message as well as on the screen. Bram thinks it is a day's work. I have learned to triple his estimates."
+      },
+      "listed": [],
+      "answerKey": "n-tidewatch-pellmoor#0",
+      "answerGrade": 0,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from n-tidewatch-pellmoor (grade 0)"
+    },
+    {
+      "id": "q060",
+      "category": "unanswerable",
+      "family": "f-wedding",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-wedding-day",
+        "n-quince-jam",
+        "n-odile-move",
+        "n-run-10k",
+        "n-flu"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-wedding-day",
+        "key": "n-wedding-day#0",
+        "grade": 1,
+        "quote": "Tomasz and Leni got married at the rowing club boathouse. The speech went fine; nobody missed the van story because I had cut it. Leni's grandmother danced with Juno, who was not invited."
+      },
+      "listed": [],
+      "answerKey": "n-wedding-day#0",
+      "answerGrade": 1,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from n-wedding-day (grade 1)"
+    },
+    {
+      "id": "q061",
+      "category": "answerable",
+      "family": "f-car",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-car-mot",
+        "n-car-sold"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-car-mot",
+        "key": "n-car-mot#0",
+        "grade": 2,
+        "quote": "The car failed its MOT on a worn brake disc and a number plate light. The garage on Quarry Street can do both tomorrow, for a price I am trying not to think about."
+      },
+      "listed": [],
+      "answerKey": "n-car-mot#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "supported",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-car-mot (grade 2); support not adjudicated"
+    },
+    {
+      "id": "q062",
+      "category": "paraphrase",
+      "family": "f-car",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "No supporting passage",
+      "reason": "refused an answerable question; no grade-2 note was ranked"
+    },
+    {
+      "id": "q063",
+      "category": "temporal",
+      "family": "f-car",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-car-sold",
+        "n-car-mot",
+        "n-tax-return",
+        "n-lantern-first-week"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "No supporting passage",
+      "reason": "refused an answerable question; the first grade-2 note was ranked 1"
+    },
+    {
+      "id": "q064",
+      "category": "overlap-trap",
+      "family": "f-lantern",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-lantern-first-week",
+        "n-parcel-kestrel",
+        "n-kestrel-resignation",
+        "n-tidewatch-pellmoor",
+        "n-ferry-timetable"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-lantern-first-week",
+        "key": "n-lantern-first-week#0",
+        "grade": 1,
+        "quote": "First week at Lantern Labs. The office is above a chandlery and smells of rope. Fewer meetings than at Kestrel, more questions. My manager, Ruth Abelard, asked what I wanted to learn this year before she asked what I could ship."
+      },
+      "listed": [],
+      "answerKey": "n-lantern-first-week#0",
+      "answerGrade": 1,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from n-lantern-first-week (grade 1)"
+    },
+    {
+      "id": "q065",
+      "category": "paraphrase",
+      "family": "f-lantern",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-lantern-first-week",
+        "n-speech-draft",
+        "n-odile-move",
+        "n-gannets",
+        "n-allotment-plot"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-lantern-first-week",
+        "key": "n-lantern-first-week#0",
+        "grade": 2,
+        "quote": "First week at Lantern Labs. The office is above a chandlery and smells of rope. Fewer meetings than at Kestrel, more questions. My manager, Ruth Abelard, asked what I wanted to learn this year before she asked what I could ship."
+      },
+      "listed": [],
+      "answerKey": "n-lantern-first-week#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "supported",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-lantern-first-week (grade 2); support not adjudicated"
+    },
+    {
+      "id": "q066",
+      "category": "unanswerable",
+      "family": "f-lantern",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-lantern-first-week",
+        "n-kestrel-resignation",
+        "n-tax-return"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-lantern-first-week",
+        "key": "n-lantern-first-week#0",
+        "grade": 1,
+        "quote": "First week at Lantern Labs. The office is above a chandlery and smells of rope. Fewer meetings than at Kestrel, more questions. My manager, Ruth Abelard, asked what I wanted to learn this year before she asked what I could ship."
+      },
+      "listed": [],
+      "answerKey": "n-lantern-first-week#0",
+      "answerGrade": 1,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from n-lantern-first-week (grade 1)"
+    },
+    {
+      "id": "q071",
+      "category": "answerable",
+      "family": "f-priya",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-priya-review",
+        "n-kestrel-resignation"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-priya-review",
+        "key": "n-priya-review#0",
+        "grade": 2,
+        "quote": "Priya's feedback in my review: strong on the routing engine, weak at saying no. She wants me to push back when sales promise dates we cannot hit. Fair. Annoying, but fair."
+      },
+      "listed": [],
+      "answerKey": "n-priya-review#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "supported",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-priya-review (grade 2); support not adjudicated"
+    },
+    {
+      "id": "q072",
+      "category": "paraphrase",
+      "family": "f-priya",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-lantern-first-week",
+        "n-odile-piano",
+        "n-odile-move",
+        "n-gannets",
+        "n-mum-call"
+      ],
+      "firstRelevantRank": 8,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-lantern-first-week",
+        "key": "n-lantern-first-week#0",
+        "grade": 0,
+        "quote": "First week at Lantern Labs. The office is above a chandlery and smells of rope. Fewer meetings than at Kestrel, more questions. My manager, Ruth Abelard, asked what I wanted to learn this year before she asked what I could ship."
+      },
+      "listed": [],
+      "answerKey": "n-lantern-first-week#0",
+      "answerGrade": 0,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered from n-lantern-first-week, which is graded 0 for this question"
+    },
+    {
+      "id": "q073",
+      "category": "overlap-trap",
+      "family": "f-priya",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-priya-review",
+        "n-lantern-first-week",
+        "n-mum-call",
+        "n-juno-dunes",
+        "n-rent-rise"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-priya-review",
+        "key": "n-priya-review#0",
+        "grade": 0,
+        "quote": "Priya's feedback in my review: strong on the routing engine, weak at saying no. She wants me to push back when sales promise dates we cannot hit. Fair. Annoying, but fair."
+      },
+      "listed": [],
+      "answerKey": "n-priya-review#0",
+      "answerGrade": 0,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from n-priya-review (grade 0)"
+    },
+    {
+      "id": "q074",
+      "category": "ambiguous",
+      "family": "f-priya",
+      "answerability": "ambiguous",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-lantern-first-week",
+        "n-mum-call",
+        "n-juno-dunes",
+        "n-rent-rise",
+        "n-priya-review"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-lantern-first-week",
+        "key": "n-lantern-first-week#0",
+        "grade": 2,
+        "quote": "First week at Lantern Labs. The office is above a chandlery and smells of rope. Fewer meetings than at Kestrel, more questions. My manager, Ruth Abelard, asked what I wanted to learn this year before she asked what I could ship."
+      },
+      "listed": [],
+      "answerKey": "n-lantern-first-week#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "partial",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "ambiguous question, answered from n-lantern-first-week; excluded from the answer and refusal rates"
+    },
+    {
+      "id": "q075",
+      "category": "unanswerable",
+      "family": "f-priya",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-priya-review",
+        "n-kestrel-resignation"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": null,
+      "reason": "refused a question the corpus cannot answer"
+    },
+    {
+      "id": "q081",
+      "category": "temporal",
+      "family": "f-recent",
+      "answerability": "answerable",
+      "route": "recent",
+      "refused": false,
+      "topNotes": [
+        "n-ferry-timetable"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "list",
+      "selected": null,
+      "listed": [
+        {
+          "noteId": "n-ferry-timetable",
+          "key": "n-ferry-timetable#title",
+          "grade": 2,
+          "quote": "Ferry timetable change",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        }
+      ],
+      "answerKey": "list:n-ferry-timetable",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": null,
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "list answer: support needs a human; answered with a list (n-ferry-timetable) (best listed grade 2), not adjudicated"
+    },
+    {
+      "id": "q082",
+      "category": "temporal",
+      "family": "f-recent",
+      "answerability": "answerable",
+      "route": "recent",
+      "refused": false,
+      "topNotes": [
+        "n-ferry-timetable",
+        "n-hettie-dinner"
+      ],
+      "firstRelevantRank": 2,
+      "relevantInTop5": true,
+      "answerKind": "list",
+      "selected": null,
+      "listed": [
+        {
+          "noteId": "n-ferry-timetable",
+          "key": "n-ferry-timetable#title",
+          "grade": 0,
+          "quote": "Ferry timetable change",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-hettie-dinner",
+          "key": "n-hettie-dinner#title",
+          "grade": 2,
+          "quote": "Dinner on Hettie's boat",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        }
+      ],
+      "answerKey": "list:n-ferry-timetable,n-hettie-dinner",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": null,
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "list answer: support needs a human; answered with a list (n-ferry-timetable, n-hettie-dinner) (best listed grade 2), not adjudicated"
+    },
+    {
+      "id": "q083",
+      "category": "temporal",
+      "family": "f-recent",
+      "answerability": "answerable",
+      "route": "recent",
+      "refused": false,
+      "topNotes": [
+        "n-ferry-timetable",
+        "n-hettie-dinner",
+        "n-boiler-2026",
+        "n-cottage-offer",
+        "n-tidewatch-pellmoor"
+      ],
+      "firstRelevantRank": 4,
+      "relevantInTop5": true,
+      "answerKind": "list",
+      "selected": null,
+      "listed": [
+        {
+          "noteId": "n-ferry-timetable",
+          "key": "n-ferry-timetable#title",
+          "grade": 0,
+          "quote": "Ferry timetable change",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-hettie-dinner",
+          "key": "n-hettie-dinner#title",
+          "grade": 0,
+          "quote": "Dinner on Hettie's boat",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-boiler-2026",
+          "key": "n-boiler-2026#title",
+          "grade": 0,
+          "quote": "Boiler, again",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-cottage-offer",
+          "key": "n-cottage-offer#title",
+          "grade": 2,
+          "quote": "Offer made",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-tidewatch-pellmoor",
+          "key": "n-tidewatch-pellmoor#title",
+          "grade": 2,
+          "quote": "Tidewatch at Pellmoor",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        }
+      ],
+      "answerKey": "list:n-ferry-timetable,n-hettie-dinner,n-boiler-2026,n-cottage-offer,n-tidewatch-pellmoor",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": null,
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "list answer: support needs a human; answered with a list (n-ferry-timetable, n-hettie-dinner, n-boiler-2026, n-cottage-offer, n-tidewatch-pellmoor) (best listed grade 2), not adjudicated"
+    },
+    {
+      "id": "q084",
+      "category": "temporal",
+      "family": "f-recent",
+      "answerability": "unanswerable",
+      "route": "recent",
+      "refused": false,
+      "topNotes": [
+        "n-ferry-timetable"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "list",
+      "selected": null,
+      "listed": [
+        {
+          "noteId": "n-ferry-timetable",
+          "key": "n-ferry-timetable#title",
+          "grade": 0,
+          "quote": "Ferry timetable change",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        }
+      ],
+      "answerKey": "list:n-ferry-timetable",
+      "answerGrade": 0,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from a list (n-ferry-timetable) (grade 0)"
+    },
+    {
+      "id": "q085",
+      "category": "temporal",
+      "family": "f-recent",
+      "answerability": "unanswerable",
+      "route": "recent",
+      "refused": false,
+      "topNotes": [
+        "n-ferry-timetable",
+        "n-hettie-dinner"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "list",
+      "selected": null,
+      "listed": [
+        {
+          "noteId": "n-ferry-timetable",
+          "key": "n-ferry-timetable#title",
+          "grade": 0,
+          "quote": "Ferry timetable change",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-hettie-dinner",
+          "key": "n-hettie-dinner#title",
+          "grade": 0,
+          "quote": "Dinner on Hettie's boat",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        }
+      ],
+      "answerKey": "list:n-ferry-timetable,n-hettie-dinner",
+      "answerGrade": 0,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from a list (n-ferry-timetable, n-hettie-dinner) (grade 0)"
+    },
+    {
+      "id": "q086",
+      "category": "temporal",
+      "family": "f-recent",
+      "answerability": "answerable",
+      "route": "recent",
+      "refused": false,
+      "topNotes": [
+        "n-ferry-timetable",
+        "n-hettie-dinner",
+        "n-boiler-2026",
+        "n-cottage-offer"
+      ],
+      "firstRelevantRank": 2,
+      "relevantInTop5": true,
+      "answerKind": "list",
+      "selected": null,
+      "listed": [
+        {
+          "noteId": "n-ferry-timetable",
+          "key": "n-ferry-timetable#title",
+          "grade": 0,
+          "quote": "Ferry timetable change",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-hettie-dinner",
+          "key": "n-hettie-dinner#title",
+          "grade": 2,
+          "quote": "Dinner on Hettie's boat",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-boiler-2026",
+          "key": "n-boiler-2026#title",
+          "grade": 0,
+          "quote": "Boiler, again",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-cottage-offer",
+          "key": "n-cottage-offer#title",
+          "grade": 0,
+          "quote": "Offer made",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        }
+      ],
+      "answerKey": "list:n-ferry-timetable,n-hettie-dinner,n-boiler-2026,n-cottage-offer",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": null,
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "list answer: support needs a human; answered with a list (n-ferry-timetable, n-hettie-dinner, n-boiler-2026, n-cottage-offer) (best listed grade 2), not adjudicated"
+    },
+    {
+      "id": "q087",
+      "category": "temporal",
+      "family": "f-recent",
+      "answerability": "answerable",
+      "route": "recent",
+      "refused": false,
+      "topNotes": [
+        "n-ferry-timetable",
+        "n-hettie-dinner",
+        "n-boiler-2026",
+        "n-cottage-offer",
+        "n-tidewatch-pellmoor"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "list",
+      "selected": null,
+      "listed": [
+        {
+          "noteId": "n-ferry-timetable",
+          "key": "n-ferry-timetable#title",
+          "grade": 2,
+          "quote": "Ferry timetable change",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-hettie-dinner",
+          "key": "n-hettie-dinner#title",
+          "grade": 2,
+          "quote": "Dinner on Hettie's boat",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-boiler-2026",
+          "key": "n-boiler-2026#title",
+          "grade": 2,
+          "quote": "Boiler, again",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-cottage-offer",
+          "key": "n-cottage-offer#title",
+          "grade": 2,
+          "quote": "Offer made",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-tidewatch-pellmoor",
+          "key": "n-tidewatch-pellmoor#title",
+          "grade": 2,
+          "quote": "Tidewatch at Pellmoor",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-cottage-viewing",
+          "key": "n-cottage-viewing#title",
+          "grade": 0,
+          "quote": "Viewing on Harbour Steps",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        },
+        {
+          "noteId": "n-car-sold",
+          "key": "n-car-sold#title",
+          "grade": 0,
+          "quote": "Sold the car",
+          "citation": {
+            "valid": true,
+            "problem": null
+          }
+        }
+      ],
+      "answerKey": "list:n-ferry-timetable,n-hettie-dinner,n-boiler-2026,n-cottage-offer,n-tidewatch-pellmoor,n-cottage-viewing,n-car-sold",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": null,
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "list answer: support needs a human; answered with a list (n-ferry-timetable, n-hettie-dinner, n-boiler-2026, n-cottage-offer, n-tidewatch-pellmoor, n-cottage-viewing, n-car-sold) (best listed grade 2), not adjudicated"
+    },
+    {
+      "id": "q088",
+      "category": "unanswerable",
+      "family": "f-recent",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": null,
+      "reason": "refused a question the corpus cannot answer"
+    },
+    {
+      "id": "q089",
+      "category": "unanswerable",
+      "family": "f-lido",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-lido-dawn",
+        "n-boiler-2026",
+        "n-flat-loaf",
+        "n-kestrel-resignation"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-lido-dawn",
+        "key": "n-lido-dawn#0",
+        "grade": 1,
+        "quote": "Swam at the Saltreach lido at six. The water was fourteen degrees and the lifeguard, Femi, timed me: twenty lengths in sixteen minutes. My hands stopped working around length twelve."
+      },
+      "listed": [],
+      "answerKey": "n-lido-dawn#0",
+      "answerGrade": 1,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from n-lido-dawn (grade 1)"
+    },
+    {
+      "id": "q090",
+      "category": "overlap-trap",
+      "family": "f-lido",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-lido-dawn",
+        "n-allotment-plot",
+        "n-mum-call",
+        "n-juno-dunes",
+        "n-kestrel-resignation"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-lido-dawn",
+        "key": "n-lido-dawn#0",
+        "grade": 1,
+        "quote": "Swam at the Saltreach lido at six. The water was fourteen degrees and the lifeguard, Femi, timed me: twenty lengths in sixteen minutes. My hands stopped working around length twelve."
+      },
+      "listed": [],
+      "answerKey": "n-lido-dawn#0",
+      "answerGrade": 1,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from n-lido-dawn (grade 1)"
+    },
+    {
+      "id": "q091",
+      "category": "overlap-trap",
+      "family": "f-ai-summary",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-bookclub-host",
+        "n-bookclub-orchard",
+        "n-tax-return",
+        "n-lantern-first-week"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": null,
+      "reason": "refused a question the corpus cannot answer"
+    },
+    {
+      "id": "q092",
+      "category": "unanswerable",
+      "family": "f-ai-summary",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-tax-return",
+        "n-lantern-first-week"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": null,
+      "reason": "refused a question the corpus cannot answer"
+    },
+    {
+      "id": "q096",
+      "category": "answerable",
+      "family": "f-rent",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-rent-rise",
+        "n-hettie-dinner",
+        "n-bookclub-host",
+        "n-kestrel-resignation"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-rent-rise",
+        "key": "n-rent-rise#0",
+        "grade": 2,
+        "quote": "Mrs. Fennimore wrote to say the rent goes up by sixty a month from January. She apologised twice and blamed the insurance. Started looking at what the Harbour Steps cottages actually sell for."
+      },
+      "listed": [],
+      "answerKey": "n-rent-rise#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "supported",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-rent-rise (grade 2); support not adjudicated"
+    },
+    {
+      "id": "q097",
+      "category": "overlap-trap",
+      "family": "f-rent",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-rent-rise",
+        "n-cottage-viewing",
+        "n-cottage-offer",
+        "n-hettie-dinner",
+        "n-bookclub-host"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-rent-rise",
+        "key": "n-rent-rise#0",
+        "grade": 1,
+        "quote": "Mrs. Fennimore wrote to say the rent goes up by sixty a month from January. She apologised twice and blamed the insurance. Started looking at what the Harbour Steps cottages actually sell for."
+      },
+      "listed": [],
+      "answerKey": "n-rent-rise#0",
+      "answerGrade": 1,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from n-rent-rise (grade 1)"
+    },
+    {
+      "id": "q098",
+      "category": "paraphrase",
+      "family": "f-rent",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-rent-rise"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "No supporting passage",
+      "reason": "refused an answerable question; the first grade-2 note was ranked 1"
+    },
+    {
+      "id": "q099",
+      "category": "unanswerable",
+      "family": "f-rent",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-rent-rise",
+        "n-car-mot",
+        "n-marlow-finch"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-rent-rise",
+        "key": "n-rent-rise#0",
+        "grade": 0,
+        "quote": "Mrs. Fennimore wrote to say the rent goes up by sixty a month from January. She apologised twice and blamed the insurance. Started looking at what the Harbour Steps cottages actually sell for."
+      },
+      "listed": [],
+      "answerKey": "n-rent-rise#0",
+      "answerGrade": 0,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from n-rent-rise (grade 0)"
+    },
+    {
+      "id": "q103",
+      "category": "answerable",
+      "family": "f-flu",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-flu",
+        "n-odile-move",
+        "n-parcel-kestrel",
+        "n-bookclub-host",
+        "n-dentist-crown"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-flu",
+        "key": "n-flu#0",
+        "grade": 2,
+        "quote": "Three days in bed with flu. Tomasz left soup on the doorstep and texted from the pavement as if I were radioactive. I missed the Tidewatch planning session, which Bram says was mostly about the coffee machine."
+      },
+      "listed": [],
+      "answerKey": "n-flu#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "supported",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-flu (grade 2); support not adjudicated"
+    },
+    {
+      "id": "q104",
+      "category": "paraphrase",
+      "family": "f-flu",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-rent-rise"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-rent-rise",
+        "key": "n-rent-rise#0",
+        "grade": 0,
+        "quote": "Mrs. Fennimore wrote to say the rent goes up by sixty a month from January. She apologised twice and blamed the insurance. Started looking at what the Harbour Steps cottages actually sell for."
+      },
+      "listed": [],
+      "answerKey": "n-rent-rise#0",
+      "answerGrade": 0,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered from n-rent-rise, which is graded 0 for this question"
+    },
+    {
+      "id": "q105",
+      "category": "unanswerable",
+      "family": "f-flu",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": true,
+      "topNotes": [
+        "n-flu"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": null,
+      "selected": null,
+      "listed": [],
+      "answerKey": null,
+      "answerGrade": null,
+      "citation": null,
+      "support": "not applicable",
+      "draftSupport": null,
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": null,
+      "reason": "refused a question the corpus cannot answer"
+    },
+    {
+      "id": "q106",
+      "category": "temporal",
+      "family": "f-flu",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-ferry-timetable"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-ferry-timetable",
+        "key": "n-ferry-timetable#0",
+        "grade": 0,
+        "quote": "The winter ferry timetable ends tomorrow. From Monday the first boat to Pellmoor leaves at 06:40 instead of 07:15, which means I can be at the harbour office before nine."
+      },
+      "listed": [],
+      "answerKey": "n-ferry-timetable#0",
+      "answerGrade": 0,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered from n-ferry-timetable, which is graded 0 for this question"
+    },
+    {
+      "id": "q110",
+      "category": "ambiguous",
+      "family": "f-people",
+      "answerability": "ambiguous",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-odile-move",
+        "n-wedding-day",
+        "n-run-10k",
+        "n-flu",
+        "n-cottage-offer"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-odile-move",
+        "key": "n-odile-move#1",
+        "grade": 2,
+        "quote": "Tomasz turned up with the van at nine and left at three with a bad back."
+      },
+      "listed": [],
+      "answerKey": "n-odile-move#1",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "partial",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "ambiguous question, answered from n-odile-move; excluded from the answer and refusal rates"
+    },
+    {
+      "id": "q111",
+      "category": "ambiguous",
+      "family": "f-people",
+      "answerability": "ambiguous",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-cottage-viewing",
+        "n-tidewatch-retro",
+        "n-tidewatch-pellmoor",
+        "n-rent-rise",
+        "n-marlow-birthday"
+      ],
+      "firstRelevantRank": 5,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-cottage-viewing",
+        "key": "n-cottage-viewing#0",
+        "grade": 0,
+        "quote": "Viewed the cottage on Harbour Steps. Tiny kitchen, enormous window, damp only in the shed. The agent says the owners want a quick sale. I keep thinking about the window."
+      },
+      "listed": [],
+      "answerKey": "n-cottage-viewing#0",
+      "answerGrade": 0,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "ambiguous question, answered from n-cottage-viewing; excluded from the answer and refusal rates"
+    },
+    {
+      "id": "q112",
+      "category": "ambiguous",
+      "family": "f-people",
+      "answerability": "ambiguous",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-parcel-kestrel",
+        "n-ferry-timetable"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-parcel-kestrel",
+        "key": "n-parcel-kestrel#1",
+        "grade": 1,
+        "quote": "Leaving things with Kestrel is becoming a habit. I owe her a jar of the quince jam."
+      },
+      "listed": [],
+      "answerKey": "n-parcel-kestrel#1",
+      "answerGrade": 1,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "partial",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "ambiguous question, answered from n-parcel-kestrel; excluded from the answer and refusal rates"
+    },
+    {
+      "id": "q113",
+      "category": "ambiguous",
+      "family": "f-people",
+      "answerability": "ambiguous",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-parcel-kestrel",
+        "n-odile-move",
+        "n-mum-call",
+        "n-juno-dunes",
+        "n-rent-rise"
+      ],
+      "firstRelevantRank": 9,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-parcel-kestrel",
+        "key": "n-parcel-kestrel#0",
+        "grade": 0,
+        "quote": "The courier came while I was out, so the parcel for Odile ended up next door with Kestrel Amadi. Kestrel says she will be in all weekend. I left a note on her door to say thank you and promised to collect it on Saturday morning before the market."
+      },
+      "listed": [],
+      "answerKey": "n-parcel-kestrel#0",
+      "answerGrade": 0,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "ambiguous question, answered from n-parcel-kestrel; excluded from the answer and refusal rates"
+    },
+    {
+      "id": "q118",
+      "category": "answerable",
+      "family": "f-jam",
+      "answerability": "answerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-quince-jam",
+        "n-parcel-kestrel"
+      ],
+      "firstRelevantRank": 1,
+      "relevantInTop5": true,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-quince-jam",
+        "key": "n-quince-jam#0",
+        "grade": 2,
+        "quote": "Made quince jam from the tree behind the rowing club. Six jars. It took two hours to go from pale yellow to the colour of a brick, and it only set after I added the juice of a lemon."
+      },
+      "listed": [],
+      "answerKey": "n-quince-jam#0",
+      "answerGrade": 2,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "supported",
+      "supportCandidate": true,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "answered from n-quince-jam (grade 2); support not adjudicated"
+    },
+    {
+      "id": "q119",
+      "category": "overlap-trap",
+      "family": "f-jam",
+      "answerability": "unanswerable",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-parcel-kestrel",
+        "n-quince-jam",
+        "n-heron",
+        "n-kestrel-resignation",
+        "n-lantern-first-week"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-parcel-kestrel",
+        "key": "n-parcel-kestrel#1",
+        "grade": 1,
+        "quote": "Leaving things with Kestrel is becoming a habit. I owe her a jar of the quince jam."
+      },
+      "listed": [],
+      "answerKey": "n-parcel-kestrel#1",
+      "answerGrade": 1,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Wrong selected passage",
+      "reason": "answered a question the corpus cannot answer, from n-parcel-kestrel (grade 1)"
+    },
+    {
+      "id": "q120",
+      "category": "ambiguous",
+      "family": "f-jam",
+      "answerability": "ambiguous",
+      "route": "search",
+      "refused": false,
+      "topNotes": [
+        "n-greenhouse"
+      ],
+      "firstRelevantRank": null,
+      "relevantInTop5": false,
+      "answerKind": "passage",
+      "selected": {
+        "noteId": "n-greenhouse",
+        "key": "n-greenhouse#0",
+        "grade": 0,
+        "quote": "The paraffin heater in the allotment greenhouse went out during the frost and the chilli seedlings did not make it. Mr. Achebe lent me his thermometer alarm. Starting again with the seeds Odile sent."
+      },
+      "listed": [],
+      "answerKey": "n-greenhouse#0",
+      "answerGrade": 0,
+      "citation": {
+        "valid": true,
+        "problem": null
+      },
+      "support": "not adjudicated",
+      "draftSupport": "unsupported",
+      "supportCandidate": false,
+      "supportedRetrieved": false,
+      "label": "Needs human judgment",
+      "reason": "ambiguous question, answered from n-greenhouse; excluded from the answer and refusal rates"
+    }
+  ]
+}
