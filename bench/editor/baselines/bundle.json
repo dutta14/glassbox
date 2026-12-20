@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "date": "2026-12-19T23:15:34.306Z",
+      "commit": "e639bf6",
+      "node": "v22.21.0",
+      "justification": "Initial baseline: textarea editor, Editor 01",
+      "jsGzipBytes": 138573,
+      "cssGzipBytes": 15235,
+      "totalGzipBytes": 153808,
+      "files": [
+        {
+          "path": "assets/index-UgwzFW7X.css",
+          "gzipBytes": 15235
+        },
+        {
+          "path": "assets/index-rg1zUNg5.js",
+          "gzipBytes": 138573
+        }
+      ]
+    }
+  ]
+}

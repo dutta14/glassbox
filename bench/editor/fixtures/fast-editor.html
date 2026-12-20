@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bench fixture: fast editor</title>
+  </head>
+  <body>
+    <!-- A plain textarea that does no work on input. The P1 harness must pass it. -->
+    <textarea aria-label="Note body" rows="30" cols="100"></textarea>
+    <script>
+      const notes = JSON.parse(
+        localStorage.getItem("glassbox.notes.v1") || "[]",
+      );
+      document.querySelector("textarea").value = notes[0] ? notes[0].body : "";
+    </script>
+  </body>
+</html>

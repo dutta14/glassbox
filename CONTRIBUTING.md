@@ -78,6 +78,19 @@ end-to-end tests, and the GitHub Pages build/smoke test. All required checks
 must pass before merging. Existing lint and coverage allowances are not a
 reason to add new warnings or weaken thresholds.
 
+For changes to the editor or anything it renders, also run the editor benchmark
+(see [bench/editor/README.md](bench/editor/README.md)):
+
+```bash
+npm run build
+npm run bench:bundle
+npm run bench:editor:smoke
+```
+
+Do not quote editor performance in a pull request, README or release note
+unless a benchmark report backs it, with its tier and machine. "Obsidian-grade
+for writing" stays out of public material until Editor 10 passes.
+
 Screenshot baselines are platform-specific. See the README's
 [screenshot baseline instructions](README.md#screenshot-baselines) for intentional
 updates; do not replace Linux baselines with Mac captures.

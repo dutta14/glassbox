@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "about": "Manual passes on real input methods. Synthetic CDP composition does not prove native IME behaviour, so each scenario also needs a human pass. Record tester, tool (OS + input method + browser version), ISO date and status (Pass or Fail). Never edit a row you did not test.",
+  "rows": [
+    {
+      "id": "ime-ja-kanji",
+      "tester": null,
+      "tool": null,
+      "date": null,
+      "status": "Not tested"
+    },
+    {
+      "id": "ime-zh-pinyin",
+      "tester": null,
+      "tool": null,
+      "date": null,
+      "status": "Not tested"
+    },
+    {
+      "id": "ime-ko-wrap",
+      "tester": null,
+      "tool": null,
+      "date": null,
+      "status": "Not tested"
+    },
+    {
+      "id": "ime-escape",
+      "tester": null,
+      "tool": null,
+      "date": null,
+      "status": "Not tested"
+    },
+    {
+      "id": "ime-click-away",
+      "tester": null,
+      "tool": null,
+      "date": null,
+      "status": "Not tested"
+    },
+    {
+      "id": "ime-autosave",
+      "tester": null,
+      "tool": null,
+      "date": null,
+      "status": "Not tested"
+    },
+    {
+      "id": "ime-save-shortcut",
+      "tester": null,
+      "tool": null,
+      "date": null,
+      "status": "Not tested"
+    }
+  ]
+}

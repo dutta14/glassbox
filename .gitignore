@@ -14,3 +14,6 @@ blob-report
 # Throwaway browser probes. They live in the root because @playwright/test
 # is only resolvable from here, and they are rewritten per investigation.
 *shot*.mjs
+
+# Editor benchmark run output. Baselines live in bench/editor/baselines/.
+bench/editor/results/
