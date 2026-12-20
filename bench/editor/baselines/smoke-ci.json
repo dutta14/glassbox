@@ -1,0 +1,808 @@
+{
+  "schemaVersion": 1,
+  "tier": "smoke",
+  "generatedAt": "2026-12-20T03:45:52.676Z",
+  "app": {
+    "commit": "5ac2439",
+    "appTreeClean": true,
+    "ignoredChanges": [],
+    "subject": "textarea",
+    "servedBuild": "dist/ (production build), served by the harness on 127.0.0.1"
+  },
+  "corpus": {
+    "options": {
+      "seed": 20260301,
+      "noteCount": 200,
+      "meanWords": 1200,
+      "linkDensity": 1.5,
+      "headingDepth": 3,
+      "frontmatterVariety": 6
+    },
+    "checksum": "7baed2e979ccba15764fff846c60b94e0d059515bfdcf758f7ce2fc0afd7746d",
+    "fileCount": 219,
+    "noteCount": 200,
+    "shapes": [
+      "crlf",
+      "bom",
+      "yaml-comment",
+      "long-line",
+      "deep-nesting",
+      "table-1000-rows",
+      "duplicate-filename",
+      "near-duplicate-title",
+      "cjk-ja",
+      "cjk-zh",
+      "cjk-ko",
+      "arabic",
+      "emoji-heavy"
+    ],
+    "description": "Synthetic corpus from seed 20260301: 200 ordinary notes (mean 1200 words, 1.5 links per 100 words, headings to depth 3, 6 front matter variants), the hostile shapes, a 20,000-word document (P1), a 5,000-word note (P2) and a 500-link hub note: 219 files, every one loaded into the app as a note."
+  },
+  "machine": {
+    "os": "linux 7.0.0-1020-azure",
+    "arch": "x64",
+    "cpuModel": "AMD EPYC 7763 64-Core Processor",
+    "cores": 4,
+    "memoryGiB": 16,
+    "referenceMachine": false
+  },
+  "browser": {
+    "name": "Chromium",
+    "version": "159.0.8154.6",
+    "channel": "chromium",
+    "headless": true
+  },
+  "node": "v22.23.5",
+  "sampleSizes": {
+    "p1FullRunsPerPosition": 0,
+    "p1RunsPerPosition": 5,
+    "p1SmallLibraryNotes": 200,
+    "p1Keystrokes": 100,
+    "p1WarmupKeystrokes": 10,
+    "p1KeyDelayMs": 20,
+    "p2Runs": 10,
+    "p3Runs": 10,
+    "p3NoteCount": 219
+  },
+  "comparator": null,
+  "budgets": [
+    {
+      "id": "P1",
+      "name": "Keystroke-to-paint, 20,000-word document",
+      "scenario": "p1-keystroke",
+      "budget": "p95 ≤ 50 ms · p99 ≤ 100 ms",
+      "markers": {
+        "start": "keydown event timestamp",
+        "end": "second requestAnimationFrame after the input event"
+      },
+      "verdict": "Not measured",
+      "cause": "tier",
+      "reason": "Smoke tier does not run P1 over the 219-note library; P1-small and the regression check cover typing",
+      "runs": 0,
+      "minRuns": 30,
+      "samplesPerRun": null,
+      "unit": "ms",
+      "stats": null,
+      "runP95": null,
+      "breakdown": [],
+      "notes": []
+    },
+    {
+      "id": "P1-small",
+      "name": "Keystroke-to-paint, 20,000-word document, 200-note library (diagnostic, not judged)",
+      "scenario": "p1-keystroke",
+      "budget": "Not judged (P1: p95 ≤ 50 ms · p99 ≤ 100 ms)",
+      "markers": {
+        "start": "keydown event timestamp",
+        "end": "second requestAnimationFrame after the input event"
+      },
+      "verdict": "Not measured",
+      "cause": "diagnostic",
+      "reason": "Diagnostic, not judged: P1 is defined over the 5,000-note corpus; this row uses a 200-note library",
+      "runs": 5,
+      "minRuns": 30,
+      "samplesPerRun": 100,
+      "unit": "ms",
+      "stats": {
+        "count": 1500,
+        "min": 18.900000000023283,
+        "max": 55.70000000006985,
+        "mean": 25.4289333333304,
+        "variance": 26.410609935501903,
+        "stdev": 5.1391254056990965,
+        "p50": 23.600000000093132,
+        "p95": 34.29999999993015,
+        "p99": 45.09999999997672
+      },
+      "runP95": {
+        "count": 15,
+        "min": 30.400000000023283,
+        "max": 41.70000000006985,
+        "mean": 34.80666666665736,
+        "variance": 9.0863809524363,
+        "stdev": 3.0143624454329143,
+        "p50": 33.699999999953434,
+        "p95": 41.70000000006985,
+        "p99": 41.70000000006985
+      },
+      "breakdown": [
+        {
+          "label": "Source (plain textarea) · start",
+          "runs": 5,
+          "stats": {
+            "count": 500,
+            "min": 19.899999999906868,
+            "max": 55.70000000006985,
+            "mean": 25.51759999999427,
+            "variance": 31.712916072112357,
+            "stdev": 5.631422206877438,
+            "p50": 23.400000000023283,
+            "p95": 36.699999999953434,
+            "p99": 51.5
+          }
+        },
+        {
+          "label": "Source (plain textarea) · middle",
+          "runs": 5,
+          "stats": {
+            "count": 500,
+            "min": 20.5,
+            "max": 54.800000000046566,
+            "mean": 25.377799999997485,
+            "variance": 24.71483683369064,
+            "stdev": 4.97140189822656,
+            "p50": 23.699999999953434,
+            "p95": 36.20000000006985,
+            "p99": 44
+          }
+        },
+        {
+          "label": "Source (plain textarea) · end",
+          "runs": 5,
+          "stats": {
+            "count": 500,
+            "min": 18.900000000023283,
+            "max": 54.89999999990687,
+            "mean": 25.39139999999944,
+            "variance": 22.89802208414581,
+            "stdev": 4.785187779402791,
+            "p50": 23.800000000046566,
+            "p95": 33.79999999993015,
+            "p99": 43.5
+          }
+        }
+      ],
+      "notes": [
+        "5 run(s) at each of 3 positions in 1 editing mode(s): 15 runs, 1500 recorded keystrokes, typed 20 ms apart after 10 discarded warm-up keystrokes per run.",
+        "An absolute verdict needs 30 runs of 500 keystrokes at each position.",
+        "200 notes in the library (the 20,000-word document plus the first notes of the same corpus), not all 219. This isolates the editor from the rail's per-note cost and is cheap enough for 30 runs and for the smoke tier's regression check, but it is not the corpus P1 is defined over, so it is never P1's verdict."
+      ]
+    },
+    {
+      "id": "P2",
+      "name": "Open a 5,000-word note to editable",
+      "scenario": "p2-open",
+      "budget": "p95 ≤ 300 ms",
+      "markers": {
+        "start": "click on the note's Edit link",
+        "end": "body field focused with the full text present, then a painted frame"
+      },
+      "verdict": "Not measured",
+      "cause": "tier",
+      "reason": "Smoke tier shows numbers but never judges an absolute budget; see the regression check",
+      "runs": 10,
+      "minRuns": 30,
+      "samplesPerRun": 1,
+      "unit": "ms",
+      "stats": {
+        "count": 10,
+        "min": 93.30000000004657,
+        "max": 105.80000000004657,
+        "mean": 100.43000000000465,
+        "variance": 16.40677777770555,
+        "stdev": 4.050528086275363,
+        "p50": 102.20000000006985,
+        "p95": 105.80000000004657,
+        "p99": 105.80000000004657
+      },
+      "runP95": null,
+      "breakdown": [],
+      "notes": [
+        "One open per run, each in a fresh browser context with all 219 notes loaded; the note is 29694 characters."
+      ]
+    },
+    {
+      "id": "P3a",
+      "name": "Documents list usable over 5,000 notes",
+      "scenario": "p3-documents",
+      "budget": "p95 ≤ 3 s",
+      "markers": {
+        "start": "navigation start, minus the harness's corpus hand-over",
+        "end": "every note listed in the rail, then a painted frame"
+      },
+      "verdict": "Not measured",
+      "cause": "tier",
+      "reason": "Smoke tier shows numbers but never judges an absolute budget; see the regression check",
+      "runs": 10,
+      "minRuns": 30,
+      "samplesPerRun": 1,
+      "unit": "ms",
+      "stats": {
+        "count": 10,
+        "min": 194.80000000004657,
+        "max": 213.9000000001397,
+        "mean": 201.96000000002095,
+        "variance": 33.56933333378068,
+        "stdev": 5.7939048433488,
+        "p50": 201.39999999990687,
+        "p95": 213.9000000001397,
+        "p99": 213.9000000001397
+      },
+      "runP95": null,
+      "breakdown": [],
+      "notes": [
+        "219 notes served to the Browser-only workspace from memory, the path the full 5,000-note corpus needs because it is far past the localStorage quota. The app reads it through its own store (localStorage.getItem), unchanged."
+      ]
+    },
+    {
+      "id": "P3b",
+      "name": "Background index complete, typing unaffected",
+      "scenario": "p3-index",
+      "budget": "p95 ≤ 15 s",
+      "markers": {
+        "start": "workspace opened",
+        "end": "index reports complete"
+      },
+      "verdict": "Not measured",
+      "cause": "absent-subject",
+      "reason": "No derived index exists yet (Editor 03)",
+      "runs": 0,
+      "minRuns": 30,
+      "samplesPerRun": null,
+      "unit": "ms",
+      "stats": null,
+      "runP95": null,
+      "breakdown": [],
+      "notes": []
+    },
+    {
+      "id": "P4",
+      "name": "Incremental reindex after one save",
+      "scenario": "p4-reindex",
+      "budget": "p95 ≤ 200 ms",
+      "markers": {
+        "start": "save committed",
+        "end": "index updated"
+      },
+      "verdict": "Not measured",
+      "cause": "absent-subject",
+      "reason": "No index exists yet (Editor 03)",
+      "runs": 0,
+      "minRuns": 30,
+      "samplesPerRun": null,
+      "unit": "ms",
+      "stats": null,
+      "runP95": null,
+      "breakdown": [],
+      "notes": []
+    },
+    {
+      "id": "P5",
+      "name": "Command palette keystroke-to-results",
+      "scenario": "p5-palette",
+      "budget": "p95 ≤ 100 ms",
+      "markers": {
+        "start": "keystroke in the palette",
+        "end": "results painted"
+      },
+      "verdict": "Not measured",
+      "cause": "absent-subject",
+      "reason": "No command palette exists yet (Editor 08)",
+      "runs": 0,
+      "minRuns": 30,
+      "samplesPerRun": null,
+      "unit": "ms",
+      "stats": null,
+      "runP95": null,
+      "breakdown": [],
+      "notes": []
+    },
+    {
+      "id": "P6",
+      "name": "Backlinks panel, 200 backlinks",
+      "scenario": "p6-backlinks",
+      "budget": "p95 ≤ 150 ms",
+      "markers": {
+        "start": "index ready",
+        "end": "panel painted"
+      },
+      "verdict": "Not measured",
+      "cause": "absent-subject",
+      "reason": "No backlinks panel exists yet (Editor 05)",
+      "runs": 0,
+      "minRuns": 30,
+      "samplesPerRun": null,
+      "unit": "ms",
+      "stats": null,
+      "runP95": null,
+      "breakdown": [],
+      "notes": []
+    },
+    {
+      "id": "P7",
+      "name": "Lazy-loaded editor chunk, gzip",
+      "scenario": "p7-bundle",
+      "budget": "≤ 300 KB",
+      "markers": {
+        "start": "production build",
+        "end": "gzip size of the editor chunk"
+      },
+      "verdict": "Not measured",
+      "cause": "absent-subject",
+      "reason": "No lazy editor chunk exists yet: the textarea ships in the initial route (Editor 02)",
+      "runs": 0,
+      "minRuns": 1,
+      "samplesPerRun": null,
+      "unit": "ms",
+      "stats": null,
+      "runP95": null,
+      "breakdown": [],
+      "notes": []
+    }
+  ],
+  "regressions": [],
+  "regressionNote": "Not measured: run with --compare to check for regressions.",
+  "bundle": {
+    "jsGzipBytes": 138641,
+    "cssGzipBytes": 15235,
+    "totalGzipBytes": 153876,
+    "files": [
+      {
+        "path": "assets/index-B2Xp5dcH.js",
+        "gzipBytes": 138641
+      },
+      {
+        "path": "assets/index-UgwzFW7X.css",
+        "gzipBytes": 15235
+      }
+    ],
+    "comparator": {
+      "date": "2026-12-20T03:38:30.268Z",
+      "totalGzipBytes": 153876
+    },
+    "growthBytes": 0
+  },
+  "inputMethods": [
+    {
+      "id": "ime-ja-kanji",
+      "name": "Japanese kana-to-kanji conversion mid-line",
+      "manual": {
+        "tester": null,
+        "tool": null,
+        "date": null,
+        "status": "Not tested"
+      },
+      "verdict": "Pass",
+      "cause": null,
+      "reason": null,
+      "checks": [
+        {
+          "name": "in-progress text",
+          "pass": true,
+          "detail": "Each of 4 composition steps shown once, in place"
+        },
+        {
+          "name": "committed text",
+          "pass": true,
+          "detail": "Text exactly as expected"
+        },
+        {
+          "name": "caret",
+          "pass": true,
+          "detail": "Caret after the committed text, at 32"
+        },
+        {
+          "name": "composition ended",
+          "pass": true,
+          "detail": "compositionend fired"
+        },
+        {
+          "name": "no save during composition",
+          "pass": true,
+          "detail": "No write to the notes store while composing"
+        }
+      ]
+    },
+    {
+      "id": "ime-zh-pinyin",
+      "name": "Chinese pinyin candidate selection",
+      "manual": {
+        "tester": null,
+        "tool": null,
+        "date": null,
+        "status": "Not tested"
+      },
+      "verdict": "Pass",
+      "cause": null,
+      "reason": null,
+      "checks": [
+        {
+          "name": "in-progress text",
+          "pass": true,
+          "detail": "Each of 6 composition steps shown once, in place"
+        },
+        {
+          "name": "committed text",
+          "pass": true,
+          "detail": "Text exactly as expected"
+        },
+        {
+          "name": "caret",
+          "pass": true,
+          "detail": "Caret after the committed text, at 32"
+        },
+        {
+          "name": "composition ended",
+          "pass": true,
+          "detail": "compositionend fired"
+        },
+        {
+          "name": "no save during composition",
+          "pass": true,
+          "detail": "No write to the notes store while composing"
+        }
+      ]
+    },
+    {
+      "id": "ime-ko-wrap",
+      "name": "Korean Hangul composition across a line wrap",
+      "manual": {
+        "tester": null,
+        "tool": null,
+        "date": null,
+        "status": "Not tested"
+      },
+      "verdict": "Pass",
+      "cause": null,
+      "reason": null,
+      "checks": [
+        {
+          "name": "in-progress text",
+          "pass": true,
+          "detail": "Each of 3 composition steps shown once, in place"
+        },
+        {
+          "name": "in-progress text",
+          "pass": true,
+          "detail": "Each of 3 composition steps shown once, in place"
+        },
+        {
+          "name": "committed text",
+          "pass": true,
+          "detail": "Text exactly as expected"
+        },
+        {
+          "name": "caret",
+          "pass": true,
+          "detail": "Caret after the committed text, at 110"
+        },
+        {
+          "name": "crossed a line wrap",
+          "pass": true,
+          "detail": "Composition started 1 character before the field's wrap at 109 (measured with a mirror element); the text either side sits on different visual lines"
+        },
+        {
+          "name": "no save during composition",
+          "pass": true,
+          "detail": "No write to the notes store while composing"
+        }
+      ]
+    },
+    {
+      "id": "ime-escape",
+      "name": "Composition interrupted by Escape",
+      "manual": {
+        "tester": null,
+        "tool": null,
+        "date": null,
+        "status": "Not tested"
+      },
+      "verdict": "Fail",
+      "cause": null,
+      "reason": "composition intact after Escape: Escape closed the editor while the composition was open; editor still open: Escape closed the editor while a composition was open; no save during composition: 1 write(s) to the notes store while a composition was open",
+      "checks": [
+        {
+          "name": "in-progress text",
+          "pass": true,
+          "detail": "Each of 3 composition steps shown once, in place"
+        },
+        {
+          "name": "composition intact after Escape",
+          "pass": false,
+          "detail": "Escape closed the editor while the composition was open"
+        },
+        {
+          "name": "editor still open",
+          "pass": false,
+          "detail": "Escape closed the editor while a composition was open"
+        },
+        {
+          "name": "no save during composition",
+          "pass": false,
+          "detail": "1 write(s) to the notes store while a composition was open"
+        }
+      ]
+    },
+    {
+      "id": "ime-click-away",
+      "name": "Composition interrupted by clicking elsewhere",
+      "manual": {
+        "tester": null,
+        "tool": null,
+        "date": null,
+        "status": "Not tested"
+      },
+      "verdict": "Pass",
+      "cause": null,
+      "reason": null,
+      "checks": [
+        {
+          "name": "in-progress text",
+          "pass": true,
+          "detail": "Each of 4 composition steps shown once, in place"
+        },
+        {
+          "name": "text after click",
+          "pass": true,
+          "detail": "Text exactly as expected"
+        },
+        {
+          "name": "composition ended",
+          "pass": true,
+          "detail": "compositionend fired when focus moved"
+        },
+        {
+          "name": "no save during composition",
+          "pass": true,
+          "detail": "No write to the notes store while composing"
+        }
+      ]
+    },
+    {
+      "id": "ime-autosave",
+      "name": "Composition during an autosave",
+      "manual": {
+        "tester": null,
+        "tool": null,
+        "date": null,
+        "status": "Not tested"
+      },
+      "verdict": "Fail",
+      "cause": null,
+      "reason": "no save during composition: 1 write(s) to the notes store while a composition was open",
+      "checks": [
+        {
+          "name": "in-progress text",
+          "pass": true,
+          "detail": "Each of 3 composition steps shown once, in place"
+        },
+        {
+          "name": "composition intact after the autosave delay",
+          "pass": true,
+          "detail": "Editor open, field focused, composition still open and unchanged"
+        },
+        {
+          "name": "caret held during autosave",
+          "pass": true,
+          "detail": "Caret at 34, expected 34"
+        },
+        {
+          "name": "no save during composition",
+          "pass": false,
+          "detail": "1 write(s) to the notes store while a composition was open"
+        },
+        {
+          "name": "committed text",
+          "pass": true,
+          "detail": "Text exactly as expected"
+        }
+      ]
+    },
+    {
+      "id": "ime-save-shortcut",
+      "name": "Composition with a pending Ctrl/Cmd+S",
+      "manual": {
+        "tester": null,
+        "tool": null,
+        "date": null,
+        "status": "Not tested"
+      },
+      "verdict": "Pass",
+      "cause": null,
+      "reason": null,
+      "checks": [
+        {
+          "name": "in-progress text",
+          "pass": true,
+          "detail": "Each of 4 composition steps shown once, in place"
+        },
+        {
+          "name": "composition intact after Ctrl/Cmd+S",
+          "pass": true,
+          "detail": "Editor open, field focused, composition still open and unchanged"
+        },
+        {
+          "name": "no save during composition",
+          "pass": true,
+          "detail": "No write to the notes store while composing"
+        },
+        {
+          "name": "committed text",
+          "pass": true,
+          "detail": "Text exactly as expected"
+        },
+        {
+          "name": "caret",
+          "pass": true,
+          "detail": "Caret after the committed text, at 32"
+        }
+      ]
+    }
+  ],
+  "accessibility": [
+    {
+      "id": "a11y-names",
+      "requirement": "Accessible names on every editor control",
+      "method": "Playwright",
+      "status": "Pass",
+      "cause": "failure",
+      "detail": "5 controls, each named: button \"Done\", textarea \"Note title\", textarea \"Note body\", button \"Previous note: An earlie\", button \"Next note: A later note\"",
+      "manual": null
+    },
+    {
+      "id": "a11y-focus",
+      "requirement": "Visible focus on every editor control",
+      "method": "Playwright",
+      "status": "Pass",
+      "cause": "failure",
+      "detail": "5 controls showed a focus change (text fields may rely on the caret)",
+      "manual": null
+    },
+    {
+      "id": "a11y-keyboard",
+      "requirement": "Keyboard-only operation of every editor control",
+      "method": "Playwright",
+      "status": "Pass",
+      "cause": "failure",
+      "detail": "Tab reached all 5 controls; Note title: took typing; Note body: took typing; Enter on Done closed the editor",
+      "manual": null
+    },
+    {
+      "id": "a11y-contrast-light",
+      "requirement": "4.5:1 text contrast, light theme",
+      "method": "Playwright",
+      "status": "Pass",
+      "cause": "failure",
+      "detail": "24 text runs checked across the read and write states; placeholder text is not checked",
+      "manual": null
+    },
+    {
+      "id": "a11y-contrast-dark",
+      "requirement": "4.5:1 text contrast, dark theme",
+      "method": "Playwright",
+      "status": "Pass",
+      "cause": "failure",
+      "detail": "24 text runs checked across the read and write states; placeholder text is not checked",
+      "manual": null
+    },
+    {
+      "id": "a11y-reflow",
+      "requirement": "Reflow without horizontal scroll at 320 px",
+      "method": "Playwright",
+      "status": "Pass",
+      "cause": "failure",
+      "detail": "Page 320 px wide in a 320 px viewport",
+      "manual": null
+    },
+    {
+      "id": "a11y-motion",
+      "requirement": "prefers-reduced-motion respected",
+      "method": "Playwright",
+      "status": "Pass",
+      "cause": "failure",
+      "detail": "Open, type and close with reduce: no moving animation or transition, no smooth scrolling",
+      "manual": null
+    },
+    {
+      "id": "a11y-sr-save",
+      "requirement": "Save state announced through a live region",
+      "method": "Manual",
+      "status": "Not tested",
+      "cause": null,
+      "detail": "Needs a screen-reader pass. The save line is a role=status element in the editor.",
+      "manual": {
+        "tester": null,
+        "tool": null,
+        "date": null,
+        "status": "Not tested"
+      }
+    },
+    {
+      "id": "a11y-sr-links",
+      "requirement": "Link counts announced through a live region",
+      "method": "Manual",
+      "status": "Not measured",
+      "cause": "absent-subject",
+      "detail": "No link counts exist yet (Editor 05)",
+      "manual": {
+        "tester": null,
+        "tool": null,
+        "date": null,
+        "status": "Not tested"
+      }
+    }
+  ],
+  "checklist": [
+    {
+      "capability": "Live Preview",
+      "status": "Not built",
+      "milestone": "Editor 06"
+    },
+    {
+      "capability": "Wikilinks",
+      "status": "Not built",
+      "milestone": "Editor 04"
+    },
+    {
+      "capability": "Backlinks",
+      "status": "Not built",
+      "milestone": "Editor 05"
+    },
+    {
+      "capability": "Outline",
+      "status": "Not built",
+      "milestone": "Editor 07"
+    },
+    {
+      "capability": "Command palette and keyboard",
+      "status": "Not built",
+      "milestone": "Editor 08"
+    },
+    {
+      "capability": "Templates and daily notes",
+      "status": "Not built",
+      "milestone": "Editor 09"
+    }
+  ],
+  "limitations": [
+    "IME scenarios are scripted with Chrome DevTools Protocol composition events (Input.imeSetComposition / Input.insertText). They exercise the composition event path, not a native input method; each also needs the manual pass in its column.",
+    "The Escape scenario presses Escape through Playwright during composition; a native IME consumes that Escape and marks it isComposing, which a scripted key cannot reproduce exactly.",
+    "One browser family (Chromium-based), headless, on one machine. Safari and Firefox are not measured.",
+    "The corpus is synthetic and seeded. Real libraries have different shapes; P1 types lowercase ASCII prose only.",
+    "P1 is measured over the whole corpus, as the budget defines, but by default with 1 run per position, not 30: today's app re-renders every rail item on each keystroke, so 30 full-library runs take hours on a laptop. P1 is therefore Not measured unless a run uses --p1-full-runs 30. P1-small, the same scenario over a 200-note library, is shown beside it as a diagnostic and is never a P1 verdict.",
+    "P3a serves the corpus from memory through the app's own localStorage.getItem, because 5,000 notes are far past the localStorage quota; the hand-over time is measured and subtracted.",
+    "Text contrast is measured on rendered text runs; placeholder text and non-text UI contrast are not checked.",
+    "Not the reference machine: numbers here describe this machine only and are not evidence for the reference-machine budgets.",
+    "Smoke tier: small corpus and small samples on a shared runner; it only checks for regressions against the CI baseline."
+  ],
+  "reproduce": {
+    "command": "npm run bench:editor:smoke -- --seed 20260301 --notes 200 --key-delay 20 --browser chromium"
+  },
+  "gate": {
+    "verdict": "Not measured",
+    "exitCode": 0,
+    "failedIds": [],
+    "harnessFailureIds": [],
+    "notMeasuredIds": [
+      "P1",
+      "P2",
+      "P3a",
+      "P3b",
+      "P4",
+      "P5",
+      "P6",
+      "P7"
+    ],
+    "summary": "Gate: Not measured · exit 0 · Not measured: P1 P2 P3a P3b P4 P5 P6 P7"
+  }
+}
