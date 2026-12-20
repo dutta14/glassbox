@@ -9,14 +9,13 @@ import type {
 } from "../types";
 
 /**
- * The reasoning disclosure leads the assistant message, above the answer.
+ * The assistant message follows the mockup's reading order: the heading line,
+ * then the passage, then "Why these appeared", then Search again and Help.
  *
- * This is a deliberate layout choice and nothing else asserts it. When the
- * reasoning was moved from the bottom of the message to the top, the entire
- * suite stayed green, which means the order was never covered. Ordering is
- * also not purely cosmetic: DOM order is the screen reader reading order, so
- * a silent revert changes what a screen reader announces first after an
- * answer is appended to the log.
+ * DOM order is the screen reader reading order, so a silent reorder changes
+ * what is announced first after an answer is appended to the log. The
+ * passage comes first because it is what was asked for; the explanation of
+ * why it appeared is there for whoever wants it.
  */
 
 const iso = "2026-01-01T00:00:00.000Z";
@@ -77,23 +76,33 @@ const renderMessage = () => {
 };
 
 describe("assistant message layout order", () => {
-  it("renders the reasoning disclosure before the quoted answer in the DOM", () => {
+  it("renders the Matching passages heading before the quoted passage", () => {
     renderMessage();
 
-    const summary = screen.getByRole("button", { expanded: false });
+    const heading = screen.getByText("Matching passages");
     const quote = screen.getByRole("blockquote");
 
-    const position = summary.compareDocumentPosition(quote);
+    const position = heading.compareDocumentPosition(quote);
     expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('renders the "Open note" action after the quoted answer', () => {
+  it("renders Why these appeared after the quoted passage", () => {
     renderMessage();
 
     const quote = screen.getByRole("blockquote");
-    const openNote = screen.getByRole("button", { name: "Open note" });
+    const summary = screen.getByRole("button", { name: "Why these appeared" });
 
-    const position = quote.compareDocumentPosition(openNote);
+    const position = quote.compareDocumentPosition(summary);
+    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('renders the "Open source" action after the quoted passage', () => {
+    renderMessage();
+
+    const quote = screen.getByRole("blockquote");
+    const open = screen.getByRole("button", { name: "Open source" });
+
+    const position = quote.compareDocumentPosition(open);
     expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

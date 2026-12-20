@@ -1,19 +1,65 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { COPY } from "../engine/copy";
 import { useScrollFades } from "../hooks/useScrollFades";
 import "../styles/ChatInput.css";
 
+export interface ChatInputHandle {
+  /** Puts text in the box, focused, with the caret at the end. */
+  restore: (text: string) => void;
+  focus: () => void;
+}
+
 interface ChatInputProps {
   disabled: boolean;
   onSubmit: (text: string) => void;
+  ref?: Ref<ChatInputHandle>;
+  /** The scope bar, drawn above the box so it stays with it. */
+  children?: ReactNode;
 }
 
 const MAX_CHARS = 2000;
 const COUNTER_WARNING = 1800;
 
-export const ChatInput = ({ disabled, onSubmit }: ChatInputProps) => {
+export const ChatInput = ({
+  disabled,
+  onSubmit,
+  ref,
+  children,
+}: ChatInputProps) => {
   const [value, setValue] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const caretToEnd = useRef(false);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      restore: (text: string) => {
+        caretToEnd.current = true;
+        setValue(text.slice(0, MAX_CHARS));
+        textareaRef.current?.focus();
+      },
+      focus: () => textareaRef.current?.focus(),
+    }),
+    [],
+  );
+
+  /* After a restore, the caret goes to the end once the new text is in the
+     box, so the reader can keep typing where the question left off. */
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el || !caretToEnd.current) return;
+    caretToEnd.current = false;
+    el.focus();
+    el.setSelectionRange(value.length, value.length);
+  }, [value]);
 
   useScrollFades(textareaRef, [value]);
 
@@ -72,6 +118,7 @@ export const ChatInput = ({ disabled, onSubmit }: ChatInputProps) => {
       }}
       aria-label="Ask your notes"
     >
+      {children}
       <label className="sr-only" htmlFor="composer-input">
         Ask a question
       </label>
@@ -94,6 +141,7 @@ export const ChatInput = ({ disabled, onSubmit }: ChatInputProps) => {
           {value.length} / {MAX_CHARS}
         </div>
       )}
+      <p className="composer__footer">{COPY.engineFooter}</p>
     </form>
   );
 };

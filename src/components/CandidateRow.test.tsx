@@ -2,17 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CandidateRow } from "./CandidateRow";
-import type { ScoredChunk } from "../types";
+import type { CandidateDecision, ScoredChunk } from "../types";
 
 /**
- * AC 11 / AC 12 — Candidate row formatting.
- *
- * AC 11: reasoning panel shows confidence to 2dp.
- * AC 12: each candidate row shows rank, score (2dp), source note title,
- *        first 140 chars.
- *
- * These are all rendered by CandidateRow.tsx. A regression to `.toFixed(1)`
- * or a locale-comma bug must fail this suite.
+ * Each row in "Why these appeared" says how a candidate matched in words:
+ * rank, title, a qualitative term-match label or the reasons it was set
+ * aside, and how many of the question's words it shares. It never shows a
+ * score, a percentage or a bar, because those read as a probability that the
+ * passage is right.
  */
 
 const mkCandidate = (over: Partial<ScoredChunk> = {}): ScoredChunk => ({
@@ -21,125 +18,117 @@ const mkCandidate = (over: Partial<ScoredChunk> = {}): ScoredChunk => ({
   position: 0,
   text: "shared_buffers should be 25% of RAM.",
   score: 0.4235,
-  matchedTerms: ["postgres"],
-  coverage: 0.75,
+  matchedTerms: ["postgr", "tune"],
+  coverage: 0.67,
   ...over,
 });
 
-describe("CandidateRow — AC 11/12 rank, score, title, snippet formatting", () => {
-  it("renders the score to exactly two decimal places, not one and not three", () => {
-    const c = mkCandidate({ score: 0.4235 });
-    render(
-      <ol>
-        <CandidateRow candidate={c} rank={1} topScore={0.5} onOpen={vi.fn()} />
-      </ol>,
-    );
+const mkDecision = (
+  chunk: ScoredChunk = mkCandidate(),
+  over: Partial<CandidateDecision> = {},
+): CandidateDecision => ({
+  chunk,
+  rank: 1,
+  scorePass: true,
+  coveragePass: true,
+  eligible: true,
+  rejections: [],
+  ...over,
+});
 
-    // Score cell: exactly "0.42". Neither "0.4" nor "0.424".
-    const scores = screen.getAllByText("0.42");
-    expect(scores.length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByText("0.4")).toBeNull();
-    expect(screen.queryByText("0.424")).toBeNull();
+const renderRow = (decision: CandidateDecision, onOpen = vi.fn()) =>
+  render(
+    <ol>
+      <CandidateRow decision={decision} totalTerms={3} onOpen={onOpen} />
+    </ol>,
+  );
+
+describe("CandidateRow", () => {
+  it("labels an eligible strong candidate as a strong term match", () => {
+    renderRow(mkDecision());
+    expect(screen.getByText("Strong term match")).toBeInTheDocument();
   });
 
-  it('renders a score of exactly 0.5 as "0.50" so the trailing zero is preserved', () => {
-    // Guards against `String(score)` or `score.toFixed(1)` regressions that
-    // would drop trailing zeros. toFixed(2) keeps them.
-    const c = mkCandidate({ score: 0.5 });
-    render(
-      <ol>
-        <CandidateRow candidate={c} rank={1} topScore={0.5} onOpen={vi.fn()} />
-      </ol>,
-    );
-    expect(screen.getAllByText("0.50").length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByText("0.5")).toBeNull();
+  it("labels an eligible mid-strength candidate as a partial term match", () => {
+    renderRow(mkDecision(mkCandidate({ score: 0.3, coverage: 0.5 })));
+    expect(screen.getByText("Partial term match")).toBeInTheDocument();
   });
 
-  it("renders the score as an ASCII dot decimal, not a locale comma", () => {
-    // A regression that used toLocaleString() would render "0,42" in a
-    // comma-locale environment. Explicit guard.
-    const c = mkCandidate({ score: 0.4235 });
-    render(
-      <ol>
-        <CandidateRow candidate={c} rank={1} topScore={0.5} onOpen={vi.fn()} />
-      </ol>,
+  it("names the reason a candidate was set aside", () => {
+    renderRow(
+      mkDecision(mkCandidate({ coverage: 0.33, matchedTerms: ["postgr"] }), {
+        eligible: false,
+        coveragePass: false,
+        rejections: ["coverage-below-threshold"],
+      }),
     );
-    expect(screen.queryByText("0,42")).toBeNull();
+    expect(
+      screen.getByText("Set aside: Too few of your words"),
+    ).toBeInTheDocument();
   });
 
-  it("renders the rank with a leading hash sign matching the given rank number", () => {
-    const c = mkCandidate();
-    render(
-      <ol>
-        <CandidateRow candidate={c} rank={3} topScore={0.5} onOpen={vi.fn()} />
-      </ol>,
+  it("names a weak match when the score fails the gate", () => {
+    renderRow(
+      mkDecision(mkCandidate({ score: 0.1 }), {
+        eligible: false,
+        scorePass: false,
+        rejections: ["score-below-threshold"],
+      }),
     );
+    expect(screen.getByText("Set aside: Weak term match")).toBeInTheDocument();
+  });
+
+  it("says how many of the question's words the passage shares", () => {
+    renderRow(mkDecision());
+    expect(screen.getByText("Shares 2 of 3 words")).toBeInTheDocument();
+  });
+
+  it("shows no score, percentage, bar or confidence wording", () => {
+    const { container } = renderRow(mkDecision());
+    const text = container.textContent ?? "";
+    expect(text).not.toMatch(/0\.42|\d+%\s*match|confidence/i);
+    expect(container.querySelector(".candidate__bar")).toBeNull();
+    expect(screen.getByRole("button")).not.toHaveAccessibleName(
+      /score|confidence|\d+%\s*match/i,
+    );
+  });
+
+  it("renders the rank and the source note title", () => {
+    renderRow(mkDecision(mkCandidate(), { rank: 3 }));
     expect(screen.getByText("#3")).toBeInTheDocument();
-  });
-
-  it("renders the source note title when the candidate has a title", () => {
-    const c = mkCandidate({ noteTitle: "Postgres tuning" });
-    render(
-      <ol>
-        <CandidateRow candidate={c} rank={1} topScore={0.5} onOpen={vi.fn()} />
-      </ol>,
-    );
     expect(screen.getByText("Postgres tuning")).toBeInTheDocument();
   });
 
-  it('renders "Untitled note" as the source title when the candidate has an empty title', () => {
-    const c = mkCandidate({ noteTitle: "   " });
-    render(
-      <ol>
-        <CandidateRow candidate={c} rank={1} topScore={0.5} onOpen={vi.fn()} />
-      </ol>,
-    );
+  it('renders "Untitled note" when the candidate has an empty title', () => {
+    renderRow(mkDecision(mkCandidate({ noteTitle: "   " })));
     expect(screen.getByText("Untitled note")).toBeInTheDocument();
   });
 
-  it("truncates the snippet to at most 140 characters including the terminating ellipsis when the passage exceeds 140 chars", () => {
-    const longText = "a".repeat(500);
-    const c = mkCandidate({ text: longText });
-    const { container } = render(
-      <ol>
-        <CandidateRow candidate={c} rank={1} topScore={0.5} onOpen={vi.fn()} />
-      </ol>,
+  it("truncates the snippet to at most 140 characters with an ellipsis", () => {
+    const { container } = renderRow(
+      mkDecision(mkCandidate({ text: "a".repeat(500) })),
     );
-    const snippet = container.querySelector(".candidate__snippet");
-    expect(snippet).not.toBeNull();
-    const text = snippet!.textContent ?? "";
-    // Total rendered length must not exceed 140.
+    const text =
+      container.querySelector(".candidate__snippet")?.textContent ?? "";
     expect(text.length).toBeLessThanOrEqual(140);
-    // And the text should end with an ellipsis, proving truncation actually
-    // happened rather than the full string being under the limit.
     expect(text.endsWith("…")).toBe(true);
   });
 
-  it("renders the full snippet text without an ellipsis when the passage is at or under 140 characters", () => {
-    const short = "shared_buffers should be about 25% of RAM.";
-    const c = mkCandidate({ text: short });
-    const { container } = render(
-      <ol>
-        <CandidateRow candidate={c} rank={1} topScore={0.5} onOpen={vi.fn()} />
-      </ol>,
+  it("names the button by its visible text, so the label matches what is shown", () => {
+    renderRow(mkDecision(mkCandidate(), { rank: 2 }));
+    const button = screen.getByRole("button");
+    expect(button).not.toHaveAttribute("aria-label");
+    expect(button).toHaveAccessibleName(
+      /^#2\s*Postgres tuning\s*Strong term match\s*Shares 2 of 3 words/,
     );
-    const snippet = container.querySelector(".candidate__snippet");
-    expect(snippet).not.toBeNull();
-    expect(snippet!.textContent).toBe(short);
-    expect(snippet!.textContent!.endsWith("…")).toBe(false);
   });
 
-  it("calls onOpen exactly once with no arguments when the candidate row button is clicked", async () => {
-    const c = mkCandidate();
+  it("calls onOpen once when the row is clicked", async () => {
     const onOpen = vi.fn();
-    render(
-      <ol>
-        <CandidateRow candidate={c} rank={1} topScore={0.5} onOpen={onOpen} />
-      </ol>,
-    );
-    const user = userEvent.setup();
-    // The row button has an accessible name that includes the note title.
-    await user.click(screen.getByRole("button", { name: /Postgres tuning/ }));
+    renderRow(mkDecision(), onOpen);
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: /Postgres tuning/ }));
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 });

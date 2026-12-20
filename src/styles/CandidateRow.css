@@ -45,68 +45,9 @@
   flex: 0 0 auto;
 }
 
-.candidate__score {
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--fw-semibold);
-  min-width: 3ch;
-  flex: 0 0 auto;
-}
-
-.candidate[data-tier="high"] .candidate__score {
-  color: var(--color-positive);
-}
-
-.candidate[data-tier="medium"] .candidate__score {
-  color: var(--color-warning);
-}
-
-.candidate[data-tier="low"] .candidate__score {
-  color: var(--color-negative);
-}
-
-.candidate__tier-text {
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-  color: var(--color-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  min-width: 3ch;
-  flex: 0 0 auto;
-}
-
-.candidate__bar {
-  display: inline-block;
-  width: 64px;
-  height: 4px;
-  background: var(--color-surface-hover);
-  border-radius: 2px;
-  overflow: hidden;
-  flex: 0 0 auto;
-}
-
-.candidate__bar-fill {
-  display: block;
-  height: 100%;
-  border-radius: 2px;
-}
-
-.candidate[data-tier="high"] .candidate__bar-fill {
-  background: var(--color-positive);
-}
-
-.candidate[data-tier="medium"] .candidate__bar-fill {
-  background: var(--color-warning);
-}
-
-.candidate[data-tier="low"] .candidate__bar-fill {
-  background: var(--color-negative);
-}
-
 .candidate__source {
   color: var(--accent);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -115,12 +56,28 @@
   color: var(--accent-hover);
 }
 
-.candidate__coverage {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
+.candidate__verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--fs-xs);
   color: var(--color-text-secondary);
-  text-align: right;
-  flex: 0 0 auto;
+}
+
+.candidate__label {
+  font-weight: var(--fw-medium);
+  color: var(--color-text);
+}
+
+/* A set-aside candidate is still inspectable, but must not read as a match. */
+.candidate[data-eligible="false"] .candidate__label {
+  font-weight: var(--fw-normal);
+  color: var(--color-text-muted);
+}
+
+.candidate__sep {
+  color: var(--color-text-muted);
 }
 
 .candidate__snippet {

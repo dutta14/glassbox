@@ -11,15 +11,11 @@ import type {
 
 /**
  * Gap #1 — deleted-cited-note path (edge case in the PM spec):
- * "Deleting a cited note: past messages keep their quoted text.
- *  'Jump to note' becomes disabled with tooltip 'This note was deleted.'"
+ * "Deleting a cited note: past messages keep their quoted text."
  *
- * Behaviour is implemented in three places:
- *   - ChatMessage.tsx computes `noteExists` via notes.some(...)
- *   - QuotedSource renders the title as a disabled <span> when noteExists=false
- *   - The bottom "Open note" button is disabled when noteExists=false
- *
- * None of that is covered by the existing suite. These tests protect it.
+ * Behaviour is implemented in two places:
+ *   - ChatMessage.tsx checks whether the cited note still exists
+ *   - CandidateCard disables its "Open source" button when it does not
  */
 
 const iso = "2026-01-01T00:00:00.000Z";
@@ -98,7 +94,7 @@ describe("ChatMessage — deleted cited note behaviour", () => {
     );
   });
 
-  it("renders the source title as non-interactive text (no button) inside the quote footer when the cited note has been deleted", () => {
+  it("keeps the source title as plain text, never a control, when the cited note has been deleted", () => {
     const source = mkChunk("note-gone", "Sourdough loaf", "passage text");
     const message = mkAssistantMessage("m1", mkAnswer(source));
     const { container } = render(
@@ -112,20 +108,13 @@ describe("ChatMessage — deleted cited note behaviour", () => {
       </ul>,
     );
 
-    const quote = container.querySelector("blockquote");
-    expect(quote).not.toBeNull();
-    // Inside the quote footer there is NO button element at all — the deleted
-    // note path renders the title as a <span aria-disabled="true">.
-    expect(quote!.querySelector("button")).toBeNull();
-    // The title text is still shown inside the quote.
-    expect(quote!.textContent).toContain("Sourdough loaf");
-    // And the aria-disabled marker is present, proving the "deleted" branch.
-    const disabled = quote!.querySelector('[aria-disabled="true"]');
-    expect(disabled).not.toBeNull();
-    expect(disabled!.textContent).toBe("Sourdough loaf");
+    const card = container.querySelector(".cand-card");
+    expect(card).not.toBeNull();
+    expect(card!.textContent).toContain("Sourdough loaf");
+    expect(screen.queryByRole("button", { name: /Sourdough loaf/ })).toBeNull();
   });
 
-  it('disables the bottom "Open note" button when the cited note has been deleted', () => {
+  it('disables the bottom "Open source" button when the cited note has been deleted', () => {
     const source = mkChunk("note-gone", "Sourdough loaf", "passage text");
     const message = mkAssistantMessage("m1", mkAnswer(source));
     render(
@@ -139,11 +128,11 @@ describe("ChatMessage — deleted cited note behaviour", () => {
       </ul>,
     );
 
-    const openBtn = screen.getByRole("button", { name: "Open note" });
+    const openBtn = screen.getByRole("button", { name: "Open source" });
     expect(openBtn).toBeDisabled();
   });
 
-  it('does not invoke onJumpToNote when the disabled "Open note" button is clicked on a message citing a deleted note', async () => {
+  it('does not invoke onJumpToNote when the disabled "Open source" button is clicked on a message citing a deleted note', async () => {
     const source = mkChunk("note-gone", "Sourdough loaf", "passage text");
     const message = mkAssistantMessage("m1", mkAnswer(source));
     const onJump = vi.fn();
@@ -159,13 +148,13 @@ describe("ChatMessage — deleted cited note behaviour", () => {
     );
 
     const user = userEvent.setup();
-    const openBtn = screen.getByRole("button", { name: "Open note" });
+    const openBtn = screen.getByRole("button", { name: "Open source" });
     await user.click(openBtn);
 
     expect(onJump).not.toHaveBeenCalled();
   });
 
-  it("renders the source title as an interactive button and calls onJumpToNote with the source noteId when the cited note still exists", async () => {
+  it("enables Open source and calls onJumpToNote with the source noteId when the cited note still exists", async () => {
     const source = mkChunk("note-here", "Sourdough loaf", "passage text");
     const message = mkAssistantMessage("m1", mkAnswer(source));
     const onJump = vi.fn();
@@ -181,7 +170,7 @@ describe("ChatMessage — deleted cited note behaviour", () => {
     );
 
     const user = userEvent.setup();
-    const openBtn = screen.getByRole("button", { name: "Open note" });
+    const openBtn = screen.getByRole("button", { name: "Open source" });
     expect(openBtn).not.toBeDisabled();
     await user.click(openBtn);
 

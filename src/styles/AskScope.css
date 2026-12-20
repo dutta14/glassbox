@@ -1,0 +1,126 @@
+.ask-scope {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  min-width: 0;
+}
+
+.ask-scope__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ask-scope__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-height: 2rem;
+  padding-left: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  color: var(--color-text);
+}
+
+.ask-scope__chip-text {
+  overflow-wrap: anywhere;
+}
+
+/* The visible mark is small; the hit area is not. */
+.ask-scope__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin-block: calc(-1 * var(--space-2));
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-md);
+  cursor: pointer;
+}
+
+.ask-scope__remove:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+.ask-scope__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: 0 var(--space-2);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font: var(--fw-medium) var(--fs-xs) var(--font-sans);
+  cursor: pointer;
+}
+
+.ask-scope__toggle:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+.ask-scope__remove:focus-visible,
+.ask-scope__toggle:focus-visible,
+.ask-scope__field input:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.ask-scope__chevron {
+  width: 0;
+  height: 0;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid currentColor;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.ask-scope__toggle[aria-expanded="true"] .ask-scope__chevron {
+  transform: rotate(90deg);
+}
+
+.ask-scope__dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.ask-scope__dates[hidden] {
+  display: none;
+}
+
+.ask-scope__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--color-text-secondary);
+}
+
+.ask-scope__field input {
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius);
+  color: var(--color-text);
+  font: var(--fs-sm) var(--font-sans);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-scope__chevron {
+    transition: none;
+  }
+}

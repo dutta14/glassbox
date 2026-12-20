@@ -58,6 +58,7 @@ describe("ReasoningDisclosure inert behaviour (B8)", () => {
       <ReasoningDisclosure
         answer={mkAnswer()}
         userQuery="postgres tuning"
+        notes={[]}
         onOpenCandidate={vi.fn()}
       />,
     );
@@ -71,6 +72,7 @@ describe("ReasoningDisclosure inert behaviour (B8)", () => {
       <ReasoningDisclosure
         answer={mkAnswer()}
         userQuery="postgres tuning"
+        notes={[]}
         onOpenCandidate={vi.fn()}
         defaultExpanded
       />,
@@ -86,6 +88,7 @@ describe("ReasoningDisclosure inert behaviour (B8)", () => {
       <ReasoningDisclosure
         answer={mkAnswer()}
         userQuery="postgres tuning"
+        notes={[]}
         onOpenCandidate={vi.fn()}
       />,
     );

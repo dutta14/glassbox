@@ -1,14 +1,14 @@
-/* Leads the assistant message, so the flex gap on .msg is the only
-   separation it needs. A margin here would indent it from the message top. */
+/* Follows the passages, as in the mockup, so the flex gap on .msg is the
+   only separation it needs. */
 .reason {
-  margin-bottom: var(--space-1);
+  min-width: 0;
 }
 
 .reason__summary {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 28px;
+  min-height: 2.75rem;
   padding: var(--space-1) var(--space-2);
   background: transparent;
   border: 0;
@@ -43,49 +43,9 @@
   transform: rotate(90deg);
 }
 
-.reason__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: 0 0 auto;
-}
-
-.reason__dot[data-tier="high"] {
-  background: var(--color-positive);
-}
-
-.reason__dot[data-tier="medium"] {
-  background: var(--color-warning);
-}
-
-.reason__dot[data-tier="low"] {
-  background: var(--color-negative);
-}
-
-.reason__dot--ring {
-  background: transparent;
-  border: 1.5px solid var(--color-text-secondary);
-}
-
 .reason__label {
   font-weight: var(--fw-semibold);
   color: var(--color-text);
-}
-
-.reason__sep {
-  color: var(--color-text-secondary);
-}
-
-.reason__source,
-.reason__meta-text {
-  color: var(--color-text-secondary);
-}
-
-.reason__source {
-  max-width: 32ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .reason__panel-wrap {
@@ -122,7 +82,7 @@
 
 .reason__meta {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--space-2) var(--space-4);
   margin: 0;
 }
@@ -143,17 +103,6 @@
   margin: 0;
   font-size: var(--fs-xs);
   color: var(--color-text);
-}
-
-.reason__pill {
-  display: inline-block;
-  padding: 2px var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-xs);
-  color: var(--color-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .reason__terms {
@@ -181,14 +130,25 @@
   font-size: var(--fs-xs);
 }
 
-.reason__ranked-title,
-.reason__why-title {
+.reason__section-title {
   margin: 0 0 var(--space-2) 0;
   font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--color-text-secondary);
   font-weight: var(--fw-medium);
+}
+
+.reason__list {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--fs-xs);
+  line-height: var(--leading-normal);
+  color: var(--color-text);
+}
+
+.reason__list li + li {
+  margin-top: var(--space-1);
 }
 
 .reason__ranked-list {
@@ -198,13 +158,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-}
-
-.reason__why-text {
-  margin: 0;
-  font-size: var(--fs-xs);
-  color: var(--color-text);
-  line-height: var(--leading-normal);
 }
 
 @media (prefers-reduced-motion: reduce) {

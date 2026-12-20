@@ -1,14 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  classify,
-  route,
-  createIndex,
-  tierFor,
-  passesGate,
-  parseRecentWindow,
-  GATE,
-  TIERS,
-} from "./router";
+import { route, createIndex, tierFor, passesGate, GATE, TIERS } from "./router";
 import { COPY } from "./copy";
 import type { Note } from "../types";
 
@@ -19,111 +10,6 @@ const makeNote = (overrides: Partial<Note> = {}): Note => ({
   tags: overrides.tags ?? [],
   createdAt: overrides.createdAt ?? "2024-01-01T00:00:00.000Z",
   updatedAt: overrides.updatedAt ?? "2024-01-01T00:00:00.000Z",
-});
-
-describe("classify", () => {
-  it("classifies greetings", () => {
-    expect(classify("hi")).toBe("greeting");
-    expect(classify("Hello!")).toBe("greeting");
-    expect(classify("good morning")).toBe("greeting");
-    expect(classify("hey")).toBe("greeting");
-  });
-
-  it("classifies help requests", () => {
-    expect(classify("help")).toBe("help");
-    expect(classify("what can you do")).toBe("help");
-    expect(classify("how do I use this")).toBe("help");
-  });
-
-  it("classifies count queries", () => {
-    expect(classify("how many notes do I have")).toBe("count");
-    expect(classify("count of notes")).toBe("count");
-    expect(classify("number of entries")).toBe("count");
-  });
-
-  it("classifies tag queries", () => {
-    expect(classify("show me #work notes")).toBe("tag");
-    expect(classify("#ideas")).toBe("tag");
-  });
-
-  it("classifies short recent queries", () => {
-    expect(classify("notes today")).toBe("recent");
-    expect(classify("what did I write yesterday")).toBe("recent");
-    expect(classify("this week")).toBe("recent");
-  });
-
-  it("routes a long query with a recent word to search, not recent", () => {
-    expect(
-      classify(
-        "what did I write recently about postgres indexing performance databases tuning",
-      ),
-    ).toBe("search");
-  });
-
-  it("classifies content queries as search", () => {
-    expect(classify("postgres indexing")).toBe("search");
-    expect(classify("why is my bread flat")).toBe("search");
-  });
-
-  it("classifies empty and all-stopword queries as unknown", () => {
-    expect(classify("")).toBe("unknown");
-    expect(classify("   ")).toBe("unknown");
-    expect(classify("the and or of")).toBe("unknown");
-  });
-});
-
-describe("parseRecentWindow", () => {
-  const now = new Date("2024-06-15T12:00:00.000Z");
-
-  it('recognises "today" as the start of the current day', () => {
-    const w = parseRecentWindow("anything today", now);
-    expect(w).not.toBeNull();
-    expect(w!.label).toBe("today");
-    expect(w!.since.getHours()).toBe(0);
-    expect(w!.since.getMinutes()).toBe(0);
-  });
-
-  it('recognises "yesterday" as one day before start of today', () => {
-    const w = parseRecentWindow("written yesterday", now);
-    expect(w!.label).toBe("yesterday");
-    const today = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-    ).getTime();
-    expect(today - w!.since.getTime()).toBe(86_400_000);
-  });
-
-  it('recognises "this week"', () => {
-    const w = parseRecentWindow("written this week", now);
-    expect(w!.label).toBe("this week");
-  });
-
-  it('recognises "last week"', () => {
-    const w = parseRecentWindow("written last week", now);
-    expect(w!.label).toBe("last week");
-  });
-
-  it('recognises "this month"', () => {
-    const w = parseRecentWindow("written this month", now);
-    expect(w!.label).toBe("this month");
-  });
-
-  it('recognises "recently" and "lately"', () => {
-    expect(parseRecentWindow("written recently", now)!.label).toBe("recently");
-    expect(parseRecentWindow("written lately", now)!.label).toBe("recently");
-  });
-
-  it("returns null for queries with no time expression", () => {
-    expect(parseRecentWindow("postgres indexing", now)).toBeNull();
-    expect(parseRecentWindow("", now)).toBeNull();
-  });
-
-  it('checks "last week" before "this week" so both patterns pick the right label', () => {
-    // The regex for "this week" would also match inside "last week" if evaluated first.
-    // This asserts the order guarantee.
-    expect(parseRecentWindow("last week", now)!.label).toBe("last week");
-  });
 });
 
 describe("tierFor and passesGate", () => {
@@ -259,24 +145,24 @@ describe("route: tag intent", () => {
 });
 
 describe("route: recent intent", () => {
-  const now = new Date("2024-06-15T12:00:00.000Z");
+  const now = { now: new Date("2024-06-15T12:00:00.000Z"), timeZone: "UTC" };
 
-  it("lists notes updated inside the requested window, newest first", () => {
+  it("lists notes created inside the requested window, newest first", () => {
     const notes = [
       makeNote({
         id: "1",
         title: "Old",
-        updatedAt: "2024-01-01T00:00:00.000Z",
+        createdAt: "2024-01-01T00:00:00.000Z",
       }),
       makeNote({
         id: "2",
         title: "Fresh",
-        updatedAt: "2024-06-15T09:00:00.000Z",
+        createdAt: "2024-06-15T09:00:00.000Z",
       }),
       makeNote({
         id: "3",
         title: "Newest",
-        updatedAt: "2024-06-15T11:00:00.000Z",
+        createdAt: "2024-06-15T11:00:00.000Z",
       }),
     ];
     const a = route("notes today", notes, createIndex(notes), now);
@@ -290,7 +176,7 @@ describe("route: recent intent", () => {
 
   it("returns the empty-window copy when no notes fall in the window", () => {
     const notes = [
-      makeNote({ id: "1", updatedAt: "2020-01-01T00:00:00.000Z" }),
+      makeNote({ id: "1", createdAt: "2020-01-01T00:00:00.000Z" }),
     ];
     const a = route("notes today", notes, createIndex(notes), now);
     expect(a.text).toBe(COPY.recentEmpty);
@@ -299,7 +185,7 @@ describe("route: recent intent", () => {
 
   it('uses "Untitled" for notes with a blank title', () => {
     const notes = [
-      makeNote({ id: "1", title: "", updatedAt: "2024-06-15T09:00:00.000Z" }),
+      makeNote({ id: "1", title: "", createdAt: "2024-06-15T09:00:00.000Z" }),
     ];
     const a = route("notes today", notes, createIndex(notes), now);
     expect(a.text).toContain(COPY.untitled);
@@ -317,7 +203,7 @@ describe("route: search intent", () => {
         body: "nothing to do with baking here",
       }),
     ];
-    const a = route("why is my bread flat", notes, createIndex(notes));
+    const a = route("my bread is flat", notes, createIndex(notes));
     // The whole promise of the product: the answer IS the passage.
     expect(a.text).toBe(passage);
     expect(a.sources.length).toBeGreaterThan(0);
@@ -437,6 +323,7 @@ describe("notes excluded from the answerable corpus", () => {
     title: "A note I wrote myself",
     body: "The harbour lights came on one at a time along the seawall.",
     tags: ["harbour"],
+    createdAt: "2024-03-01T10:00:00.000Z",
     updatedAt: "2024-03-01T10:00:00.000Z",
   });
   const notMine = makeNote({
@@ -444,6 +331,7 @@ describe("notes excluded from the answerable corpus", () => {
     title: "A note a machine wrote",
     body: "The harbour lights came on one at a time along the seawall.",
     tags: ["harbour", "ai-generated"],
+    createdAt: "2024-03-02T10:00:00.000Z",
     updatedAt: "2024-03-02T10:00:00.000Z",
   });
 

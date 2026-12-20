@@ -45,10 +45,99 @@ export interface Trace {
   reason: string;
 }
 
+/**
+ * What a question was taken to mean, before anything was ranked. Kept on the
+ * answer so the reader can see exactly what was searched, and so Search again
+ * can hand back the question as it was typed.
+ */
+export type CommandKind = "help" | "greeting" | "count" | "tag" | "none";
+
+/** Which of a note's dates a date question is measured against. */
+export type DateBasis = "created" | "updated";
+
+export interface DateConstraint {
+  basis: DateBasis;
+  timeZone: string;
+  precision: "day";
+  /** ISO of the clock captured for this request. */
+  capturedNow: string;
+  /** ISO instants, half-open [from, to). Null is an open side. */
+  from: string | null;
+  to: string | null;
+  /** "yesterday", "recently", "Mar 1 – Mar 14", "From Mar 1". */
+  label: string;
+  source: "phrase" | "filter";
+}
+
+export interface DateProblem {
+  phrase: string;
+  /** "future": the range starts after the question was asked.
+      "inverted": From is after To. Both leave no day to search. */
+  reason: "unsupported" | "ambiguous" | "future" | "inverted";
+}
+
+export interface StructuredRequest {
+  /** Preserved verbatim. */
+  raw: string;
+  command: CommandKind;
+  /** The question with the date phrase and tag removed. */
+  topic: string;
+  topicTerms: string[];
+  /** Words added by Search this meaning, as shown, before stemming. */
+  contextTerms: string[];
+  tag: string | null;
+  /** Null means no date filter, and notes with unknown dates stay eligible. */
+  date: DateConstraint | null;
+  dateProblem: DateProblem | null;
+}
+
+export type Rejection = "score-below-threshold" | "coverage-below-threshold";
+
+/** One candidate in the pool, judged on its own against the gate. */
+export interface CandidateDecision {
+  chunk: ScoredChunk;
+  /** 1-based rank within the scoped pool. */
+  rank: number;
+  scorePass: boolean;
+  coveragePass: boolean;
+  eligible: boolean;
+  rejections: Rejection[];
+  /**
+   * Content words from this candidate's excerpt that are not already in the
+   * question, highest IDF first. What Search this meaning adds.
+   */
+  meaningTerms?: string[];
+  /**
+   * Who wrote the passage, once AI step 3 records it. Unset today: archive
+   * membership never establishes that the owner wrote something.
+   */
+  authorship?: "owner" | "other" | "unknown";
+}
+
+/**
+ * Decided in the engine, never inferred from the copy. Absent on answers saved
+ * before it existed.
+ */
+export type ResultKind =
+  | "passages"
+  | "clarify-meaning"
+  | "clarify-date"
+  | "no-match"
+  | "list"
+  | "command";
+
 export interface Answer {
   text: string;
   sources: ScoredChunk[];
   trace: Trace;
+  /* Every field below is optional: saved conversations hold answers written
+     before they existed, and those must still render. */
+  kind?: ResultKind;
+  request?: StructuredRequest;
+  decisions?: CandidateDecision[];
+  limitations?: string[];
+  /** The applied date interval, for display. */
+  interval?: string;
 }
 
 export interface ChatMessage {

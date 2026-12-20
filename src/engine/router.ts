@@ -1,108 +1,33 @@
-import type { Answer, IntentName, Note, ScoredChunk } from "../types";
-import { buildIndex, search, type TfIdfIndex } from "./tfidf";
-import { tokenize } from "./tokenize";
+import type {
+  Answer,
+  CandidateDecision,
+  DateProblem,
+  IntentName,
+  Note,
+  ResultKind,
+  ScoredChunk,
+  StructuredRequest,
+} from "../types";
+import { buildIndex, searchTerms, type TfIdfIndex } from "./tfidf";
+import { displayTerms, stem, tokenize } from "./tokenize";
 import { COPY } from "./copy";
+import { systemClock, type Clock } from "./clock";
+import {
+  DATE_BASIS,
+  describeInterval,
+  interpret,
+  type RequestScope,
+} from "./request";
+import { decide, eligibleByNote, excerptOf, GATE, POOL_SIZE } from "./select";
 
-/**
- * Retrieval gate.
- *
- * Cosine similarity alone cannot separate a good answer from a bad one. Measured
- * on a real corpus:
- *
- *   "why is my bread flat"       score 0.306  coverage 0.50  <- correct answer
- *   "quarterly revenue forecast" score 0.339  coverage 0.33  <- wrong answer
- *
- * The wrong result scores higher, so any single cosine threshold either accepts
- * the false positive or rejects the true one. Coverage, the fraction of the
- * user's content words the passage actually contains, is what separates them.
- *
- * So the gate is two-factor, and coverage is the hard requirement: at least half
- * of what you asked about has to appear in the passage.
- */
-export const GATE = { minScore: 0.15, minCoverage: 0.5 } as const;
-
-/**
- * Tier thresholds are calibrated to the range TF-IDF cosine actually produces on
- * short natural-language queries, which clusters between 0.1 and 0.5. Treating
- * the raw score as if it spanned 0 to 1 would label almost every correct answer
- * "low confidence" and make an accurate product feel broken.
- */
-export const TIERS = {
-  high: { minScore: 0.4, minCoverage: 0.67 },
-  medium: { minScore: 0.25, minCoverage: 0.5 },
-} as const;
-
-export type ConfidenceTier = "high" | "medium" | "low";
-
-export const tierFor = (
-  chunk: Pick<ScoredChunk, "score" | "coverage">,
-): ConfidenceTier => {
-  if (
-    chunk.score >= TIERS.high.minScore &&
-    chunk.coverage >= TIERS.high.minCoverage
-  )
-    return "high";
-  if (
-    chunk.score >= TIERS.medium.minScore &&
-    chunk.coverage >= TIERS.medium.minCoverage
-  )
-    return "medium";
-  return "low";
-};
-
-export const passesGate = (
-  chunk: Pick<ScoredChunk, "score" | "coverage">,
-): boolean =>
-  chunk.score >= GATE.minScore && chunk.coverage >= GATE.minCoverage;
-
-const GREETINGS =
-  /^(hi|hey|hello|yo|good (morning|afternoon|evening))\b[\s!.?]*$/i;
-const HELP = /\b(help|what can you do|how do (i|you) use|what do you do)\b/i;
-const COUNT = /\b(how many|number of|count)\b.*\b(notes?|entries)\b/i;
-const RECENT =
-  /\b(today|yesterday|this week|last week|this month|recent(ly)?|lately)\b/i;
-const TAG = /#([a-z0-9][a-z0-9-]*)/i;
-
-export interface RecentWindow {
-  label: string;
-  since: Date;
-}
-
-export const parseRecentWindow = (
-  query: string,
-  now: Date,
-): RecentWindow | null => {
-  const startOfDay = (d: Date) =>
-    new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const days = (n: number) =>
-    new Date(startOfDay(now).getTime() - n * 86_400_000);
-
-  if (/\btoday\b/i.test(query))
-    return { label: "today", since: startOfDay(now) };
-  if (/\byesterday\b/i.test(query))
-    return { label: "yesterday", since: days(1) };
-  if (/\blast week\b/i.test(query))
-    return { label: "last week", since: days(14) };
-  if (/\bthis week\b/i.test(query))
-    return { label: "this week", since: days(7) };
-  if (/\bthis month\b/i.test(query))
-    return { label: "this month", since: days(30) };
-  if (/\brecent(ly)?\b|\blately\b/i.test(query))
-    return { label: "recently", since: days(7) };
-  return null;
-};
-
-export const classify = (query: string): IntentName => {
-  const q = query.trim();
-  if (q.length === 0) return "unknown";
-  if (GREETINGS.test(q)) return "greeting";
-  if (HELP.test(q)) return "help";
-  if (COUNT.test(q)) return "count";
-  if (TAG.test(q)) return "tag";
-  if (RECENT.test(q) && tokenize(q).length <= 4) return "recent";
-  if (tokenize(q).length === 0) return "unknown";
-  return "search";
-};
+export {
+  GATE,
+  TIERS,
+  POOL_SIZE,
+  tierFor,
+  passesGate,
+  type ConfidenceTier,
+} from "./select";
 
 const formatDate = (iso: string): string => {
   const d = new Date(iso);
@@ -111,31 +36,93 @@ const formatDate = (iso: string): string => {
     : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 };
 
+/** The date a note is measured by, or null when it is missing or unreadable. */
+const basisTime = (note: Note): number | null => {
+  const t = new Date(
+    DATE_BASIS === "created" ? note.createdAt : note.updatedAt,
+  ).getTime();
+  return Number.isNaN(t) ? null : t;
+};
+
 const listTitles = (notes: Note[]): string =>
   notes
     .map(
-      (n) => `${n.title.trim() || COPY.untitled} (${formatDate(n.updatedAt)})`,
+      (n) =>
+        `${n.title.trim() || COPY.untitled} (${formatDate(
+          DATE_BASIS === "created" ? n.createdAt : n.updatedAt,
+        )})`,
     )
     .join("\n");
 
-const answer = (
-  text: string,
-  intent: IntentName,
-  reason: string,
-  extras: Partial<Answer["trace"]> = {},
-  sources: ScoredChunk[] = [],
-): Answer => ({
-  text,
-  sources,
-  trace: {
-    intent,
-    confidence: sources[0]?.score ?? 0,
-    queryTerms: extras.queryTerms ?? [],
-    candidatesConsidered: extras.candidatesConsidered ?? 0,
-    results: extras.results ?? sources,
-    reason,
-  },
-});
+interface AnswerParts {
+  text: string;
+  kind: ResultKind;
+  intent: IntentName;
+  reason: string;
+  request: StructuredRequest;
+  queryTerms?: string[];
+  candidatesConsidered?: number;
+  results?: ScoredChunk[];
+  sources?: ScoredChunk[];
+  decisions?: CandidateDecision[];
+}
+
+const limitationsFor = (request: StructuredRequest): string[] => {
+  const lines: string[] = [
+    COPY.keywordDisclaimer,
+    COPY.poolLimit,
+    COPY.authorshipLimit,
+  ];
+  if (request.date)
+    lines.push(
+      COPY.dateLimit(describeInterval(request.date), request.date.timeZone),
+    );
+  return lines;
+};
+
+/** What the clarify-date answer says, and the reason it records. */
+const dateProblemCopy = ({
+  phrase,
+  reason,
+}: DateProblem): { text: string; reason: string } => {
+  if (reason === "future")
+    return {
+      text: COPY.clarifyDateFuture(phrase),
+      reason: `"${phrase}" starts after the question was asked`,
+    };
+  if (reason === "inverted")
+    return {
+      text: COPY.clarifyDateInverted,
+      reason: "From is after To",
+    };
+  return {
+    text: COPY.clarifyDate(phrase),
+    reason: `could not tell which dates "${phrase}" means`,
+  };
+};
+
+const answer = (parts: AnswerParts): Answer => {
+  const sources = parts.sources ?? [];
+  return {
+    text: parts.text,
+    sources,
+    trace: {
+      intent: parts.intent,
+      confidence: sources[0]?.score ?? 0,
+      queryTerms: parts.queryTerms ?? [],
+      candidatesConsidered: parts.candidatesConsidered ?? 0,
+      results: parts.results ?? sources,
+      reason: parts.reason,
+    },
+    kind: parts.kind,
+    request: parts.request,
+    ...(parts.decisions ? { decisions: parts.decisions } : {}),
+    limitations: limitationsFor(parts.request),
+    ...(parts.request.date
+      ? { interval: describeInterval(parts.request.date) }
+      : {}),
+  };
+};
 
 /**
  * The tag that takes a note out of the answerable corpus.
@@ -159,85 +146,120 @@ export const EXCLUDED_TAG = "ai-generated";
 export const answerable = (notes: Note[]): Note[] =>
   notes.filter((note) => !note.tags.includes(EXCLUDED_TAG));
 
-export const route = (
-  query: string,
-  notes: Note[],
+/**
+ * The notes a request's scope admits: its tag and its half-open date interval
+ * on the declared basis. A note whose date cannot be read is outside any date
+ * constraint, but stays in when there is none.
+ */
+export const inScope = (
+  request: StructuredRequest,
+  notes: readonly Note[],
+): Note[] => {
+  const from = request.date?.from ? Date.parse(request.date.from) : null;
+  const to = request.date?.to ? Date.parse(request.date.to) : null;
+  return notes.filter((note) => {
+    if (request.tag !== null && !note.tags.includes(request.tag)) return false;
+    if (!request.date) return true;
+    const t = basisTime(note);
+    if (t === null) return false;
+    if (from !== null && t < from) return false;
+    if (to !== null && t >= to) return false;
+    return true;
+  });
+};
+
+/** Every stemmed term a request searches for: its topic and its added meaning. */
+export const searchTermsOf = (request: StructuredRequest): string[] => {
+  const terms = [...request.topicTerms];
+  const seen = new Set(terms);
+  for (const term of tokenize(request.contextTerms.join(" "))) {
+    if (seen.has(term)) continue;
+    seen.add(term);
+    terms.push(term);
+  }
+  return terms;
+};
+
+/**
+ * Ranks only inside the request's scope. The scope is applied inside search,
+ * before the top-k cut, so a note outside it never takes a pool slot.
+ */
+export const rankScoped = (
+  request: StructuredRequest,
+  notes: readonly Note[],
   index: TfIdfIndex,
-  now = new Date(),
-): Answer => {
-  const intent = classify(query);
-  const terms = tokenize(query);
-  const corpus = answerable(notes);
+  depth = POOL_SIZE,
+): ScoredChunk[] => {
+  const terms = searchTermsOf(request);
+  const scoped = request.tag !== null || request.date !== null;
+  const noteIds = scoped
+    ? new Set(inScope(request, answerable([...notes])).map((n) => n.id))
+    : undefined;
+  return searchTerms(index, terms, depth, { noteIds });
+};
 
-  if (intent === "greeting")
-    return answer(COPY.greeting, intent, "matched a greeting pattern");
-  if (intent === "help")
-    return answer(COPY.help, intent, "matched a help pattern");
+/* Words that describe the list being asked for rather than its subject:
+   "what did I write yesterday", "show me #work notes". When nothing else is
+   left the question is a listing. They are only stripped to make that
+   decision; the search itself keeps every word the tokenizer keeps. */
+const FRAMING = new Set(
+  tokenize(
+    "write wrote written writing note notes noted anything something show list entries entry tagged tag post posts",
+  ),
+);
 
-  if (intent === "count") {
-    const n = corpus.length;
-    return answer(
-      n === 1 ? COPY.countOne : COPY.count(n),
-      intent,
-      "counted notes directly, no retrieval needed",
-    );
-  }
+/* A question that asks for a reason. Term overlap can find a passage that
+   mentions the same things; it cannot establish that the passage is the
+   reason. */
+const EXPLANATION = /^\s*why\b|\bwhat made me\b|\bthe reason\b|\bhow come\b/i;
 
-  if (intent === "tag") {
-    const tag = (query.match(TAG)?.[1] ?? "").toLowerCase();
-    const matches = corpus.filter((n) => n.tags.includes(tag));
-    return answer(
-      matches.length === 0 ? COPY.tagEmpty(tag) : listTitles(matches),
-      intent,
-      `filtered notes by tag #${tag}`,
-      { candidatesConsidered: corpus.length },
-    );
-  }
+/** Runner-up scores within this share of the leader count as a tie. */
+const TIE_SHARE = 0.8;
 
-  if (intent === "recent") {
-    const window = parseRecentWindow(query, now) ?? {
-      label: "recently",
-      since: new Date(0),
-    };
-    const matches = corpus
-      .filter((n) => new Date(n.updatedAt) >= window.since)
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    return answer(
-      matches.length === 0 ? COPY.recentEmpty : listTitles(matches),
-      intent,
-      `filtered notes updated since ${window.since.toDateString()}`,
-      { candidatesConsidered: corpus.length },
-    );
-  }
+const sameTerms = (a: readonly string[], b: readonly string[]): boolean => {
+  const sa = new Set(a);
+  const sb = new Set(b);
+  return sa.size === sb.size && [...sa].every((t) => sb.has(t));
+};
 
-  if (intent === "unknown" || terms.length === 0) {
-    return answer(
-      COPY.unknown,
-      "unknown",
-      "no content words in query after removing common words",
-      {
-        queryTerms: terms,
-      },
-    );
-  }
-
-  const results = search(index, query, 5);
-  const top = results[0];
-  const base = { queryTerms: terms, candidatesConsidered: index.size, results };
-
-  if (!top || !passesGate(top)) {
-    return answer(COPY.notFound, "search", notFoundReason(top), base);
-  }
-
-  // The answer IS the passage. No connector prose is added, because any sentence
-  // the user did not write is a sentence this product could be wrong about.
-  return answer(
-    top.text,
-    "search",
-    "quoted the highest scoring passage",
-    base,
-    results,
+/**
+ * When to ask which meaning was intended instead of presenting a passage. A
+ * heuristic, not a meaning detector: it catches the two cases lexical scores
+ * cannot settle, and says nothing about the rest.
+ */
+const needsMeaning = (
+  request: StructuredRequest,
+  eligible: readonly CandidateDecision[],
+): boolean => {
+  if (eligible.length === 0) return false;
+  if (EXPLANATION.test(request.raw)) return true;
+  const [leader, runnerUp] = eligible;
+  return (
+    runnerUp !== undefined &&
+    runnerUp.chunk.score >= TIE_SHARE * leader.chunk.score &&
+    sameTerms(leader.chunk.matchedTerms, runnerUp.chunk.matchedTerms)
   );
+};
+
+const meaningTermsOf = (
+  decision: CandidateDecision,
+  request: StructuredRequest,
+  index: TfIdfIndex,
+): string[] => {
+  const excerpt = excerptOf(decision.chunk.text, decision.chunk.matchedTerms);
+  const taken = new Set(searchTermsOf(request));
+  const picked: { word: string; idf: number; at: number }[] = [];
+  const seen = new Set<string>();
+  displayTerms(excerpt.text).forEach((word, at) => {
+    const s = stem(word);
+    if (taken.has(s) || seen.has(s) || /^\d+$/.test(word)) return;
+    seen.add(s);
+    picked.push({ word, idf: index.idf.get(s) ?? 0, at });
+  });
+  return picked
+    .sort((a, b) => b.idf - a.idf || a.at - b.at)
+    .slice(0, 3)
+    .map((p) => p.word);
 };
 
 const notFoundReason = (top: ScoredChunk | undefined): string => {
@@ -248,6 +270,161 @@ const notFoundReason = (top: ScoredChunk | undefined): string => {
     )}% needed`;
   }
   return `best passage scored ${top.score.toFixed(2)}, below the ${GATE.minScore} threshold`;
+};
+
+const SHOWN = 3;
+
+/** Runs a structured request. Pure: everything it reads is passed in. */
+export const execute = (
+  request: StructuredRequest,
+  notes: Note[],
+  index: TfIdfIndex,
+): Answer => {
+  const corpus = answerable(notes);
+
+  if (request.command === "greeting")
+    return answer({
+      text: COPY.greeting,
+      kind: "command",
+      intent: "greeting",
+      reason: "matched a greeting",
+      request,
+    });
+  if (request.command === "help")
+    return answer({
+      text: COPY.help,
+      kind: "command",
+      intent: "help",
+      reason: "asked for help",
+      request,
+    });
+  if (request.command === "count") {
+    const n = corpus.length;
+    return answer({
+      text: n === 1 ? COPY.countOne : COPY.count(n),
+      kind: "command",
+      intent: "count",
+      reason: "counted notes directly, no retrieval needed",
+      request,
+    });
+  }
+
+  /* Nothing is searched. An unclear date is never treated as no date, which
+     would quietly widen the question to every note ever written. */
+  if (request.dateProblem)
+    return answer({
+      ...dateProblemCopy(request.dateProblem),
+      kind: "clarify-date",
+      intent: "search",
+      request,
+      queryTerms: request.topicTerms,
+    });
+
+  const terms = searchTermsOf(request);
+  const subject = terms.filter((t) => !FRAMING.has(t));
+  const scoped = request.tag !== null || request.date !== null;
+
+  if (scoped && subject.length === 0) {
+    const listed = inScope(request, corpus).sort(
+      (a, b) => (basisTime(b) ?? -Infinity) - (basisTime(a) ?? -Infinity),
+    );
+    const tag = request.tag;
+    const empty =
+      tag !== null && request.date === null
+        ? COPY.tagEmpty(tag)
+        : COPY.recentEmpty;
+    const filters = [
+      ...(tag !== null ? [`by tag #${tag}`] : []),
+      ...(request.date ? [`created ${describeInterval(request.date)}`] : []),
+    ];
+    return answer({
+      text: listed.length === 0 ? empty : listTitles(listed),
+      kind: "list",
+      intent: tag !== null ? "tag" : "recent",
+      reason: `filtered notes ${filters.join(" and ")}`,
+      request,
+      candidatesConsidered: corpus.length,
+    });
+  }
+
+  if (terms.length === 0)
+    return answer({
+      text: COPY.unknown,
+      kind: "no-match",
+      intent: "unknown",
+      reason: "no content words in query after removing common words",
+      request,
+    });
+
+  const results = rankScoped(request, corpus, index, POOL_SIZE);
+  const decisions = decide(results);
+  const eligible = eligibleByNote(decisions, SHOWN);
+  const base = {
+    request,
+    queryTerms: terms,
+    candidatesConsidered: index.size,
+    results,
+  };
+
+  if (eligible.length === 0)
+    return answer({
+      ...base,
+      text: COPY.notFound,
+      kind: "no-match",
+      intent: "search",
+      reason: notFoundReason(results[0]),
+      decisions,
+    });
+
+  const withMeaning = decisions.map((d) =>
+    d.eligible ? { ...d, meaningTerms: meaningTermsOf(d, request, index) } : d,
+  );
+
+  /* Shown as candidates, never as the answer: sources stays empty, so
+     nothing downstream can mistake one of them for a supported reply. */
+  if (needsMeaning(request, eligible))
+    return answer({
+      ...base,
+      text: COPY.clarifyHeading,
+      kind: "clarify-meaning",
+      intent: "search",
+      reason: EXPLANATION.test(request.raw)
+        ? "the question asks for a reason, which shared terms cannot establish"
+        : "passages from different notes share the same words with similar strength",
+      decisions: withMeaning,
+    });
+
+  // The answer IS the passage. No connector prose is added, because any sentence
+  // the user did not write is a sentence this product could be wrong about.
+  const sources = eligible.map((d) => d.chunk);
+  return answer({
+    ...base,
+    text: sources[0].text,
+    kind: "passages",
+    intent: "search",
+    reason:
+      eligible[0].rank === 1
+        ? "quoted the highest scoring eligible passage"
+        : `quoted the first eligible passage, rank ${eligible[0].rank}; higher ranks failed the gate`,
+    sources,
+    decisions: withMeaning,
+  });
+};
+
+/**
+ * Interprets and runs one question. The clock is captured once per request so
+ * every date bound in it agrees. A bare Date is still accepted and read in the
+ * system time zone, so existing callers keep compiling.
+ */
+export const route = (
+  raw: string,
+  notes: Note[],
+  index: TfIdfIndex,
+  clock: Clock | Date = systemClock(),
+  scope?: RequestScope,
+): Answer => {
+  const resolved = clock instanceof Date ? systemClock(clock) : clock;
+  return execute(interpret(raw, resolved, scope), notes, index);
 };
 
 export const createIndex = (notes: Note[]): TfIdfIndex =>
