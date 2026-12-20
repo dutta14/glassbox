@@ -2,7 +2,7 @@
 // The default export is loaded with React.lazy, so the parser and its
 // dependencies stay out of the initial route.
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Definition, Root } from "mdast";
 import { splitSectionBreaks } from "../../utils/sectionBreaks";
@@ -29,6 +29,10 @@ export interface MarkdownViewProps {
   readAsset?: (path: string) => Promise<Blob | null>;
   /** The container's classes. The reading view's by default. */
   className?: string;
+  /** When given, parsing waits until the container nears the viewport and
+      this stands in meanwhile. The feed sets it: a long run of posts would
+      otherwise parse and lay out every one, tables and all. */
+  placeholder?: ReactNode;
 }
 
 type Part =
@@ -36,6 +40,29 @@ type Part =
   | { kind: "break"; start: number; number: string; opening: boolean };
 
 const noDocuments = () => null;
+
+/* One observer for every deferred view on the page, rather than one each. */
+const waiting = new Map<Element, () => void>();
+let nearby: IntersectionObserver | undefined;
+const whenNear = (el: Element, show: () => void) => {
+  nearby ??= new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        nearby?.unobserve(entry.target);
+        waiting.get(entry.target)?.();
+        waiting.delete(entry.target);
+      }
+    },
+    { rootMargin: "100% 0px" },
+  );
+  waiting.set(el, show);
+  nearby.observe(el);
+  return () => {
+    waiting.delete(el);
+    nearby?.unobserve(el);
+  };
+};
 
 /* Hand-written breaks ("---" over "[2]", or a "[1]" that opens the note) are
    cut out before parsing. Left in, "text\n---" would be read as a setext
@@ -78,8 +105,19 @@ const MarkdownView = ({
   resolveDocument = noDocuments,
   readAsset,
   className = "editor__body editor__read",
+  placeholder,
 }: MarkdownViewProps) => {
-  const parts = useMemo(() => partsOf(body), [body]);
+  const [shown, setShown] = useState(
+    () => !placeholder || typeof IntersectionObserver === "undefined",
+  );
+  const sentinel = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const container = sentinel.current?.parentElement;
+    if (shown || !container) return;
+    return whenNear(container, () => setShown(true));
+  }, [shown]);
+
+  const parts = useMemo(() => (shown ? partsOf(body) : []), [body, shown]);
 
   const content = useMemo(() => {
     const definitions = new Map<string, Definition>();
@@ -136,6 +174,14 @@ const MarkdownView = ({
     cap !== 0 && opensOnParagraph(parts, omitFirstHeading)
       ? String(cap)
       : undefined;
+
+  if (!shown)
+    return (
+      <>
+        {placeholder}
+        <span ref={sentinel} hidden />
+      </>
+    );
 
   return (
     <div

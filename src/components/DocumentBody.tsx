@@ -17,7 +17,9 @@ interface DocumentBodyProps {
   omitFirstHeading?: boolean;
   softBreaks?: "br" | "space";
   readAsset?: (path: string) => Promise<Blob | null>;
-  /** What to show while the renderer loads. The literal reading view by default. */
+  /** What to show while the renderer loads. The literal reading view by
+      default, and then the body also waits to be scrolled near: the feed's
+      long run of posts parses only what the reader can reach. */
   fallback?: ReactNode;
   className?: string;
 }
@@ -28,10 +30,10 @@ interface DocumentBodyProps {
  */
 export const DocumentBody = ({
   reading,
-  query = "",
-  headingOffset = 0,
-  omitFirstHeading = false,
-  softBreaks = "br",
+  query,
+  headingOffset,
+  omitFirstHeading,
+  softBreaks,
   readAsset,
   fallback,
   className,
@@ -51,6 +53,7 @@ export const DocumentBody = ({
         resolveDocument={resolveDocument}
         readAsset={readAsset}
         className={className}
+        placeholder={!fallback && literal}
       />
     </Suspense>
   );

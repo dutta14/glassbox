@@ -1,6 +1,12 @@
 // Contract: specs/roadmap-architecture/notes-04-ordinary-markdown.md (D5, Validation: Renderer, Verse)
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, renderHook, screen, within } from "@testing-library/react";
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import MarkdownView from "./MarkdownView";
@@ -236,5 +242,60 @@ describe("verse keeps the literal view (criterion 7)", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole("list")).toBeVisible();
+  });
+});
+
+describe("the feed parses only what the reader can reach", () => {
+  const original = window.IntersectionObserver;
+  let near: (() => void)[] = [];
+
+  afterEach(() => {
+    window.IntersectionObserver = original;
+    near = [];
+  });
+
+  const watchViewport = () => {
+    class FakeIO {
+      private cb: IntersectionObserverCallback;
+      constructor(cb: IntersectionObserverCallback) {
+        this.cb = cb;
+      }
+      observe(target: Element) {
+        near.push(() =>
+          this.cb(
+            [{ isIntersecting: true, target } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          ),
+        );
+      }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return [];
+      }
+    }
+    window.IntersectionObserver =
+      FakeIO as unknown as typeof IntersectionObserver;
+  };
+
+  it("shows the placeholder, not Markdown, until the body nears the viewport", () => {
+    watchViewport();
+    const { container } = render(
+      <div>
+        <MarkdownView body="- one\n- two" placeholder={<p>literal</p>} />
+      </div>,
+    );
+    expect(screen.getByText("literal")).toBeVisible();
+    expect(container.querySelector("[data-markdown]")).toBeNull();
+
+    act(() => near.forEach((cross) => cross()));
+    expect(screen.getByRole("list")).toBeVisible();
+    expect(screen.queryByText("literal")).toBeNull();
+  });
+
+  it("renders at once when there is no placeholder", () => {
+    watchViewport();
+    show("- one\n- two");
+    expect(screen.getByRole("list")).toBeVisible();
   });
 });

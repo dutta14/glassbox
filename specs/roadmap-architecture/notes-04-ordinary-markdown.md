@@ -532,3 +532,32 @@ Built on `feat/notes-04-ordinary-markdown`. These notes record where the build d
      - One failure: the ImportDialog "writes nothing … when the owner cancels" test, which boots `AppReady`, took 6.4 s against the 5 s limit at load average 41–50.
      - The whole file passes 16/16 with `--testTimeout=30000`, so it's a load flake.
    - **Playwright:** `e2e/documents.spec.ts` and `e2e/import.spec.ts` both pass. They ran on port 5211 through a temporary config, since deleted, because 5199 was held by another project.
+4. **CI bench regression: P2 (open a 5,000-word note to editable) p95 went from 63.5 to 80.3 ms on PR #86.**
+   - **Cause:** every feed `NoteArticle` rendered its body through `MarkdownView` as soon as the lazy chunk arrived, so all 218 posts were parsed and laid out. Before, each was the 12-node literal view.
+     - The bench corpus's hostile `table-1000-rows` note became a real 5,024-node `<table>`.
+     - The read page went from 5,086 to 12,074 DOM nodes (feed 2,845 → 9,828).
+     - Clicking Edit unmounts that whole feed. In the CPU profiles, `removeChild` went from 7.7 to 24.8 ms per open, with more style and layout work ("(program)") and longer accessibility-tree queries.
+   - **Fix:** feed bodies render Markdown only once they're near the viewport. `MarkdownView` takes a `placeholder`, and while one is set it neither parses nor renders. It shows the placeholder (the literal `ReadingView`) and waits on one shared `IntersectionObserver` (rootMargin one viewport above and below) watching the body's container.
+     - `DocumentBody` passes the placeholder only when it uses the default literal fallback, which means the feed. Book chapters pass their own fallback and render at once, as before.
+     - Without `IntersectionObserver` (jsdom), bodies render at once, so existing tests are unchanged.
+     - This is the same literal view the contract already allows while the chunk loads. Nothing about the rendered result changes once a post is in reach.
+     - The observer lives in the lazy chunk. Removing `DocumentBody`'s duplicate prop defaults (which `ReadingView` and `MarkdownView` already apply) pays for the wiring.
+   - **Measured** (bench smoke tier, 219-note library, run back to back on this machine at load average about 6):
+
+     | Build                    | P2 p50   | P2 p95   |
+     | ------------------------ | -------- | -------- |
+     | base 69ceb49             | 95.9 ms  | 139.2 ms |
+     | before the fix (180c36f) | 115.0 ms | 206.9 ms |
+     | after the fix            | 97.1 ms  | 137.8 ms |
+     - An earlier back-to-back pair: base 111.6 / 144.0 ms, fixed 111.9 / 151.9 ms.
+     - P1-small and P3a show no change.
+     - The read page is 5,467 nodes (feed 3,221), and `removeChild` is 8.7 ms against base 7.2 ms.
+
+   - **Bundle:** initial route 166,576 B gzip, 3 B under the recorded 166,579. `node scripts/check-bundle.mjs` passes with no `--update`.
+   - **Tests:** `MarkdownView.test.tsx` "the feed parses only what the reader can reach":
+     - the placeholder, not Markdown, shows until the body nears the viewport;
+     - with no placeholder, Markdown renders at once.
+   - **Results:**
+     - typecheck clean; oxlint 21 warnings;
+     - MarkdownView, BookStage, NoteImage and App.routing tests pass: 4 files, 123 tests;
+     - the e2e documents, import, editor, rail and library specs pass (59 tests, no snapshot changes), run on port 5211 through a temporary config, since deleted.
