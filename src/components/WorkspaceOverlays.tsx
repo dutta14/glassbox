@@ -19,6 +19,7 @@ import { IdentityDialog, WorkspacesPanel } from "./WorkspacesPanel";
 import { SwitchDialog } from "./SwitchDialog";
 import { focusAfterDialogs } from "../hooks/useModalDialog";
 import { classifyOpen } from "../workspace/recents";
+import { displayName } from "../workspace/displayName";
 import { NOTES_KEY } from "../storage/notes";
 import { BOOKS_KEY } from "../storage/bookStore";
 import { CONVERSATIONS_KEY } from "../storage/conversationStore";
@@ -64,7 +65,7 @@ export const IdentityQuestionDialog = ({
         settle(
           await requestSwitch(
             { picked, entryId: classification.entry.entryId },
-            classification.entry.name,
+            displayName(classification.entry.name),
           ),
         )
       }
@@ -263,7 +264,7 @@ export const openPickedFolder = async (
   }
   const [target, name]: [SwitchTarget, string] =
     found.kind === "same"
-      ? [{ entryId: found.entry.entryId }, found.entry.name]
+      ? [{ entryId: found.entry.entryId }, displayName(found.entry.name)]
       : [{ picked }, picked.name];
   if (found.kind === "same" && found.entry.entryId === backend.currentEntryId)
     return `${name} is already open.`;

@@ -667,4 +667,104 @@ describe("useStorageBackend", () => {
       expect(result.current.scope).toBe(opened);
     });
   });
+
+  // Contract: specs/roadmap-architecture/notes-03-workspace-identity.md (D2, D4, D6)
+  describe("workspace identity", () => {
+    const openFolder = async (manifest: Record<string, unknown>) => {
+      const fs = createMemoryFs("field-notebook");
+      fs.seed(MANIFEST_PATH, `${JSON.stringify(manifest, null, 2)}\n`);
+      fs.clearMutations();
+      withPermission(fs, "granted");
+      storeHandle(fs);
+      const hook = renderHook(() => useStorageBackend());
+      await waitFor(() => expect(hook.result.current.store).not.toBeNull());
+      return { fs, ...hook };
+    };
+    const manifest = (extra: Record<string, unknown> = {}) => ({
+      schema: 1,
+      workspaceId: "ws-id",
+      name: "Field notebook",
+      createdAt: "2024-01-01T00:00:00.000Z",
+      ...extra,
+    });
+
+    it("reads the name and tagline from the manifest and writes nothing on open", async () => {
+      const { fs, result } = await openFolder(
+        manifest({ tagline: "Small observations" }),
+      );
+
+      expect(result.current.workspaceName).toBe("Field notebook");
+      expect(result.current.workspaceTagline).toBe("Small observations");
+      expect(fs.mutations).toEqual([]);
+    });
+
+    it("shows Untitled workspace and no tagline for a blank name and a non-string tagline", async () => {
+      const { fs, result } = await openFolder(
+        manifest({ name: "", tagline: 42 }),
+      );
+
+      expect(result.current.workspaceName).toBe("Untitled workspace");
+      expect(result.current.workspaceTagline).toBeNull();
+      expect(fs.mutations).toEqual([]);
+    });
+
+    it("applies a saved identity in place, keeping the scope and the store", async () => {
+      const { result } = await openFolder(manifest());
+      const scope = result.current.scope!;
+      const store = result.current.store;
+
+      act(() =>
+        result.current.applyIdentity(scope, {
+          name: "Small observations",
+          tagline: "Kept daily",
+        }),
+      );
+
+      expect(result.current.workspaceName).toBe("Small observations");
+      expect(result.current.workspaceTagline).toBe("Kept daily");
+      expect(result.current.scope).toBe(scope);
+      expect(result.current.store).toBe(store);
+      expect(result.current.locations[0].name).toBe("Small observations");
+      await waitFor(async () =>
+        expect((await db.listLocations())[0].name).toBe("Small observations"),
+      );
+    });
+
+    it("ignores an identity for a scope that is no longer current", async () => {
+      const { result } = await openFolder(manifest());
+      const stale = { workspaceId: "ws-id", generation: -1 };
+
+      act(() =>
+        result.current.applyIdentity(stale, {
+          name: "Elsewhere",
+          tagline: undefined,
+        }),
+      );
+
+      expect(result.current.workspaceName).toBe("Field notebook");
+    });
+
+    it("gives the identity form the open folder, which stops being current after a switch", async () => {
+      const { fs, result } = await openFolder(manifest());
+
+      const target = result.current.identityTarget();
+
+      expect(target?.root).toBe(fs.root);
+      expect(target?.folderName).toBe("field-notebook");
+      expect(target?.isCurrent()).toBe(true);
+      await act(async () => {
+        await result.current.disconnectFolder();
+      });
+      expect(target?.isCurrent()).toBe(false);
+    });
+
+    it("has no identity target in the Browser-only workspace", async () => {
+      storeHandle(null);
+      const { result } = renderHook(() => useStorageBackend());
+      await waitFor(() => expect(result.current.store).not.toBeNull());
+
+      expect(result.current.identityTarget()).toBeNull();
+      expect(result.current.workspaceTagline).toBeNull();
+    });
+  });
 });

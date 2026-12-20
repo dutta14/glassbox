@@ -1,6 +1,7 @@
 // Contract: specs/roadmap-architecture/notes-01-workspace-adoption.md
 // Contract: specs/roadmap-architecture/notes-02-switch-workspaces.md (D1-D6, D8, D9)
 // Contract: specs/roadmap-architecture/editor-03-document-index.md (D8)
+// Contract: specs/roadmap-architecture/notes-03-workspace-identity.md (D2, D4, D6)
 import {
   useCallback,
   useEffect,
@@ -53,6 +54,11 @@ import {
   type WorkspaceScope,
 } from "../workspace/scope";
 import { errorName, type SourceInventory } from "../workspace/types";
+import {
+  displayName,
+  displayTagline,
+  type StoredIdentity,
+} from "../workspace/displayName";
 import { indexFeedStore } from "../docindex/feed";
 
 /**
@@ -161,6 +167,15 @@ export interface UseStorageBackendResult {
   /* Notes 02 */
   /** The open workspace's display name. */
   workspaceName: string | null;
+  /** The open folder's tagline to render, or null for no line (Notes 03 D2). */
+  workspaceTagline: string | null;
+  /** The open folder, for the identity form; null for Browser-only or nothing open. */
+  identityTarget: () => IdentityTarget | null;
+  /**
+   * Shows a saved or freshly read identity in place: no new generation, no
+   * remount (Notes 03 D4). A scope that is no longer current is ignored.
+   */
+  applyIdentity: (scope: WorkspaceScope, identity: StoredIdentity) => void;
   /** The open folder's location, or null for Browser-only. */
   currentEntryId: string | null;
   access: WorkspaceAccess;
@@ -186,6 +201,16 @@ export interface UseStorageBackendResult {
   workspaceDb: () => Promise<WorkspaceDb | null>;
 }
 
+/** Everything the identity form needs to save to the open folder (Notes 03 D8). */
+export interface IdentityTarget {
+  root: FileSystemDirectoryHandle;
+  scope: WorkspaceScope;
+  entryId: string | null;
+  folderName: string;
+  /** False once a switch has committed: the form must not save to the old folder. */
+  isCurrent: () => boolean;
+}
+
 export interface IdentityQuestion {
   picked: FileSystemDirectoryHandle;
   classification: Extract<OpenClassification, { kind: "known" }>;
@@ -199,14 +224,22 @@ interface ActiveWorkspace {
   scope: WorkspaceScope;
   entryId: string | null;
   handle: FileSystemDirectoryHandle | null;
+  /** The manifest's name as stored, which may be "". */
   name: string;
+  /** The manifest's tagline as stored, any JSON value or absent. */
+  tagline: unknown;
   readOnly: boolean;
 }
+
+const BROWSER_IDENTITY: StoredIdentity = { name: "", tagline: undefined };
 
 const buildBrowserWorkspace = (
   scope: WorkspaceScope,
   guard: WorkspaceGuard,
-): Omit<ActiveWorkspace, "entryId" | "handle" | "name" | "readOnly"> => {
+): Omit<
+  ActiveWorkspace,
+  "entryId" | "handle" | "name" | "tagline" | "readOnly"
+> => {
   const conversations = createLocalConversationStore();
   const scoped = scopeConversationStore(conversations, scope, guard);
   return {
@@ -236,7 +269,10 @@ const buildFolderWorkspace = (
   scope: WorkspaceScope,
   guard: WorkspaceGuard,
   readOnly: boolean,
-): Omit<ActiveWorkspace, "entryId" | "handle" | "name" | "readOnly"> => {
+): Omit<
+  ActiveWorkspace,
+  "entryId" | "handle" | "name" | "tagline" | "readOnly"
+> => {
   // Editor 03 D8: inside the scope, outside the read-only refusal.
   const store = indexFeedStore(
     scopeNotesStore(lazyFileSystemStore(handle, { readOnly }), scope, guard),
@@ -344,7 +380,7 @@ export const useStorageBackend = (): UseStorageBackendResult => {
       workspaceId: string,
       handle: FileSystemDirectoryHandle | null,
       entryId: string | null,
-      name: string,
+      identity: StoredIdentity,
       readOnly = false,
     ): void => {
       const scope = guard.advance(workspaceId);
@@ -352,7 +388,14 @@ export const useStorageBackend = (): UseStorageBackendResult => {
         handle === null
           ? buildBrowserWorkspace(scope, guard)
           : buildFolderWorkspace(handle, scope, guard, readOnly);
-      setActive({ ...built, entryId, handle, name, readOnly });
+      setActive({
+        ...built,
+        entryId,
+        handle,
+        name: identity.name,
+        tagline: identity.tagline,
+        readOnly,
+      });
       setAccess(readOnly ? "read" : "readwrite");
       setGate(null);
       setPendingSwitch(null);
@@ -400,7 +443,7 @@ export const useStorageBackend = (): UseStorageBackendResult => {
     (async () => {
       if (!isFolderStoreSupported()) {
         if (!cancelled) {
-          activate(BROWSER_ONLY_WORKSPACE_ID, null, null, "");
+          activate(BROWSER_ONLY_WORKSPACE_ID, null, null, BROWSER_IDENTITY);
           setFolderState("unsupported");
         }
         return;
@@ -428,7 +471,7 @@ export const useStorageBackend = (): UseStorageBackendResult => {
       const stored = list.find((e) => e.entryId === currentId);
 
       if (!stored) {
-        activate(BROWSER_ONLY_WORKSPACE_ID, null, null, "");
+        activate(BROWSER_ONLY_WORKSPACE_ID, null, null, BROWSER_IDENTITY);
         setFolderState("disconnected");
         return;
       }
@@ -486,7 +529,7 @@ export const useStorageBackend = (): UseStorageBackendResult => {
         setFolderState(
           isFolderStoreSupported() ? "disconnected" : "unsupported",
         );
-        activate(BROWSER_ONLY_WORKSPACE_ID, null, null, "");
+        activate(BROWSER_ONLY_WORKSPACE_ID, null, null, BROWSER_IDENTITY);
         return "committed";
       }
 
@@ -634,7 +677,7 @@ export const useStorageBackend = (): UseStorageBackendResult => {
   const openBrowserOnly = useCallback((): void => {
     setConnectError(null);
     switchRequest.current += 1;
-    activate(BROWSER_ONLY_WORKSPACE_ID, null, null, "");
+    activate(BROWSER_ONLY_WORKSPACE_ID, null, null, BROWSER_IDENTITY);
   }, [activate]);
 
   const cancelGate = useCallback((): void => {
@@ -691,6 +734,53 @@ export const useStorageBackend = (): UseStorageBackendResult => {
     return true;
   }, [openIfPresent]);
 
+  const identityTarget = useCallback((): IdentityTarget | null => {
+    const open = activeRef.current;
+    if (!open?.handle) return null;
+    const { scope } = open;
+    return {
+      root: open.handle,
+      scope,
+      entryId: open.entryId,
+      folderName: open.handle.name,
+      isCurrent: () => guard.isCurrent(scope),
+    };
+  }, [guard]);
+
+  /* The manifest is the truth; the location cache is refreshed best effort so
+     the panel can label the row without folder access (D1). */
+  const applyIdentity = useCallback(
+    (scope: WorkspaceScope, identity: StoredIdentity): void => {
+      if (!guard.isCurrent(scope)) return;
+      const open = activeRef.current;
+      if (!open || open.scope !== scope) return;
+      if (open.name === identity.name && open.tagline === identity.tagline)
+        return;
+      const next = { ...open, name: identity.name, tagline: identity.tagline };
+      activeRef.current = next;
+      setActive(next);
+      const entryId = open.entryId;
+      if (entryId === null) return;
+      setLocations((list) => {
+        const updated = list.map((e) =>
+          e.entryId === entryId ? { ...e, name: identity.name } : e,
+        );
+        locationsRef.current = updated;
+        return updated;
+      });
+      void openWorkspaceDb()
+        .then(async (db) => {
+          const entry = (await db?.listLocations())?.find(
+            (e) => e.entryId === entryId,
+          );
+          if (db && entry && entry.name !== identity.name)
+            await db.putLocation({ ...entry, name: identity.name });
+        })
+        .catch(() => undefined);
+    },
+    [guard],
+  );
+
   const dismissIdentityQuestion = useCallback(
     () => setIdentityQuestion(null),
     [],
@@ -717,9 +807,12 @@ export const useStorageBackend = (): UseStorageBackendResult => {
       openAdoptedWorkspace,
       workspaceName: active
         ? active.handle
-          ? active.name || active.handle.name
+          ? displayName(active.name)
           : BROWSER_ONLY_LABEL
         : null,
+      workspaceTagline: active?.handle ? displayTagline(active.tagline) : null,
+      identityTarget,
+      applyIdentity,
       currentEntryId: active?.entryId ?? null,
       access,
       locations,
@@ -764,6 +857,8 @@ export const useStorageBackend = (): UseStorageBackendResult => {
       reportAccessLost,
       regainAccess,
       workspaceDb,
+      identityTarget,
+      applyIdentity,
     ],
   );
 };

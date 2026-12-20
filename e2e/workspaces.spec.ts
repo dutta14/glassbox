@@ -205,3 +205,78 @@ test("opens the panel from the keyboard, moves between rows with the arrows, and
   await expect(panel(page)).toHaveCount(0);
   await expect(button).toBeFocused();
 });
+
+/* Contract: specs/roadmap-architecture/notes-03-workspace-identity.md
+   (Validation, E2E). Renames by keyboard only and checks the real files. */
+const readOpfs = (page: Page, dir: string, path: string[]) =>
+  page.evaluate(
+    async ({ dir, path }) => {
+      let at = await (
+        await navigator.storage.getDirectory()
+      ).getDirectoryHandle(dir);
+      for (const part of path.slice(0, -1)) {
+        at = await at.getDirectoryHandle(part);
+      }
+      const file = await at.getFileHandle(path[path.length - 1]);
+      return (await file.getFile()).text();
+    },
+    { dir, path },
+  );
+
+test("renames a folder workspace from Settings by keyboard, and the name and tagline survive a reload", async ({
+  page,
+}) => {
+  await seedAndPick(page);
+  await page.goto("/");
+  await openFolder(page, FIELD.dir);
+  await expect(
+    page.getByRole("button", { name: `Workspaces, ${FIELD.name} open` }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(noteRow(page, FIELD_TITLE)).toHaveCount(1, { timeout: 20_000 });
+  const noteBefore = await readOpfs(page, FIELD.dir, ["notes", "17.md"]);
+
+  await page.getByRole("button", { name: "Settings" }).focus();
+  await page.keyboard.press("Enter");
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  const name = settings.getByRole("textbox", { name: "Workspace name" });
+  await expect(name).toHaveValue(FIELD.name, { timeout: 20_000 });
+  await name.focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Small observations");
+  await page.keyboard.press("Tab");
+  await expect(
+    settings.getByRole("textbox", { name: "Tagline (optional)" }),
+  ).toBeFocused();
+  await page.keyboard.type("Kept on the beach");
+  // Enter in the tagline is a line break (O4); Enter in the name saves.
+  await page.keyboard.press("Shift+Tab");
+  await expect(name).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(settings.getByText("Workspace identity saved.")).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+
+  const renamed = page.getByRole("button", {
+    name: "Workspaces, Small observations open",
+  });
+  await expect(renamed).toBeVisible();
+  await expect(page.getByText("Kept on the beach")).toBeVisible();
+
+  await page.reload();
+  await expect(renamed).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Kept on the beach")).toBeVisible();
+
+  const manifest = JSON.parse(
+    await readOpfs(page, FIELD.dir, [".glassbox", "workspace.json"]),
+  );
+  expect(manifest).toMatchObject({
+    schema: 1,
+    workspaceId: FIELD.id,
+    name: "Small observations",
+    tagline: "Kept on the beach",
+    createdAt: "2026-01-01T00:00:00.000Z",
+  });
+  expect(await readOpfs(page, FIELD.dir, ["notes", "17.md"])).toBe(noteBefore);
+});

@@ -95,6 +95,23 @@ describe("makeIndependentCopy", () => {
     );
   });
 
+  it("keeps the name and tagline byte-for-byte, so the copy shares the identity (Notes 03 D4)", async () => {
+    const fs = createMemoryFs("archive-copy");
+    const name = "  Small observations \u202e \u{1F327}\u{FE0F}";
+    const tagline = 'Walks, "weather" & <b>unfinished</b> thoughts';
+    fs.seed(
+      ".glassbox/workspace.json",
+      `${JSON.stringify({ schema: 1, workspaceId: FROM, name, createdAt: "2026-03-01T10:00:00.000Z", tagline }, null, 2)}\n`,
+    );
+    await makeIndependentCopy(fs.root, FROM);
+    const manifest = await readManifest(fs.root);
+    expect(manifest.kind === "ok" && manifest.manifest.name).toBe(name);
+    expect(manifest.kind === "ok" && manifest.manifest.tagline).toBe(tagline);
+    expect(fs.read(".glassbox/workspace.json")).toContain(
+      JSON.stringify(tagline),
+    );
+  });
+
   it.each([
     ["the conversations", "chats/c1.json"],
     ["the provenance", ".glassbox/provenance.json"],

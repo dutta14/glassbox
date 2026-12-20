@@ -1,13 +1,20 @@
-import { lazy, Suspense, useEffect, useId, useRef } from "react";
+// Contract: specs/roadmap-architecture/notes-03-workspace-identity.md (D8, D9)
+import { lazy, Suspense, useCallback, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { FolderState } from "../hooks/useStorageBackend";
 import type { Theme } from "../hooks/useTheme";
 import { StorageControl } from "./StorageControl";
 import { ThemeToggle } from "./ThemeToggle";
+import type {
+  IdentityLeaveApi,
+  WorkspaceIdentityProps,
+} from "./WorkspaceIdentityForm";
 import "../styles/SettingsModal.css";
 
 // Editor 03 D16: the index panel and the read API load with the section.
 const DocumentIndexPanel = lazy(() => import("./DocumentIndexPanel"));
+// Notes 03 D14: the identity form, its validation and its copy load with Settings.
+const WorkspaceIdentityForm = lazy(() => import("./WorkspaceIdentityForm"));
 
 interface SettingsModalProps {
   open: boolean;
@@ -20,7 +27,12 @@ interface SettingsModalProps {
   onDisconnectFolder: () => void;
   onToggleTheme: () => void;
   onClose: () => void;
+  /** The open workspace's identity editor; absent where no backend exists. */
+  identity?: WorkspaceIdentityProps;
 }
+
+const ABOUT_GLASSBOX =
+  "Glassbox is a local-first Markdown notebook. It shows why it finds what it finds, and it uses no language model. Your workspace's name belongs to your folder; Glassbox is the app that opens it.";
 
 const FOCUSABLE =
   'button:not([disabled]), summary, [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -36,10 +48,27 @@ export const SettingsModal = ({
   onDisconnectFolder,
   onToggleTheme,
   onClose,
+  identity,
 }: SettingsModalProps) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
+  const leaveApi = useRef<IdentityLeaveApi | null>(null);
+  const registerLeave = useCallback((api: IdentityLeaveApi | null) => {
+    leaveApi.current = api;
+  }, []);
+
+  /* Every way out of the dialog asks the identity form first, so a dirty
+     draft is never dropped silently (D9). */
+  const leaveIdentity = useCallback((action: () => void) => {
+    const api = leaveApi.current;
+    if (api) api.leave(action);
+    else action();
+  }, []);
+  const close = useCallback(
+    () => leaveIdentity(onClose),
+    [leaveIdentity, onClose],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -64,7 +93,8 @@ export const SettingsModal = ({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        onClose();
+        if (leaveApi.current?.escape()) return;
+        close();
         return;
       }
       if (e.key !== "Tab") return;
@@ -92,7 +122,7 @@ export const SettingsModal = ({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, close]);
 
   if (!open) return null;
 
@@ -100,7 +130,7 @@ export const SettingsModal = ({
     <div
       className="settings-backdrop"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) close();
       }}
     >
       <div
@@ -118,7 +148,7 @@ export const SettingsModal = ({
             ref={closeRef}
             type="button"
             className="settings-modal__close"
-            onClick={onClose}
+            onClick={close}
             aria-label="Close settings"
           >
             <svg
@@ -138,6 +168,20 @@ export const SettingsModal = ({
           </button>
         </header>
 
+        {identity && (
+          <section className="settings-modal__section">
+            <h3 className="settings-modal__section-title">
+              Workspace identity
+            </h3>
+            <Suspense fallback={null}>
+              <WorkspaceIdentityForm
+                {...identity}
+                registerLeave={registerLeave}
+              />
+            </Suspense>
+          </section>
+        )}
+
         <section className="settings-modal__section">
           <h3 className="settings-modal__section-title">
             Where notes are kept
@@ -146,9 +190,10 @@ export const SettingsModal = ({
             folderState={folderState}
             folderName={folderName}
             connectError={connectError}
-            onConnect={onConnectFolder}
-            onReconnect={onReconnectFolder}
-            onDisconnect={onDisconnectFolder}
+            onConnect={() => leaveIdentity(onConnectFolder)}
+            // Reconnect reopens the workspace, which would drop the draft (D9).
+            onReconnect={() => leaveIdentity(onReconnectFolder)}
+            onDisconnect={() => leaveIdentity(onDisconnectFolder)}
           />
         </section>
 
@@ -162,6 +207,11 @@ export const SettingsModal = ({
           <Suspense fallback={null}>
             <DocumentIndexPanel />
           </Suspense>
+        </section>
+
+        <section className="settings-modal__section">
+          <h3 className="settings-modal__section-title">About Glassbox</h3>
+          <p className="settings-modal__about">{ABOUT_GLASSBOX}</p>
         </section>
       </div>
     </div>,

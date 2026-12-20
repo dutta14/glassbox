@@ -390,3 +390,102 @@ Append a `bench/editor/baselines/bundle.json` entry from a clean `npm ci` build 
 ## Build notes
 
 <!-- For the engineer: record owner decisions, deviations from this contract and why, results, and review fixes as you build. -->
+
+### Owner decisions
+
+All seven accept the architect's defaults:
+
+- **O1:** the Browser-only workspace can't be renamed. Settings shows its fixed name and the `browserOnly` note, with no inputs.
+- **O2:** the "Glassbox" wordmark and the fixed "Notes, mostly unfinished." tagline are removed from the masthead whenever a workspace button is shown. The no-backend masthead is unchanged.
+- **O3:** in the narrow or collapsed view, the name appears only in the button's screen-reader name, "Open sidebar, {name}".
+- **O4:** line breaks in the tagline are rejected with an inline error. The textarea is there only for wrapping.
+- **O5:** a blank name is stored as `name: ""` and displayed as "Untitled workspace".
+- **O6:** the editor is the first section of Settings and is lazy. There is no route and no button in the Workspaces panel.
+- **O7:** leading and trailing whitespace is trimmed on save. Everything else is kept exactly.
+
+### Deviations and choices the contract left open
+
+- **Location-cache refresh:** it lives in the hook's `applyIdentity`. The form calls it after a successful save and after its fresh read on mount, so a stale cached name is corrected without any write to the folder.
+- **Saved tagline type:** the `saved` outcome carries the tagline as `unknown`, as read from disk. Display goes through `displayTagline`, so a non-string value never renders.
+- **Unchanged fields:**
+  - `validateField` skips every check for a field that is unchanged after trimming. This is how legacy over-limit values pass untouched.
+  - A save that changes nothing does not write.
+- **Lone surrogates:** detected with the `\p{Cs}` regex.
+- **Key order:** a new `tagline` key is appended at the end of the manifest key order. Existing keys keep their order.
+- **Leave-decision focus:** focus starts on the decision's heading (D12), not on "Save identity". D9 and D12 read differently here, and the heading gives the screen-reader context first.
+- **Eager vs lazy copy:** the "Workspace identity" heading and the "About Glassbox" copy are eager in `SettingsModal`, so the section has a heading while the form chunk loads. All other identity copy is lazy, in `workspaceIdentityCopy.ts`.
+- **Tagline placement:** the rail tagline sits inside `.notes-rail__identity`, after the button, rather than as a sibling after the mast. It is in the same visual position and keeps the masthead as one group.
+- **Reconnect button:** the form shows a "Reconnect folder" button next to the read-only reason, so access can be regained without leaving Settings.
+- **Unreadable manifest:** if the manifest is unreadable when the form loads, it shows an alert and no fields. It never offers to create or replace the file.
+- **No target:** a folder workspace with no identity target, for example mid-swap, renders nothing.
+- **Blur validation:** errors are reported on blur without moving focus, as well as on Preview and Save. This was missing from the first pass and was found by the "name too long" story; a unit test now covers it.
+- **Bundle:** the initial route is 166,915 B gzip, +1,014 B over the 165,901 B baseline and inside the 168,973 B budget.
+  - `scripts/check-bundle.mjs` fails on any growth, and `--update` was not allowed for this build, so no `bench/editor/baselines/bundle.json` entry was added. This is left to the maintainer, as in Notes 02.
+  - The suggested justification is "Notes 03 (#31): workspace identity masthead and lazy identity form (+1,014 B)".
+  - The lazy form chunk is about 4.8 kB JS plus 0.9 kB CSS gzip.
+
+### Results
+
+- **Gates:**
+  - typecheck passes.
+  - oxlint: 26 warnings, unchanged.
+  - Prettier passes (`format:check`).
+  - `test:storybook`: 124 stories pass, including 24 new ones.
+  - Playwright: 92 pass on a temporary config, including the new rename e2e test.
+- **Full Vitest (no coverage):** 2,705 of 2,729 passed in the parallel run on a heavily loaded machine.
+  - The 24 failures were in App, BookStage and bench files that time out or stay on "Loading your notes…".
+  - Every one of those files passes when run on its own.
+  - Base b864cb1 also fails in the same combined serial run (1 failure).
+  - `test:coverage` was not run.
+- **Retrieval:** `npm run eval:retrieval` is unchanged. Every metric equals the comparator (Recall@5 0.738, MRR 0.682, false-answer 0.423, false-refusal 0.452).
+- **Bench (`bench:editor:smoke`):** base b864cb1 and head were run back to back on the same loaded machine. No regression.
+
+  | p95      | base     | head     |
+  | -------- | -------- | -------- |
+  | P1-small | 32.3 ms  | 32.1 ms  |
+  | P2       | 419.7 ms | 218.7 ms |
+  | P3a      | 201.6 ms | 163.8 ms |
+
+- **Visual baselines:** six darwin rail baselines were updated for the new masthead: `rail-{expanded,header,notes-collapsed}-{light,dark}`. The linux baselines need the `visual-baselines` workflow (R5).
+- **Existing tests:** none needed an intentional change. The no-backend masthead path is unchanged. New cases were added to `NotesRail.collapse.test.tsx`, `SettingsModal.test.tsx`, `useStorageBackend.test.ts`, `manifest.test.ts`, `recents.test.ts` and `identityChange.test.ts`.
+
+### Known limitations
+
+- **Storybook "saving" state:** there is no story for it. The in-memory folder cannot hold a write open, and the state is covered by the form unit tests.
+- **Story variants:** dark and 320 px variants exist for a representative subset of stories (filled, preview, too long, conflict, Browser-only, masthead), not for every state.
+- **App scenario 2:** it renames one folder to match the other ("Reading room") rather than renaming both to "Small observations". The hint and switch behaviour under test is the same.
+- **App scenario 6:** it checks rail search only. Ask's retrieval never receives the tagline by construction (D10), and that is not separately exercised at App level.
+
+### Review fixes
+
+1. **Reconnect could drop an unsaved identity (D6, D9).** Granting write access to a read-only folder reopens the workspace. That advances the guard and remounts the app, which closed Settings and silently discarded the draft.
+   - In the form, "Reconnect folder" now goes through the leave decision when access is `read` and the form is dirty.
+   - When access is `lost`, the workspace stays open, so Reconnect still runs at once and the draft is kept.
+   - In "Where notes are kept", Reconnect is now routed through `leaveIdentity`, like Connect and Disconnect. A clean form proceeds at once.
+   - In the read-only decision, Save is blocked, so the choices are Discard changes and Keep editing.
+   - Tests:
+     - `WorkspaceIdentityForm.test.tsx`: a clean form reconnects at once; a dirty read-only form asks first, and Discard then reconnects; lost access reconnects without asking.
+     - `SettingsModal.test.tsx`: Reconnect in "Where notes are kept" asks while the form is dirty.
+     - `App.workspaceIdentity.test.tsx`: a read-only folder asks, Keep editing keeps the draft, and Discard makes the workspace writable with `workspace.json` unchanged.
+2. **A blank cached name was announced raw.** The live status read `Opening ${pendingSwitch.name}…`, so a blank cached name was announced as "Opening …". It now uses `displayName()`.
+   - A grep found no other D2 workspace-name renders left raw. `picked.name` and `handle.name` are folder names, and `backend.workspaceName` is already display-normalised in the hook.
+   - App test: switching to a location cached with `name: ""` announces "Opening Untitled workspace…".
+3. **Focus was lost after a failed save from the leave decision.** When that save did not succeed, the decision closed and unmounted its focused button, so focus fell to `<body>`.
+   - A flag now makes a `useLayoutEffect` focus "Save identity" in the same commit, unless focus has already moved to a field error or the conflict heading.
+   - Keep editing uses the same path when the original element is gone.
+   - Form test: a permission failure while saving from the decision leaves focus on "Save identity", keeps the value and does not leave.
+
+Each new test was confirmed to fail with its fix reverted.
+
+**Intentionally changed existing test:** "lets a read-only folder edit and preview, but not save, and points at the reason" no longer clicks Reconnect after typing. A dirty read-only Reconnect now asks first, and that is covered by the new tests.
+
+**Gates after the fixes:**
+
+- typecheck passes.
+- oxlint: 26 warnings.
+- Prettier passes.
+- Affected Vitest files: 384 of 384.
+- All App test files, run serially: 147 of 147.
+- `test:storybook`: 124 of 124.
+- `e2e/workspaces.spec.ts` and `e2e/rail.spec.ts`: 33 of 33.
+- Bundle: 166,913 B gzip, +1,012 B over the baseline and within the 168,973 B budget. `check-bundle` still exits 1 on any growth, and `--update` was not used.
