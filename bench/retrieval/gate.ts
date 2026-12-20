@@ -42,6 +42,11 @@ export interface ComparatorView {
 export interface RunIdentity {
   adapterName: string;
   corpusChecksum: string;
+  /**
+   * An in-run comparison of two adapters over the same corpus (AI 05). Skips
+   * only the adapter-name check; a corpus mismatch still blocks.
+   */
+  crossAdapter?: true;
 }
 
 /**
@@ -59,7 +64,7 @@ export const comparatorMismatch = (
       `comparator corpus differs: comparator ${comparator.corpusChecksum}, this run ${current.corpusChecksum}`,
     );
   }
-  if (comparator.adapterName !== current.adapterName) {
+  if (!current.crossAdapter && comparator.adapterName !== current.adapterName) {
     problems.push(
       `comparator adapter differs: comparator ${comparator.adapterName}, this run ${current.adapterName}`,
     );

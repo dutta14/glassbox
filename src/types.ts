@@ -143,6 +143,21 @@ export interface CandidateDecision {
    * no authorship (the retrieval bench) and on answers saved before AI 03.
    */
   authorship?: "owner" | "other" | "unknown";
+  /* Set only on answers ranked through the provider seam (AI 05). */
+  /** Position in the keyword ranking; null when keyword did not rank it. */
+  keywordRank?: number | null;
+  /** The semantic provider's verdict on this candidate, judged on its own. */
+  semantic?: {
+    /** Position in the semantic ranking; null when it did not rank it. */
+    rank: number | null;
+    eligible: boolean;
+    /** Why semantic set it aside, when it ranked it and it fell short. */
+    rejection?: "similarity-below-threshold";
+    /** Verbatim offsets in chunk.text of the sentence closest to the question. */
+    closest?: { start: number; end: number };
+  };
+  /** 1-based position after reciprocal rank fusion. */
+  fusedRank?: number;
 }
 
 /**
@@ -171,6 +186,25 @@ export interface Answer {
   interval?: string;
   /** The Explore scope this question can be seen across time in (AI 04). */
   explore?: ExploreScope;
+  /** Which providers ranked this answer (AI 05). Absent: keyword only. */
+  retrieval?: AnswerRetrieval;
+}
+
+/**
+ * How an answer was ranked through the provider seam (AI 05 D8). An answer
+ * without it is a keyword answer, as every answer saved before AI 05 is.
+ */
+export interface AnswerRetrieval {
+  /** "semantic-only" is an evaluation candidate; the app never ships it. */
+  mode: "keyword" | "hybrid" | "semantic-only";
+  /** Why semantic did not take part, when it was on. */
+  fallback?: "timeout" | "starting" | "paused" | "unavailable" | "stale";
+  /** Versioned policy ids, e.g. "keyword-tfidf@1". */
+  policies: string[];
+  embedderId?: string;
+  coverage?: { indexed: number; eligible: number };
+  /** Which provider made the leading passage eligible. */
+  lead?: "keyword" | "semantic" | "both";
 }
 
 /** One comparison period, as typed: inclusive "YYYY-MM-DD" days. */

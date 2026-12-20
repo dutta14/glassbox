@@ -19,3 +19,7 @@ blob-report
 bench/editor/results/
 # Retrieval evaluation run output. Baselines live in bench/retrieval/baselines/.
 bench/retrieval/results/
+
+# Local-only semantic evaluation: the on-demand runtime install and the
+# pinned model files (scripts/eval-semantic-local.mjs). Never committed.
+.cache/

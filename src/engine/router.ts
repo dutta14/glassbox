@@ -79,7 +79,7 @@ const listTitles = (
     })
     .join("\n");
 
-interface AnswerParts {
+export interface AnswerParts {
   text: string;
   kind: ResultKind;
   intent: IntentName;
@@ -97,7 +97,7 @@ interface AnswerParts {
 
 /* First-person authorship: the asker is claiming the passages as their own,
    which is exactly what an archive cannot vouch for. */
-const SELF_ATTRIBUTION = /\b(?:I wrote|did I write|my own words)\b/i;
+export const SELF_ATTRIBUTION = /\b(?:I wrote|did I write|my own words)\b/i;
 
 const limitationsFor = (
   request: StructuredRequest,
@@ -137,7 +137,7 @@ const dateProblemCopy = ({
   };
 };
 
-const answer = (parts: AnswerParts): Answer => {
+export const answer = (parts: AnswerParts): Answer => {
   const sources = parts.sources ?? [];
   return {
     text: parts.text,
@@ -277,7 +277,8 @@ const FRAMING = new Set(
 /* A question that asks for a reason. Term overlap can find a passage that
    mentions the same things; it cannot establish that the passage is the
    reason. */
-const EXPLANATION = /^\s*why\b|\bwhat made me\b|\bthe reason\b|\bhow come\b/i;
+export const EXPLANATION =
+  /^\s*why\b|\bwhat made me\b|\bthe reason\b|\bhow come\b/i;
 
 /** Runner-up scores within this share of the leader count as a tie. */
 const TIE_SHARE = 0.8;
@@ -293,7 +294,7 @@ const sameTerms = (a: readonly string[], b: readonly string[]): boolean => {
  * heuristic, not a meaning detector: it catches the two cases lexical scores
  * cannot settle, and says nothing about the rest.
  */
-const needsMeaning = (
+export const needsMeaning = (
   request: StructuredRequest,
   eligible: readonly CandidateDecision[],
 ): boolean => {
@@ -307,7 +308,7 @@ const needsMeaning = (
   );
 };
 
-const meaningTermsOf = (
+export const meaningTermsOf = (
   decision: CandidateDecision,
   request: StructuredRequest,
   index: TfIdfIndex,
@@ -341,7 +342,7 @@ const notFoundReason = (top: ScoredChunk | undefined): string => {
 const SHOWN = 3;
 
 /** Records declared authorship on each decision. Never filters by it. */
-const withAuthorship = (
+export const withAuthorship = (
   decisions: CandidateDecision[],
   authorship: AuthorshipMap | undefined,
 ): CandidateDecision[] =>
@@ -522,7 +523,7 @@ export const route = (
 };
 
 /** The tags prose may name: those the answerable notes carry. */
-const vocabularyOf = (notes: readonly Note[]): RequestVocabulary => {
+export const vocabularyOf = (notes: readonly Note[]): RequestVocabulary => {
   const tags = new Set<string>();
   for (const note of answerable([...notes]))
     for (const tag of note.tags) tags.add(tag);

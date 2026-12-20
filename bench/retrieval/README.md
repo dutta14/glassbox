@@ -135,6 +135,15 @@ A development run checks families from the manifest index and checks the develop
 
 `adapter.ts` defines `RetrievalAdapter { name, revision, description, retrieve(query, corpus, now) }`, returning `{ ranked, selected, listed, refused, route }` (a passage in `selected`, or a list in `listed`). `createTfidfRouterAdapter` wraps `createIndex` and `route` from `src/engine/router.ts` with the fixed `now`. A later approach (BM25, dense, synthesis) adds an adapter and reuses these metrics unchanged. A stochastic adapter records its seeds in `manifest.json` (`runner.seeds`); the harness already runs `runner.repeats` times and exits 2 if the runs differ.
 
+## Semantic candidates (AI 05)
+
+`npm run eval:retrieval:candidates` compares four arms on the development partition with the same metrics: `tfidf` (the shipped engine, the comparator), `bm25`, `dense` (embedding cosine only) and `hybrid` (reciprocal rank fusion, k = 60, of the keyword and semantic rankings, via `executeWith` in `src/engine/fusion.ts`). It sweeps τ over {0.3, 0.35, 0.4, 0.45, 0.5}, applies gates G1–G7 from `specs/roadmap-architecture/ai-05-semantic-retrieval.md`, and writes `results/candidates-<embedder>-<stamp>.{json,md}`.
+
+- The default embedder is the deterministic fake (`fake-hash-v1`). It tests plumbing only; its numbers are not evidence, and the report says so first. CI runs this.
+- `npm run eval:retrieval:semantic-local -- [--record]` is the real-model run. It installs `onnxruntime-web` and `@huggingface/tokenizers` at pinned versions into `.cache/semantic-runtime/` (outside the lockfile), downloads `Xenova/all-MiniLM-L6-v2` int8 at a pinned revision into `.cache/semantic/` with sha256 checks, then runs the candidates with `--embedder minilm`. `.cache/` is gitignored. It needs the network the first time; CI never runs it, and `--embedder minilm` is refused when `CI` is set.
+- `--record` writes `decisions/ai-05-semantic-<sha>-<YYYYMMDD>-dev.{json,md}` and refuses to overwrite. `--release` is refused: the held-out run is an owner decision.
+- Each arm is prepared twice and the vector checksums must match, or the run exits 2.
+
 ## Licensing
 
 Every fixture declares `licence: Synthetic` with an author and a date. A fixture that does not fails the run, naming the file; a licence is never assumed. The repository's code licence does not cover the fixtures.
@@ -164,3 +173,5 @@ Public dataset release: **Blocked**. The dataset redistribution licence is not y
 | `gate.ts`, `report.ts`      | The regression gate and the JSON and Markdown reports                 |
 | `cli.ts`, `run.ts`          | The CLI with injectable side effects, and its Node entry point        |
 | `validation/`               | Adversarial adapters and test support, used by tests only             |
+| `candidates/`               | AI 05: BM25, dense and hybrid arms, τ grid, gates and decision        |
+| `decisions/`                | Recorded AI 05 decision reports (append-only)                         |

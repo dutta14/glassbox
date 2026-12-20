@@ -177,6 +177,8 @@ jobs:
       - run: npm ci
       - name: Development partition, compared with the committed baseline
         run: npm run eval:retrieval
+      - name: AI 05 candidates harness, fake embedder (plumbing check, about 2 s)
+        run: npm run eval:retrieval:candidates
       - uses: actions/upload-artifact@v7
         if: always()
         with:

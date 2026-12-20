@@ -19,6 +19,8 @@
     "bench:editor:validate": "vitest run --config vitest.bench.config.ts",
     "eval:retrieval": "node bench/retrieval/run.ts --compare",
     "eval:retrieval:release": "node bench/retrieval/run.ts --release --compare",
+    "eval:retrieval:candidates": "node bench/retrieval/candidates/run.ts",
+    "eval:retrieval:semantic-local": "node scripts/eval-semantic-local.mjs",
     "bench:bundle": "node scripts/check-bundle.mjs",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",

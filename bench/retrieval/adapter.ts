@@ -45,11 +45,31 @@ export interface RetrievalCorpus {
   rankDepth: number;
 }
 
+/** What an adapter's preparation computed, so a model run is reproducible. */
+export interface PrepareReport {
+  embedderId: string;
+  /** sha256 over every passage and query vector's Float32 bytes, in a fixed order. */
+  vectorChecksum: string;
+  passages: number;
+  queries: number;
+  ms: number;
+}
+
 export interface RetrievalAdapter {
   name: string;
   revision: string;
   description: string;
   retrieve: (query: string, corpus: RetrievalCorpus, now: Date) => Retrieval;
+  /**
+   * Optional async work before any retrieve (AI 05): a dense adapter embeds
+   * every passage and query here, so `retrieve` stays synchronous. `now`
+   * fixes how each question is interpreted, which decides the text embedded.
+   */
+  prepare?: (
+    corpus: RetrievalCorpus,
+    queries: readonly string[],
+    now: Date,
+  ) => Promise<PrepareReport>;
 }
 
 export const chunkIdOf = (chunk: Pick<ScoredChunk, "noteId" | "position">) =>
@@ -70,7 +90,7 @@ export const indexFor = (notes: readonly Note[]): TfIdfIndex => {
  * A recent or tag answer is a list of `Title (date)` lines. Map each line
  * back to its note by title, in the order shown.
  */
-const listedNotes = (text: string, notes: readonly Note[]): Note[] => {
+export const listedNotes = (text: string, notes: readonly Note[]): Note[] => {
   const byLength = [...notes].sort((a, b) => b.title.length - a.title.length);
   return text
     .split("\n")
