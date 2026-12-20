@@ -3,7 +3,7 @@ import type { Note } from "../types";
 import type { ImportWriteResult } from "../hooks/useNotes";
 import { emptyProvenance, type ProvenanceDoc } from "../provenance/types";
 import { contentRevision } from "../provenance/evidence";
-import { buildPreview, TAGS_OR_FORMAT } from "./preview";
+import { buildPreview, TAGS_OR_FORMAT, UPDATE_LOCKED } from "./preview";
 import { readSource } from "./source";
 import {
   COMMIT_FAILED,
@@ -394,6 +394,57 @@ describe("changed sources", () => {
     expect(h.state.notes).toHaveLength(1);
     expect(h.state.notes[0].body).toBe("Second");
     expect(h.state.doc.records[row.noteId!].authorship.metaRevision).toBe(1);
+  });
+
+  /* Review fix (notes-04): an Update builds a note without the file's source,
+     which the folder store would write as a new Glassbox file before deleting
+     the user's original. A Markdown document offers only Keep and Skip. */
+  it("never updates a note that is an ordinary Markdown file in the folder", async () => {
+    const { h } = await setup();
+    h.state.notes = h.state.notes.map((n) => ({
+      ...n,
+      source: {
+        path: "river.md",
+        kind: "markdown" as const,
+        titleSource: "first heading" as const,
+        diagnostics: [],
+        metadataLocked: true,
+        rawFrontMatter: null,
+        revision: "r",
+        idOrigin: "registry" as const,
+        newline: "lf" as const,
+        declaredAuthorship: null,
+        text: n.body,
+      },
+    }));
+    const [row] = buildPreview(
+      [await src("Second", "a.md")],
+      h.state.notes,
+      h.state.doc,
+    );
+    expect(row.changed?.updateLocked).toBe(UPDATE_LOCKED);
+    expect(row.reviewReasons).toContain(UPDATE_LOCKED);
+
+    const p = plan(
+      [row],
+      h,
+      new Map([
+        [row.key, { ...defaultChoice(row), changeAction: "update" as const }],
+      ]),
+    );
+    expect(p.notes).toEqual([]);
+    await runImport(p, h.deps);
+    expect(h.state.writes).toHaveLength(1); // the first import only
+    expect(h.state.notes[0].body).toBe("First");
+
+    const keep = plan(
+      [row],
+      h,
+      new Map([
+        [row.key, { ...defaultChoice(row), changeAction: "keep" as const }],
+      ]),
+    );
+    expect(keep.keepCurrent).toHaveLength(1);
   });
 
   it("Update keeps the note's verse format and Keep out of Ask", async () => {

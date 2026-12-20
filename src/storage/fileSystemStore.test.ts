@@ -26,11 +26,16 @@ class FakeDir {
     return {
       kind: "file" as const,
       name,
-      getFile: async () => ({
-        name: f.name,
-        lastModified: f.lastModified,
-        text: async () => f.contents,
-      }),
+      getFile: async () => {
+        const bytes = new TextEncoder().encode(f.contents);
+        return {
+          name: f.name,
+          lastModified: f.lastModified,
+          size: bytes.byteLength,
+          text: async () => f.contents,
+          arrayBuffer: async () => bytes.buffer,
+        };
+      },
       createWritable: async () => {
         let buf = "";
         return {
@@ -162,7 +167,9 @@ it("identifies notes by frontmatter id, so renaming a file in Finder does not du
   expect(await s.list()).toHaveLength(1);
 });
 
-it("skips a corrupt file instead of losing the whole library", async () => {
+/* Notes 04: a file with no front matter is an ordinary Markdown document,
+   not a corrupt one, so it is listed beside the Glassbox note. */
+it("opens a plain Markdown file beside the Glassbox notes", async () => {
   const d = new FakeDir();
   const s = store(d);
   await s.put(mk("a1", "Good", "fine", "2026-01-02T00:00:00.000Z"));
@@ -171,8 +178,11 @@ it("skips a corrupt file instead of losing the whole library", async () => {
     new FakeFile("garbage.md", "not frontmatter at all"),
   );
   const listed = await s.list();
-  expect(listed).toHaveLength(1);
-  expect(listed[0].id).toBe("a1");
+  expect(listed).toHaveLength(2);
+  const plain = listed.find((n) => n.id !== "a1");
+  expect(plain?.title).toBe("garbage");
+  expect(plain?.body).toBe("not frontmatter at all");
+  expect(plain?.source?.kind).toBe("markdown");
 });
 
 it("ignores non-markdown files in the folder", async () => {
@@ -249,10 +259,9 @@ it("adopts existing files AND unions them with subsequently put notes", async ()
   expect(listed.find((n) => n.id === "own-1")!.body).toBe("own body");
 });
 
-it("collapses two files with the same frontmatter id to the newer updatedAt (last-write-wins)", async () => {
-  // Drive can legitimately leave two files carrying the same id (e.g. a
-  // conflicted copy, or a rename that raced with a write). list() must
-  // deduplicate on id and prefer the newer updatedAt.
+/* Notes 04 D4: two files claiming one id are both shown and flagged, never
+   merged. The newer keeps the id; the other gets a registry id. */
+it("shows both files that claim the same frontmatter id and flags them", async () => {
   const d = new FakeDir();
   const older = mk(
     "dup",
@@ -272,13 +281,17 @@ it("collapses two files with the same frontmatter id to the newer updatedAt (las
   const s = store(d);
   const listed = await s.list();
 
-  expect(listed).toHaveLength(1);
-  expect(listed[0].id).toBe("dup");
-  // Both halves of the assertion matter: the newer wins AND the older is gone.
-  expect(listed[0].body).toBe("NEWER CONTENT");
-  expect(listed[0].title).toBe("Newer title");
-  expect(listed.some((n) => n.body === "OLDER CONTENT")).toBe(false);
-  expect(listed.some((n) => n.title === "Older title")).toBe(false);
+  expect(listed).toHaveLength(2);
+  const kept = listed.find((n) => n.id === "dup");
+  const other = listed.find((n) => n.id !== "dup");
+  expect(kept?.body).toBe("NEWER CONTENT");
+  expect(other?.body).toBe("OLDER CONTENT");
+  expect(other?.source?.idOrigin).toBe("registry");
+  for (const note of listed) {
+    expect(note.source?.diagnostics.map((x) => x.code)).toContain(
+      "duplicate-id",
+    );
+  }
 });
 
 it("adopts a note whose frontmatter dates are unparseable, falling back to file lastModified", async () => {

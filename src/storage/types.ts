@@ -1,4 +1,5 @@
 import type { Book, Conversation, Note } from "../types";
+import type { FileDiagnostic } from "../document/types";
 import type { WorkspaceScope } from "../workspace/scope";
 
 /**
@@ -57,6 +58,23 @@ export interface NotesStore {
    * this rather than pretending to and always failing.
    */
   readAsset?(path: string): Promise<Blob | null>;
+
+  /**
+   * What the last completed `list()` could not load, and why (notes-04 D6).
+   * Optional: only a folder has files that can fail on their own.
+   */
+  lastDiagnostics?(): FileDiagnostic[];
+
+  /** The rest of what the last load found, for the rail's problems panel. */
+  lastLoadReport?(): LoadReport;
+}
+
+export interface LoadReport {
+  files: FileDiagnostic[];
+  /** `.markdown` files, which this milestone does not open. */
+  otherIgnored: number;
+  /** One sentence for the whole load, such as a registry that could not be saved. */
+  notice: string | null;
 }
 
 /**

@@ -143,3 +143,63 @@ describe("useNotes: loaded", () => {
     await waitFor(() => expect(result.current.loaded).toBe(true));
   });
 });
+
+/* Notes 04 D2, criterion 10: a document's own front matter can say who wrote
+   it, and being in the workspace is never taken to mean the owner did. */
+describe("useProvenance: authorship a document declares", () => {
+  const doc = (id: string, declared: "owner" | "other" | null): Note => ({
+    ...note,
+    id,
+    source: {
+      path: `${id}.md`,
+      kind: "markdown",
+      titleSource: "first heading",
+      diagnostics: [],
+      metadataLocked: true,
+      rawFrontMatter: null,
+      revision: "r",
+      idOrigin: "registry",
+      newline: "lf",
+      declaredAuthorship: declared,
+      text: "",
+    },
+  });
+
+  it("reads authorship: owner as owner, anything else as other, and nothing as unknown", async () => {
+    const store: ProvenanceStore = {
+      kind: "local",
+      load: async () => emptyProvenance(),
+      commit: vi.fn(),
+    };
+    const notes = [
+      doc("mine", "owner"),
+      doc("theirs", "other"),
+      doc("plain", null),
+    ];
+    const { result } = renderHook(() => useProvenance(store, notes, true));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.authorship.get("mine")?.classification).toBe("owner");
+    expect(result.current.authorship.get("theirs")?.classification).toBe(
+      "other",
+    );
+    expect(result.current.authorship.has("plain")).toBe(false);
+  });
+
+  it("lets an import record's authorship stand over the front matter", async () => {
+    const saved: ProvenanceDoc = {
+      ...emptyProvenance(),
+      revision: 1,
+      records: { a: { ...pending, state: "saved" } },
+    };
+    const store: ProvenanceStore = {
+      kind: "local",
+      load: async () => saved,
+      commit: vi.fn(),
+    };
+    const { result } = renderHook(() =>
+      useProvenance(store, [doc("a", "owner")], true),
+    );
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.authorship.get("a")?.classification).toBe("unknown");
+  });
+});

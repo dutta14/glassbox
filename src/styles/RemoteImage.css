@@ -1,0 +1,52 @@
+/* An image on another server, not fetched until asked for
+   (specs/roadmap-architecture/notes-04-ordinary-markdown.md D5). Says what it
+   is and where it would come from, so the choice to load it is informed. */
+.remote-image {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-5) 0 var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: var(--leading-normal);
+  white-space: normal;
+  cursor: auto;
+}
+
+.remote-image--inline {
+  display: inline-flex;
+  margin: 0;
+  padding: 0 var(--space-2);
+}
+
+.remote-image__alt {
+  font-style: italic;
+  color: var(--color-text);
+}
+
+.remote-image__host {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.remote-image__load {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  background: none;
+  border: 0;
+  font: inherit;
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .remote-image__load {
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+}

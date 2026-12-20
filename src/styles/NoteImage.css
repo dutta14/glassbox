@@ -29,3 +29,16 @@
   font-style: italic;
   text-align: center;
 }
+
+.note-image--inline {
+  display: inline;
+  max-height: 1.5em;
+  margin: 0;
+  vertical-align: middle;
+}
+
+.note-image__pending--inline {
+  display: inline-block;
+  min-height: 0;
+  margin: 0;
+}

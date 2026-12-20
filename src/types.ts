@@ -1,3 +1,4 @@
+import type { DocumentSource } from "./document/types";
 /**
  * How a note is set. Prose wraps into paragraphs and can carry a drop cap;
  * verse keeps the line breaks it was typed with.
@@ -24,6 +25,12 @@ export interface Note {
    * a date question leaves it out. Absent on every note that has a date.
    */
   dateUnknown?: true;
+  /**
+   * Where a note read from a folder came from, and what may be written back
+   * (notes-04 D1). Absent for browser storage. Held in memory only: it is
+   * never serialised into a note file.
+   */
+  source?: DocumentSource;
 }
 
 export interface Chunk {

@@ -330,12 +330,17 @@ const changedSource = (
     ownTags(current.tags) !== ownTags(source.tags) ||
     (current.format ?? "prose") !== (source.glassboxNote?.format ?? "prose") ||
     (isExcluded(current) && !source.excluded);
+  const updateLocked =
+    current.source?.kind === "markdown" || current.source?.metadataLocked
+      ? UPDATE_LOCKED
+      : null;
   const reasons = ["Source changed since import"];
-  if (editedSinceImport)
+  if (updateLocked) reasons.push(updateLocked);
+  else if (editedSinceImport)
     reasons.push(
       "Edited in Glassbox since import. Updating replaces those edits.",
     );
-  if (tagsOrFormatDiffer) reasons.push(TAGS_OR_FORMAT);
+  if (tagsOrFormatDiffer && !updateLocked) reasons.push(TAGS_OR_FORMAT);
   return row({
     status: "Needs review",
     reason: "Source changed since import",
@@ -346,9 +351,13 @@ const changedSource = (
       editedSinceImport,
       tagsOrFormatDiffer,
       keptOutOfAsk: isExcluded(current),
+      updateLocked,
     },
   });
 };
+
+export const UPDATE_LOCKED =
+  "Update isn't available: this note is a Markdown file in your folder, and Glassbox changes it only when you edit its text. Choose Keep current or Skip.";
 
 export const TAGS_OR_FORMAT =
   "Tags or format changed in Glassbox. Updating keeps the note's format and Keep out of Ask; its other tags come from the file.";

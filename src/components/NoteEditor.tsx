@@ -16,6 +16,7 @@ import { NoteImage } from "./NoteImage";
 import { NoteNav } from "./NoteNav";
 import { useNoteReading } from "../hooks/useNoteReading";
 import { ReadingView } from "./NoteReading";
+import { lockedReason, titleDescription } from "../document/messages";
 import "../styles/NoteEditor.css";
 
 interface NoteEditorProps {
@@ -43,6 +44,8 @@ interface NoteEditorProps {
   saveStatus?: SaveStatus | null;
   /** Writes the note again after "Save failed". */
   onRetrySave?: () => void;
+  /** Said beside the save status: why a save was refused, or what it changed. */
+  saveMessage?: string | null;
 }
 
 const SAVE_STATUS_TEXT: Record<SaveStatus, string> = {
@@ -182,6 +185,7 @@ export const NoteEditor = ({
   onDone,
   saveStatus,
   onRetrySave,
+  saveMessage = null,
 }: NoteEditorProps) => {
   const scrollRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
@@ -456,6 +460,10 @@ export const NoteEditor = ({
     [note.body.length, readOffset],
   );
 
+  const lockReason = lockedReason(note.source);
+  const titleLocked = lockReason !== null;
+  const titleNoteId = `editor-title-note-${note.id}`;
+
   return (
     <section
       id="editor-panel"
@@ -486,6 +494,7 @@ export const NoteEditor = ({
               className={`editor__save-text${saveStatus === "failed" ? " editor__save-text--failed" : ""}`}
             >
               {saveStatus === null ? "" : SAVE_STATUS_TEXT[saveStatus]}
+              {saveStatus !== null && saveMessage ? `. ${saveMessage}` : ""}
             </span>
             {saveStatus === "failed" && onRetrySave && (
               <button
@@ -505,9 +514,26 @@ export const NoteEditor = ({
           rows={1}
           placeholder={COPY.placeholderTitle}
           value={note.title}
+          /* A Markdown document's title is read from its file and never
+             written back (notes-04 D7), so it is shown, not edited. */
+          readOnly={titleLocked}
+          aria-describedby={titleLocked ? titleNoteId : undefined}
           onKeyDown={handleTitleKeyDown}
-          onChange={(e) => handleTitleChange(e.target.value)}
+          onChange={(e) => {
+            if (!titleLocked) handleTitleChange(e.target.value);
+          }}
         />
+        {titleLocked && note.source && (
+          <p id={titleNoteId} className="editor__title-note">
+            {titleDescription(note.source)}
+            {lockReason && (
+              <>
+                {" "}
+                <span className="editor__title-lock">{lockReason}</span>
+              </>
+            )}
+          </p>
+        )}
         {/* Placed above the rule rather than below it, because it says where
             this note sits rather than anything about the writing that follows. */}
         {book && (

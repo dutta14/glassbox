@@ -117,3 +117,25 @@
   color: var(--color-negative);
   background: var(--color-negative-light);
 }
+
+/* Why a disabled item cannot be used (notes-04 D7). Inside the menu so the
+   item's description is next to it, not only in the accessibility tree. */
+.note-row__menu-item[aria-disabled="true"] {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.note-row__menu-item[aria-disabled="true"]:hover,
+.note-row__menu-item[aria-disabled="true"]:focus-visible {
+  color: var(--color-text-muted);
+}
+
+.note-row__menu-note {
+  max-width: 28ch;
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-2)
+    calc(var(--space-3) + 16px + var(--space-2));
+  font-size: var(--fs-xs);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+}

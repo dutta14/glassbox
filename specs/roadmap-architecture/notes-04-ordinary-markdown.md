@@ -341,4 +341,194 @@ sanitised text is never handed to the engine. Exclusion tags, `dateUnknown` and 
 
 ## Build notes
 
-(Filled in by the build.)
+Built on `feat/notes-04-ordinary-markdown`. These notes record where the build differs from the contract, the choices it had to make, and what was measured.
+
+### Deviations, with reasons
+
+1. **The folder store and the envelope/registry are lazy, not on the boot path (D1).**
+   - With D1 taken literally, the initial route grew by 8.3 KB gzip, well over the 3 KB budget.
+   - `fileSystemStore` is now reached through `src/storage/lazyFileSystemStore.ts`. This is a proxy `NotesStore`, following the `src/provenance/lazy.ts` precedent: `kind`, `label` and `isAvailable` are synchronous, every async method imports the real store first, and the report getters return empty defaults until it has loaded.
+   - `isFolderStoreSupported` and `NOTES_DIR` moved to `src/storage/folderSupport.ts`, and `fileSystemStore` re-exports them.
+   - `workspace/discover.ts` imports `envelope` and `registry` inside its async function.
+   - Still eager: `linkPolicy`, `messages`, `problems`, `links`, `write.ts` (for `DocumentChangedOnDisk` in `useNotes`) and `DocumentBody`.
+   - Behaviour is unchanged. A folder workspace was already asynchronous to open.
+2. **The remote-image placeholder is lazy (D5).**
+   - `NoteImage` loads `RemoteNoteImage`, which holds `classifyImage` and `RemoteImage`, inside `Suspense fallback={null}`.
+   - A remote leading image appears one small chunk later than a relative one.
+   - Relative images still go straight through `readAsset`.
+3. **The announcement has its own live region (D7).**
+   - The contract assumed there was already a polite live region for "n files need attention". The rail had none that fit.
+   - A visually hidden `aria-live="polite"` region was added to the rail footer.
+4. **Envelope additions beyond the D1 shape.**
+   - **Additions:** `gap` (the bytes between front matter and body), `rawBody`, `text` (the full decoded original, used by Show source), `meta`, `newline` and `declaredAuthorship`.
+   - **The store's `LoadReport`:** `fileSystemStore` also exposes `lastLoadReport()`, holding the ignored count and the registry notice. `useNotes` passes it on as `loadReport`. Both feed the problems panel.
+5. **The fingerprint is FNV-1a over the raw bytes.** It is sync, cheap and needs no latin1 string. `revision` still uses `src/provenance/evidence.ts`.
+6. **Discovery (Notes 01) uses a read-only registry.**
+   - So that discovery writes nothing outside `.glassbox/documents.json`, it assigns ids per inventory and does not persist them.
+   - It still reads oversize files, because it backs them up.
+   - It keeps its existing "unreadable" wording, using D6's messages for UTF-8 failures.
+7. **Footnotes are disabled and stay literal text**, as D5 says ("other extensions turned off"). The sample-set test asserts this.
+8. **`isBlockProblem` narrows the metadata lock message.**
+   - Only `front-matter-*` diagnostics give "Metadata could not be read. Source was kept unchanged."
+   - Duplicate-id, title-not-text, date-unreadable and authorship-invalid show as individual colophon notices.
+   - The contract groups these as "metadata diagnostics", but the blanket message would be false for a readable block.
+
+### Decisions the contract left open
+
+- **BOM files:** a file with a BOM is never `glassbox`, even when strict `parseNote` would accept it. Writing it through `serialiseNote` would drop the BOM.
+- **Source dates:** keys are tried in the order `createdAt`, `published`, `date`, `created`. A bare `YYYY-MM-DD` maps to local noon, so it doesn't shift a day across time zones. A document with no readable date falls back to file `lastModified`, marked `dateUnknown`.
+- **Which file keeps a duplicate id:**
+  - Files are ordered by newest declared `updatedAt`, then by path.
+  - A losing file's `idOrigin` is `"source"` if its id still matches its declared one, otherwise `"registry"`.
+  - If the loser is a legacy glassbox file and gets edited, its registry id is written into it.
+- **Declared authorship:** `metaRevision` is `0` for front-matter authorship. An import provenance record still overrides front matter.
+- **Invalid UTF-8 offset:** the reported byte is the start of the ill-formed sequence.
+- **Show source / Show reading:** the toggle appears only for `markdown` documents and for legacy files that carry a title label or diagnostics.
+- **Remote images:**
+  - The gate applies everywhere `NoteImage` is used, including the feed and book stage.
+  - After "Load image" is pressed, focus moves to the loaded image.
+- **BookStage:** soft breaks render as spaces (page layout), and no `readAsset` is passed there.
+- **The problems dialog:**
+  - "Open" is a button that calls `onSelect`, because documents are routed in-app rather than linked.
+  - The registry notice also appears in the rail footer.
+  - The attention button renders only when the count is above zero.
+- **Registry notice wording:** "Document ids couldn't be saved. They may change next time."
+
+### Measured
+
+- **Initial-route bundle:**
+  - 163,670 → 166,519 B gzip, **+2,849 B**, within the 3 KB budget (js 148,201 → 150,759; css 15,469 → 15,760).
+  - `bench:bundle` exits 1 on any growth unless `--update` is passed. Per instructions, it was not updated.
+- **Lazy chunks (gzip):**
+  - MarkdownView (parser and renderer): 25.24 KB js, 0.74 KB css
+  - envelope: 3.10 KB
+  - fileSystemStore: 1.99 KB
+  - frontmatter: 1.24 KB
+  - DocumentProblems: 1.20 KB js, 0.42 KB css
+  - RemoteImage: 0.97 KB js, 0.41 KB css
+  - registry: 0.73 KB
+  - RemoteNoteImage: 0.24 KB
+  - ImportDialog shrank from 11.03 to 10.40 KB because `frontmatter` is now shared.
+- **Vitest:**
+  - The last full parallel run covered 144 files and 2,043 tests.
+  - Under load average around 30, 12 files failed with timeouts: App.*, AdoptionReview, BookStage, ChatPanel.scope, ImportDialog and bench/retrieval/cli.
+  - All 12 passed when rerun serially (238 tests), so they are load flakes, not regressions.
+  - The `useNotes.noop` file, extended with the D3 open/close test after that run, passes 6/6.
+- **Unit tests in `src/document/`:** envelope 25 (41 cases with the tables), registry 14, linkPolicy 27, frontmatter 8, MarkdownView 20.
+- **Typecheck:** clean.
+- **oxlint:** 21 warnings, unchanged.
+- **Prettier:** clean.
+- **Storybook tests:** 45/45 on rerun. The first run, made while e2e ran alongside it, hit 6 × 15 s timeouts.
+- **Playwright (darwin):**
+  - 69 passed with `--workers=3`, including the new `e2e/documents.spec.ts`.
+  - Port 5199 was held by another project, so the run used a temporary config on 5211, since deleted.
+  - Seven cold-start 30 s timeouts in an earlier run all passed on rerun.
+  - No visual snapshots changed.
+- **`eval:retrieval`:**
+  - Identical to comparator `503b0c8`: Recall@5 0.738, MRR 0.682, false-answer 0.423, false-refusal 0.452, ambiguous 0.583, citations 1.000.
+  - The gate reports "Not evaluated (supported-cases-retained)".
+
+### Known limitations
+
+- A file renamed outside Glassbox gets a new id. Rename continuity is Notes 08's.
+- There is no metadata editing for `markdown` documents in this milestone. Tags follow body hashtags in memory only.
+- `.markdown` files are ignored and counted, not opened.
+- A symlink that escapes the root can't be detected through the File System Access API. `readAsset` and the link policy refuse traversal syntax only.
+- The 5 MiB guardrail is the contract's limit, not a measured editor capability.
+- A remote image that has been loaded stays loaded only for that session.
+
+### QA traceability (spec acceptance criteria → tests)
+
+1. **Bytes untouched by opening:**
+   - `envelope.test.ts` "golden bytes: parse then serialise with the body unchanged"
+   - `registry.test.ts` "opening a document writes nothing but the registry"
+   - `useNotes.noop.test.ts` "writes nothing for an open and close, a title change or a format change"
+   - `e2e/documents.spec.ts` (bytes compared after reload)
+2. **Body edit round trip:**
+   - `envelope.test.ts` "body edits change only the body bytes"
+   - `registry.test.ts` "writes a body edit to the same file…", "refuses to save over a file that changed on disk", "saves again after a save…"
+   - `fileSystemStore.test.ts` "opens a plain Markdown file beside the Glassbox notes"
+3. **Title precedence:**
+   - `envelope.test.ts` "title precedence (criterion 3)"
+   - `NoteEditor.document.test.tsx` (read-only title with its source description)
+   - `MarkdownView.test.tsx` "leaves out the H1 the title was taken from, and only that one"
+   - `e2e/documents.spec.ts` "Title from first heading"
+4. **Stable ids, registry and duplicates:**
+   - `registry.test.ts` "document registry (criterion 4)": same id per load, write only on new paths, declared ids, duplicates, two workspaces, write failure
+5. **CommonMark/GFM rendering:**
+   - `MarkdownView.test.tsx` "the CommonMark and GFM sample set (criterion 5)"
+   - the `MarkdownView.stories.tsx` Sample story
+   - `e2e/documents.spec.ts` (table, list, strong)
+6. **Unreadable YAML stays visible, with metadata locked:**
+   - `envelope.test.ts` "YAML that cannot be read safely (criterion 6)"
+   - `frontmatter.test.ts`
+   - `NoteEditor.document.test.tsx` "Metadata could not be read"
+7. **Legacy notes and verse unchanged:**
+   - `envelope.test.ts` "reads a strict legacy file as glassbox…" and the legacy golden bytes
+   - `MarkdownView.test.tsx` "verse keeps the literal view (criterion 7)"
+   - the existing `markdown.test.ts` and the `fileSystemStore.test.ts` legacy cases
+   - `NoteEditor.document.test.tsx` (a Glassbox note stays editable)
+8. **Raw HTML and unsafe links are inert:**
+   - `MarkdownView.test.tsx` "raw HTML stays literal (criterion 8)"
+   - `linkPolicy.test.ts` "classifyLink"
+   - the `MarkdownView.stories.tsx` HostileSource story
+9. **Links, root boundary and remote images:**
+   - `linkPolicy.test.ts` (traversal, encoded residue, drive letters, NUL, schemes)
+   - `MarkdownView.test.tsx` "remote images (criterion 9)" and "links a relative .md target…"
+   - `NoteImage.test.tsx` "does not ask the folder for a web address, and loads it only when asked"
+10. **Tags, ai-generated, authorship, exclusion and dates downstream:**
+    - `envelope.test.ts` "carries front matter tags, body hashtags, exclusion and ai-generated", "reads declared owner authorship and never assumes it", "uses a source date and marks a dateless document as date unknown"
+    - `useProvenance.test.ts` (declared authorship; an import record overrides front matter)
+11. **Per-file diagnostics for unreadable and oversize files:**
+    - `registry.test.ts` "files that cannot be loaded (criterion 11)"
+    - `discover.test.ts` "reports a file that is not UTF-8 as corrupt and keeps its bytes"
+    - `plan.test.ts`
+    - `NotesRail.documents.test.tsx`
+    - `e2e/documents.spec.ts` (torn.md in the problems dialog)
+12. **Keyboard and announcements; one failure hides nothing:**
+    - `NotesRail.documents.test.tsx` (count, live text, Open, Escape returning focus)
+    - the `DocumentProblems.stories.tsx` play tests
+    - `registry.test.ts` "keeps loading the other files when one cannot be read"
+    - `NoteEditor.document.test.tsx` (locked controls carry their reason)
+    - `NoteRowMenu` (locked format item)
+
+### Review fixes
+
+1. **Critical: Import "Update note" could replace a Markdown file.**
+   - **The bug:** `noteFor` in `src/import/run.ts` builds the updated note without `source`, so `fileSystemStore.put` took the legacy path. It wrote `<slug>-<id>.md` and then removed the user's `river.md`.
+   - **Fix in the import:**
+     - `preview.ts` sets `changed.updateLocked` when the existing note is a `markdown` document (or `metadataLocked`). The value is `UPDATE_LOCKED`: "Update isn't available: this note is a Markdown file in your folder, and Glassbox changes it only when you edit its text. Choose Keep current or Skip."
+     - `willWrite` never writes such a row, so `planImport` skips it even if a stale choice says Update.
+     - The dialog offers only Keep current and Skip. Its fieldset is described by the reason, and the row checkbox is disabled and described by the same text. The "replaces those edits" and tags/format warnings are left out, because they describe an Update that can't happen.
+   - **Defence in the store:**
+     - `list()` records which ids belong to `markdown` files.
+     - `put` with a note that has no `markdown` source but such an id throws `MarkdownDocumentNotReplaceable` (`src/document/write.ts`) before any write or removal. `useNotes.importNotes` reports it as a failed write.
+     - The localStorage store has no equivalent hole: it replaces a JSON record by id, and it never renames or deletes files and never holds `markdown` documents.
+   - The matching Known limitations item is removed.
+   - **Tests:**
+     - `run.test.ts` "never updates a note that is an ordinary Markdown file in the folder"
+     - `ImportDialog.test.tsx` "offers only Keep current and Skip when the note is a Markdown file in the folder, and says why"
+     - `registry.test.ts` "a Markdown file is never replaced by a Glassbox note" (no filesystem mutation at all)
+2. **High: registry ids were regenerated on every `list()`.**
+   - **The bug:** `openRegistry` ran on every load, so a path that couldn't be saved got a new `createId()` on each window focus. This happened on a write failure, invalid JSON or a read error. Overlapping loads also raced, and the last writer won with a stale snapshot.
+   - **Fix:**
+     - `fileSystemStore` opens one registry lazily and keeps it for its session. Ids added but not saved stay stable, and only those are retried on the next save.
+     - `list()` calls are queued, so two overlapping loads run one after another against the same registry.
+     - `save()` re-reads `documents.json` just before writing and merges. Entries already on disk win over in-memory ones for the same path (another window), unknown keys are kept, and a file that is unreadable or invalid JSON is still never overwritten.
+     - An empty `documents.json` reads as a fresh registry. Found by the new tests: a failed write can leave an empty file behind, because `getFileHandle({ create: true })` creates it, and that file would otherwise block every retry.
+     - `remove()` uses the session registry through a new non-creating `peek(path)`, so it finds ids that were never saved.
+     - Discovery still opens its own read-only registry.
+   - **Tests in `registry.test.ts` "one registry per store session":**
+     - the same ids across loads with an unwritable registry, and with invalid JSON (left untouched);
+     - the kept ids are saved once writes succeed;
+     - two concurrent `list()` calls return the same ids, which are the ids persisted;
+     - entries saved by another window, and unknown keys, are kept.
+3. **Measured after the fixes:**
+   - **Bundle:** initial route 166,579 B gzip, **+2,909 B** against 163,670, still within 3 KB. The growth is the error class in the eager `write.ts`. `bench:bundle` was not updated.
+   - **Typecheck:** clean.
+   - **oxlint:** 21 warnings.
+   - **Prettier:** clean.
+   - **Vitest:** the affected files were run serially (`src/document`, `src/import`, `src/storage`, `src/workspace`, ImportDialog, NotesRail.documents, `useNotes*`, useStorageBackend, App.adoption, App.workspaceScope and App.import): 42 files, 648 tests.
+     - One failure: the ImportDialog "writes nothing … when the owner cancels" test, which boots `AppReady`, took 6.4 s against the 5 s limit at load average 41–50.
+     - The whole file passes 16/16 with `--testTimeout=30000`, so it's a load flake.
+   - **Playwright:** `e2e/documents.spec.ts` and `e2e/import.spec.ts` both pass. They ran on port 5211 through a temporary config, since deleted, because 5199 was held by another project.

@@ -458,3 +458,37 @@ textarea.editor__body:not([data-editing]) {
 .editor__from-book-link:focus-visible {
   color: var(--color-text);
 }
+
+/* Where a document lives and where its title came from (notes-04 D7).
+   Paths are long and unbroken, so they wrap anywhere. */
+.editor__document,
+.editor__document-notice {
+  max-width: 36rem;
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-xs);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.editor__document-notice {
+  color: var(--color-text-secondary);
+}
+
+.editor__document-path {
+  font-family: var(--font-mono);
+}
+
+/* Why a document's title is shown but not edited (notes-04 D7). */
+.editor__title-note {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+  font-family: var(--font-ui);
+  font-size: var(--fs-xs);
+  line-height: var(--leading-normal);
+  color: var(--color-text-muted);
+}
+
+.editor__title[readonly] {
+  cursor: default;
+}

@@ -168,7 +168,7 @@ describe("validatePlan", () => {
 
   it("does not let corrupt folder files block, because the folder is already the destination", async () => {
     const fs = createMemoryFs();
-    fs.seed("notes/torn.md", "bad");
+    fs.seed("notes/torn.md", new Uint8Array([0xff]));
     const inventories = await discoverAll(fs.root);
     expect(inventories[0].corrupt).toHaveLength(1);
     expect(validatePlan(inventories, plan(), true)).toEqual([]);

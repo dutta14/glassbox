@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Book, Note } from "../types";
 import { COPY } from "../engine/copy";
@@ -8,7 +8,7 @@ import { Highlight } from "./Highlight";
 import { NoteColophon } from "./NoteColophon";
 import { NoteImage } from "./NoteImage";
 import { useNoteReading } from "../hooks/useNoteReading";
-import { ReadingView } from "./NoteReading";
+import { DocumentBody } from "./DocumentBody";
 import "../styles/NoteArticle.css";
 
 interface NoteArticleProps {
@@ -37,6 +37,18 @@ export const NoteArticle = memo(
     const reading = useNoteReading(note);
     const titleId = `post-title-${note.id}`;
     const title = note.title.trim() || COPY.untitled;
+    const source = note.source;
+    const [showSource, setShowSource] = useState(false);
+    const sourceToggle = source ? (
+      <button
+        type="button"
+        className="note-article__source-toggle"
+        aria-pressed={showSource}
+        onClick={() => setShowSource((shown) => !shown)}
+      >
+        {showSource ? "Show reading" : "Show source"}
+      </button>
+    ) : undefined;
 
     return (
       <article
@@ -58,23 +70,44 @@ export const NoteArticle = memo(
         <div className="editor__ornament" aria-hidden="true">
           <span className="editor__ornament-mark" />
         </div>
-        {reading.image && (
-          <NoteImage
-            src={reading.image.src}
-            alt={reading.image.alt}
-            readAsset={readAsset}
-            announced
-          />
+        {showSource && source ? (
+          /* The whole file as decoded, front matter included: how metadata
+             that could not be read stays visible. */
+          <pre
+            className="note-article__source"
+            tabIndex={0}
+            aria-label={`Source of ${source.path}`}
+          >
+            {source.text}
+          </pre>
+        ) : (
+          <>
+            {reading.image && (
+              <NoteImage
+                src={reading.image.src}
+                alt={reading.image.alt}
+                readAsset={readAsset}
+                announced
+              />
+            )}
+            <div
+              className={`editor__bodywrap${
+                reading.verse ? " editor__bodywrap--verse" : ""
+              }`}
+            >
+              <DocumentBody
+                reading={reading}
+                query={query}
+                headingOffset={3}
+                omitFirstHeading={source?.titleSource === "first heading"}
+                readAsset={readAsset}
+              />
+            </div>
+          </>
         )}
-        <div
-          className={`editor__bodywrap${
-            reading.verse ? " editor__bodywrap--verse" : ""
-          }`}
-        >
-          <ReadingView reading={reading} query={query} />
-        </div>
         <NoteColophon
           note={note}
+          sourceToggle={sourceToggle}
           action={
             <Link
               className="note-article__edit"

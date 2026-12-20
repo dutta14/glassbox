@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useStorageBackend } from "./useStorageBackend";
 import * as handleStore from "../storage/handleStore";
-import * as fileSystemStore from "../storage/fileSystemStore";
+import * as folderSupport from "../storage/folderSupport";
 import { NOTES_KEY } from "../storage/notes";
 import { createMemoryFs, domError, type MemoryFs } from "../test/memoryFs";
 import {
@@ -63,7 +63,7 @@ describe("useStorageBackend", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.restoreAllMocks();
-    vi.spyOn(fileSystemStore, "isFolderStoreSupported").mockReturnValue(true);
+    vi.spyOn(folderSupport, "isFolderStoreSupported").mockReturnValue(true);
   });
 
   afterEach(() => {
@@ -84,9 +84,7 @@ describe("useStorageBackend", () => {
     });
 
     it("opens the Browser-only workspace when the browser has no folder support", async () => {
-      vi.spyOn(fileSystemStore, "isFolderStoreSupported").mockReturnValue(
-        false,
-      );
+      vi.spyOn(folderSupport, "isFolderStoreSupported").mockReturnValue(false);
       storeHandle(null);
       const { result } = renderHook(() => useStorageBackend());
 

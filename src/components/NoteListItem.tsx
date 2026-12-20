@@ -2,6 +2,7 @@ import type { Note } from "../types";
 import { COPY } from "../engine/copy";
 import { NoteRowMenu } from "./NoteRowMenu";
 import { Highlight } from "./Highlight";
+import { lockedReason } from "../document/messages";
 import "../styles/RailRow.css";
 
 interface NoteListItemProps {
@@ -100,6 +101,7 @@ export const NoteListItem = ({
         onRequestDelete={onRequestDelete}
         format={note.format ?? "prose"}
         onToggleFormat={onToggleFormat}
+        formatLockedReason={lockedReason(note.source)}
         onAddToBook={onAddToBook}
       />
     </li>

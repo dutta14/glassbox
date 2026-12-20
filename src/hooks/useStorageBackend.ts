@@ -16,10 +16,8 @@ import {
 import type { ProvenanceStore } from "../provenance/store";
 import { lazyProvenanceStore } from "../provenance/lazy";
 import { createLocalStorageStore } from "../storage/localStorageStore";
-import {
-  createFileSystemStore,
-  isFolderStoreSupported,
-} from "../storage/fileSystemStore";
+import { isFolderStoreSupported } from "../storage/folderSupport";
+import { lazyFileSystemStore } from "../storage/lazyFileSystemStore";
 import {
   clearDirectoryHandle,
   loadDirectoryHandle,
@@ -173,7 +171,7 @@ const buildFolderWorkspace = (
   scope: WorkspaceScope,
   guard: WorkspaceGuard,
 ): ActiveWorkspace => ({
-  store: scopeNotesStore(createFileSystemStore(handle), scope, guard),
+  store: scopeNotesStore(lazyFileSystemStore(handle), scope, guard),
   bookStore: scopeBookStore(createFolderBookStore(handle), scope, guard),
   provenanceStore: scopeProvenanceStore(
     lazyProvenanceStore("folder", (m) =>

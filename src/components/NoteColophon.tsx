@@ -4,6 +4,13 @@ import type { ImportRecord } from "../provenance/types";
 import { ProvenanceContext } from "../hooks/useProvenance";
 import { COPY } from "../engine/copy";
 import { readingTime } from "../utils/readingTime";
+import {
+  METADATA_UNREADABLE,
+  hasMetadataProblem,
+  isBlockProblem,
+  titleSourceLabel,
+} from "../document/messages";
+import type { DocumentSource } from "../document/types";
 import "../styles/NoteEditor.css";
 
 const formatWritten = (iso: string): string => {
@@ -57,10 +64,66 @@ const ProvenanceLine = ({ record }: { record: ImportRecord }) => {
   );
 };
 
+/* Contract: specs/roadmap-architecture/notes-04-ordinary-markdown.md (D7).
+   Where a document read from a folder came from, and what could not be read
+   in it. The source itself is one button away. */
+const DocumentLines = ({
+  source,
+  sourceToggle,
+}: {
+  source: DocumentSource;
+  sourceToggle?: ReactNode;
+}) => {
+  const label = titleSourceLabel(source);
+  const showPath = source.kind === "markdown" || label !== null;
+  const problem = hasMetadataProblem(source);
+  /* A shared id, or a single value that could not be used (a title that is
+     not text, a date that could not be read). Each says what it is. */
+  const others = source.diagnostics.filter((d) => !isBlockProblem(d.code));
+  return (
+    <>
+      {showPath && (
+        <p className="editor__document">
+          {label && (
+            <>
+              {label}
+              <span className="editor__meta-separator" aria-hidden="true">
+                {" · "}
+              </span>
+            </>
+          )}
+          <span className="editor__document-path">{source.path}</span>
+          {!problem && sourceToggle && (
+            <>
+              <span className="editor__meta-separator" aria-hidden="true">
+                {" · "}
+              </span>
+              {sourceToggle}
+            </>
+          )}
+        </p>
+      )}
+      {problem && (
+        <p className="editor__document-notice">
+          {METADATA_UNREADABLE}
+          {sourceToggle && <> {sourceToggle}</>}
+        </p>
+      )}
+      {others.map((d) => (
+        <p key={d.message} className="editor__document-notice">
+          {d.message}
+        </p>
+      ))}
+    </>
+  );
+};
+
 interface NoteColophonProps {
   note: Note;
   /** Trails the reading time on the same line, as the feed's Edit link does. */
   action?: ReactNode;
+  /** The "Show source" button, for a document read from a folder. */
+  sourceToggle?: ReactNode;
 }
 
 /* A chapter opens with its title and nothing else, so when the note was
@@ -72,7 +135,11 @@ interface NoteColophonProps {
    correcting a typo in it this afternoon does not make it a poem from this
    afternoon. The rail orders on createdAt for the same reason, so the foot of
    the note agrees with the list it came from. */
-export const NoteColophon = ({ note, action }: NoteColophonProps) => {
+export const NoteColophon = ({
+  note,
+  action,
+  sourceToggle,
+}: NoteColophonProps) => {
   const record = useContext(ProvenanceContext)?.recordFor(note.id);
   return (
     <footer className="editor__colophon">
@@ -114,6 +181,9 @@ export const NoteColophon = ({ note, action }: NoteColophonProps) => {
         </div>
       )}
       {record && <ProvenanceLine record={record} />}
+      {note.source && (
+        <DocumentLines source={note.source} sourceToggle={sourceToggle} />
+      )}
     </footer>
   );
 };

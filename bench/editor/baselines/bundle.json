@@ -76,6 +76,25 @@
           "gzipBytes": 148201
         }
       ]
+    },
+    {
+      "date": "2026-12-20T09:36:45.399Z",
+      "commit": "69ceb49",
+      "node": "v22.21.0",
+      "justification": "Notes 04 (#32): ordinary Markdown documents, envelope, registry, diagnostics (+2,909 B, under 3 KB budget)",
+      "jsGzipBytes": 150819,
+      "cssGzipBytes": 15760,
+      "totalGzipBytes": 166579,
+      "files": [
+        {
+          "path": "assets/index-D1jU0SJq.css",
+          "gzipBytes": 15760
+        },
+        {
+          "path": "assets/index-DHGJZnJ-.js",
+          "gzipBytes": 150819
+        }
+      ]
     }
   ]
 }

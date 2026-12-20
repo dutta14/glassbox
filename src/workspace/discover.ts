@@ -1,12 +1,12 @@
 // Contract: specs/roadmap-architecture/notes-01-workspace-adoption.md
+// Folder notes are read as documents: specs/roadmap-architecture/notes-04-ordinary-markdown.md (D7)
 import { isBook, BOOKS_DIR, BOOKS_KEY } from "../storage/bookStore";
 import {
   CHATS_DIR,
   CONVERSATIONS_KEY,
   isConversation,
 } from "../storage/conversationStore";
-import { parseNote } from "../storage/markdown";
-import { NOTES_DIR } from "../storage/fileSystemStore";
+import { NOTES_DIR } from "../storage/folderSupport";
 import { NOTES_KEY, isNote } from "../storage/notes";
 import { bytesToBase64, sha256Hex } from "./checksum";
 import {
@@ -218,6 +218,18 @@ export const discoverFolder = async (
     { dir: CHATS_DIR, kind: "conversation" as const },
   ];
 
+  /* Read-only: an inventory is taken before the reader decides anything, so
+     it must not create .glassbox/ in a folder that has none. A document with
+     no id and no registry entry is given one for this inventory only. */
+  /* The document reader is fetched here rather than imported, so it stays
+     out of the initial route until a folder is actually read (notes-04). */
+  const [{ MAX_DOCUMENT_BYTES, readEnvelope }, { openRegistry }] =
+    await Promise.all([
+      import("../document/envelope"),
+      import("../document/registry"),
+    ]);
+  const registry = await openRegistry(root, true);
+
   for (const handle of await listFiles(root, NOTES_DIR, ".md")) {
     const read = await readFolderFile(handle, NOTES_DIR);
     if (!read.ok) {
@@ -226,36 +238,38 @@ export const discoverFolder = async (
     }
     const { file } = read;
     rawPayloads.push(file.payload);
+    // Only a file the store could not load at all is corrupt (notes-04 D6).
+    if (file.bytes > MAX_DOCUMENT_BYTES) {
+      corrupt.push({
+        sourceId: "folder",
+        path: file.path,
+        reason: "File exceeds the current editor limit",
+      });
+      continue;
+    }
     if (file.notText) {
       corrupt.push({
         sourceId: "folder",
         path: file.path,
-        reason: "is not valid UTF-8 text",
+        reason: "This file is not supported UTF-8 Markdown",
       });
       continue;
     }
-    const parsed = parseNote(file.text);
-    if (!parsed.ok) {
-      corrupt.push({
-        sourceId: "folder",
-        path: file.path,
-        reason: parsed.error,
-      });
-      continue;
-    }
+    const envelope = readEnvelope(handle.name, file.text, false, "");
+    const legacy = envelope.meta.legacy;
     items.push({
       sourceId: "folder",
       kind: "note",
-      id: parsed.note.id,
-      title: parsed.note.title,
+      id: envelope.declaredId ?? registry.idFor(handle.name),
+      title: envelope.title,
       path: file.path,
       checksum: await sha256Hex(file.text),
       bytes: file.bytes,
       provenance: file.path,
       annotations: noteAnnotations(
-        parsed.note.tags,
-        parsed.note.format,
-        unknownFrontmatterKeys(file.text),
+        envelope.meta.tags,
+        envelope.meta.format,
+        legacy ? unknownFrontmatterKeys(file.text) : [],
       ),
     });
   }

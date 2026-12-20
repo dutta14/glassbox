@@ -11,6 +11,7 @@ import { MemoryRouter } from "react-router-dom";
 import { AppReady } from "../App";
 import { ImportDialog, type ImportDialogProps } from "./ImportDialog";
 import { readSource } from "../import/source";
+import { UPDATE_LOCKED } from "../import/preview";
 import type { ImportWriteResult } from "../hooks/useNotes";
 import { emptyProvenance } from "../provenance/types";
 import type { ProvenanceStore } from "../provenance/store";
@@ -300,6 +301,52 @@ describe("ImportDialog: preview", () => {
     const updated = h.importNotes.mock.calls[1][0][0];
     expect(updated.id).toBe(h.importNotes.mock.calls[0][0][0].id);
     expect(updated.body).toBe("Second version");
+  });
+
+  it("offers only Keep current and Skip when the note is a Markdown file in the folder, and says why", async () => {
+    const h = harness();
+    renderDialog(h, { initialSources: [await src("a.md", "First version")] });
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: "Import selected (1)" }),
+    );
+    await screen.findByRole("heading", { name: "Import finished" });
+    cleanup();
+    h.state.notes = h.state.notes.map((n) => ({
+      ...n,
+      source: {
+        path: "a.md",
+        kind: "markdown",
+        titleSource: "file name",
+        diagnostics: [],
+        metadataLocked: true,
+        rawFrontMatter: null,
+        revision: "r",
+        idOrigin: "registry",
+        newline: "lf",
+        declaredAuthorship: null,
+        text: n.body,
+      },
+    }));
+
+    renderDialog(h, { initialSources: [await src("a.md", "Second version")] });
+    const box = within(rowFor("a.md")).getByRole("checkbox", { name: "a.md" });
+    expect((box as HTMLInputElement).disabled).toBe(true);
+    expect(box.getAttribute("aria-describedby")).toBeTruthy();
+    expect(
+      document.getElementById(box.getAttribute("aria-describedby")!)
+        ?.textContent,
+    ).toBe(UPDATE_LOCKED);
+    await user.click(screen.getByRole("button", { name: "Review a.md" }));
+    const group = screen.getByRole("group", {
+      name: "This file changed since you imported it",
+      description: UPDATE_LOCKED,
+    });
+    expect(
+      within(group)
+        .getAllByRole("radio")
+        .map((r) => r.closest("label")?.textContent),
+    ).toEqual(["Keep current", "Skip"]);
   });
 
   it("shows the raw metadata block behind Inspect original", async () => {

@@ -693,6 +693,8 @@ const PreviewTableRow = ({
   const checked = row.changed
     ? choice.changeAction === "update"
     : choice.selected;
+  const updateLocked = row.changed?.updateLocked ?? null;
+  const lockedId = useId();
   return (
     <>
       <tr
@@ -706,12 +708,18 @@ const PreviewTableRow = ({
             <input
               type="checkbox"
               checked={row.selectable && checked}
-              disabled={!row.selectable}
+              disabled={!row.selectable || updateLocked !== null}
+              aria-describedby={updateLocked ? lockedId : undefined}
               onChange={(e) => onToggle(e.target.checked)}
             />
             <span className="import-table__name">{source.path}</span>
           </label>
           <span className="import-table__reason">{row.reason}</span>
+          {updateLocked && (
+            <span id={lockedId} className="import-table__sub">
+              {updateLocked}
+            </span>
+          )}
         </td>
         <td data-label="Status">
           <span
@@ -780,6 +788,7 @@ const DetailPanel = ({
   const { source } = row;
   const authorshipName = useId();
   const changeName = useId();
+  const changeLockedId = useId();
   const declared = row.authorship;
   const problems = [
     ...row.reviewReasons.filter((r) => r !== row.reason),
@@ -877,9 +886,18 @@ const DetailPanel = ({
           </label>
 
           {row.changed && (
-            <fieldset className="import-detail__group" disabled={!editable}>
+            <fieldset
+              className="import-detail__group"
+              disabled={!editable}
+              aria-describedby={
+                row.changed.updateLocked ? changeLockedId : undefined
+              }
+            >
               <legend>This file changed since you imported it</legend>
-              {(["update", "keep", "skip"] as const).map((a) => (
+              {(row.changed.updateLocked
+                ? (["keep", "skip"] as const)
+                : (["update", "keep", "skip"] as const)
+              ).map((a) => (
                 <label key={a}>
                   <input
                     type="radio"
@@ -890,13 +908,18 @@ const DetailPanel = ({
                   {CHANGE_LABEL[a]}
                 </label>
               ))}
-              {row.changed.editedSinceImport && (
+              {row.changed.updateLocked && (
+                <p id={changeLockedId} className="import-detail__warning">
+                  {row.changed.updateLocked}
+                </p>
+              )}
+              {!row.changed.updateLocked && row.changed.editedSinceImport && (
                 <p className="import-detail__warning">
                   Edited in Glassbox since import. Updating replaces those
                   edits.
                 </p>
               )}
-              {row.changed.tagsOrFormatDiffer && (
+              {!row.changed.updateLocked && row.changed.tagsOrFormatDiffer && (
                 <p className="import-detail__warning">{TAGS_OR_FORMAT}</p>
               )}
             </fieldset>

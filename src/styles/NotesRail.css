@@ -563,3 +563,30 @@
     transition: none;
   }
 }
+
+/* Files that did not open, or opened with a problem (notes-04 D7). Above
+   Settings, in the same quiet voice, so it is found without shouting. */
+.notes-rail__attention {
+  display: block;
+  padding: 6px 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  border: 0;
+  border-radius: 4px;
+  font: 400 13px var(--font-ui);
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.notes-rail__attention:hover {
+  color: var(--color-text);
+}
+
+.notes-rail__notice {
+  margin: 0 0 6px;
+  font: 400 12px / var(--leading-normal) var(--font-ui);
+  color: var(--color-text-secondary);
+}

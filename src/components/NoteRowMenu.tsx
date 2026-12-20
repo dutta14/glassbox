@@ -25,6 +25,12 @@ interface NoteRowMenuProps {
   format?: NoteFormat;
   onToggleFormat?: () => void;
   /**
+   * Why the format cannot change, for a Markdown document whose metadata is
+   * never written (notes-04 D7). The item stays in the menu, disabled, with
+   * this as its description.
+   */
+  formatLockedReason?: string | null;
+  /**
    * Optional for the same reason as the format action: a chat cannot be a
    * chapter, so a conversation row passes nothing and no book item renders.
    */
@@ -52,6 +58,7 @@ export const NoteRowMenu = ({
   onRequestDelete,
   format,
   onToggleFormat,
+  formatLockedReason = null,
   onAddToBook,
   deleteLabel = "Delete",
 }: NoteRowMenuProps) => {
@@ -152,7 +159,12 @@ export const NoteRowMenu = ({
                 type="button"
                 role="menuitem"
                 className="note-row__menu-item"
+                aria-disabled={formatLockedReason ? "true" : undefined}
+                aria-describedby={
+                  formatLockedReason ? `format-locked-${itemId}` : undefined
+                }
                 onClick={() => {
+                  if (formatLockedReason) return;
                   onOpenChange(false);
                   onToggleFormat?.();
                 }}
@@ -179,6 +191,11 @@ export const NoteRowMenu = ({
                 </svg>
                 {toVerse ? "Turn into verse" : "Turn into prose"}
               </button>
+            )}
+            {showFormat && formatLockedReason && (
+              <p id={`format-locked-${itemId}`} className="note-row__menu-note">
+                {formatLockedReason}
+              </p>
             )}
 
             {showAddToBook && (
