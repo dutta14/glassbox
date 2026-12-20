@@ -1,0 +1,925 @@
+{
+  "schemaVersion": 1,
+  "partition": "dev",
+  "licence": "Synthetic",
+  "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+  "date": "2026-12-19",
+  "queries": [
+    {
+      "id": "q001",
+      "text": "Why did I leave Kestrel Freight?",
+      "category": "answerable",
+      "family": "f-kestrel",
+      "answerability": "answerable",
+      "relevance": {
+        "n-kestrel-resignation": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q002",
+      "text": "What made me quit my old logistics job?",
+      "category": "paraphrase",
+      "family": "f-kestrel",
+      "answerability": "answerable",
+      "relevance": {
+        "n-kestrel-resignation": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q003",
+      "text": "why did i leave kestrel",
+      "category": "overlap-trap",
+      "family": "f-kestrel",
+      "answerability": "answerable",
+      "relevance": {
+        "n-kestrel-resignation": 2
+      },
+      "dateSemantics": null,
+      "comment": "Kestrel is also the neighbour in n-parcel-kestrel, which is about leaving a parcel."
+    },
+    {
+      "id": "q004",
+      "text": "What was my salary at Kestrel Freight?",
+      "category": "unanswerable",
+      "family": "f-kestrel",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-kestrel-resignation": 1
+      },
+      "dateSemantics": null,
+      "comment": "The resignation note mentions money only relative to Lantern Labs; no figure exists."
+    },
+    {
+      "id": "q005",
+      "text": "why do my loaves keep coming out flat",
+      "category": "answerable",
+      "family": "f-bread",
+      "answerability": "answerable",
+      "relevance": {
+        "n-flat-loaf": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q006",
+      "text": "Why did my sourdough collapse in the oven?",
+      "category": "paraphrase",
+      "family": "f-bread",
+      "answerability": "answerable",
+      "relevance": {
+        "n-flat-loaf": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q007",
+      "text": "What did Mags tell me?",
+      "category": "ambiguous",
+      "family": "f-bread",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-copperline-starter": 2,
+        "n-flat-loaf": 2
+      },
+      "dateSemantics": null,
+      "comment": "Two notes record different advice from Mags."
+    },
+    {
+      "id": "q008",
+      "text": "Which radiator was leaking?",
+      "category": "overlap-trap",
+      "family": "f-bread",
+      "answerability": "answerable",
+      "relevance": {
+        "n-boiler-2026": 2,
+        "n-flat-loaf": 0
+      },
+      "dateSemantics": null,
+      "comment": "n-flat-loaf mentions a radiator that was fixed; the leak is in n-boiler-2026."
+    },
+    {
+      "id": "q009",
+      "text": "who brought the van when Odile moved",
+      "category": "answerable",
+      "family": "f-odile-move",
+      "answerability": "answerable",
+      "relevance": {
+        "n-odile-move": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q010",
+      "text": "what happened with Odile's piano",
+      "category": "ambiguous",
+      "family": "f-odile-move",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-odile-move": 2,
+        "n-odile-piano": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q011",
+      "text": "When is Odile's birthday?",
+      "category": "unanswerable",
+      "family": "f-odile-move",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-odile-piano": 1
+      },
+      "dateSemantics": null,
+      "comment": "A birthday present is mentioned; the date is not."
+    },
+    {
+      "id": "q012",
+      "text": "Who left with a bad back?",
+      "category": "overlap-trap",
+      "family": "f-odile-move",
+      "answerability": "answerable",
+      "relevance": {
+        "n-odile-move": 2
+      },
+      "dateSemantics": null,
+      "comment": "'left' and 'leaving' also appear in the Kestrel notes."
+    },
+    {
+      "id": "q017",
+      "text": "What did the vet find in Juno's ear?",
+      "category": "answerable",
+      "family": "f-juno",
+      "answerability": "answerable",
+      "relevance": {
+        "n-juno-vet": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q018",
+      "text": "what was wrong with the dog's ear",
+      "category": "paraphrase",
+      "family": "f-juno",
+      "answerability": "answerable",
+      "relevance": {
+        "n-juno-vet": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q019",
+      "text": "Which beach near Saltreach lets dogs off the lead all year?",
+      "category": "overlap-trap",
+      "family": "f-juno",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-juno-dunes": 1
+      },
+      "dateSemantics": null,
+      "comment": "The dunes note names a seasonal lead rule, not a beach that allows dogs off the lead."
+    },
+    {
+      "id": "q020",
+      "text": "What did Juno do?",
+      "category": "ambiguous",
+      "family": "f-juno",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-juno-vet": 2,
+        "n-juno-dunes": 2,
+        "n-wedding-day": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q021",
+      "text": "how do I top up the boiler pressure",
+      "category": "answerable",
+      "family": "f-boiler",
+      "answerability": "answerable",
+      "relevance": {
+        "n-boiler-2025": 2,
+        "n-boiler-2026": 1
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q022",
+      "text": "What did I note recently about the boiler pressure dropping?",
+      "category": "temporal",
+      "family": "f-boiler",
+      "answerability": "answerable",
+      "relevance": {
+        "n-boiler-2026": 2,
+        "n-boiler-2025": 1
+      },
+      "dateSemantics": "recently = the 7 days before now"
+    },
+    {
+      "id": "q023",
+      "text": "whats been happening with the boiler lately",
+      "category": "temporal",
+      "family": "f-boiler",
+      "answerability": "answerable",
+      "relevance": {
+        "n-boiler-2026": 2,
+        "n-boiler-2025": 1
+      },
+      "dateSemantics": "lately = the 7 days before now"
+    },
+    {
+      "id": "q024",
+      "text": "Where was the heating leak in the end?",
+      "category": "paraphrase",
+      "family": "f-boiler",
+      "answerability": "answerable",
+      "relevance": {
+        "n-boiler-2026": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q025",
+      "text": "What make and model is my boiler?",
+      "category": "unanswerable",
+      "family": "f-boiler",
+      "answerability": "unanswerable",
+      "relevance": {},
+      "dateSemantics": null
+    },
+    {
+      "id": "q026",
+      "text": "What did the engineer say?",
+      "category": "ambiguous",
+      "family": "f-boiler",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-boiler-2025": 2,
+        "n-boiler-2026": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q027",
+      "text": "Who fixed the timezone bug before the Tidewatch launch?",
+      "category": "answerable",
+      "family": "f-tidewatch",
+      "answerability": "answerable",
+      "relevance": {
+        "n-tidewatch-launch": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q028",
+      "text": "What did we learn in the review of the harbour app project?",
+      "category": "paraphrase",
+      "family": "f-tidewatch",
+      "answerability": "answerable",
+      "relevance": {
+        "n-tidewatch-retro": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q029",
+      "text": "What did Bram estimate?",
+      "category": "ambiguous",
+      "family": "f-tidewatch",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-tidewatch-retro": 2,
+        "n-tidewatch-pellmoor": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q030",
+      "text": "Has anything new happened with Tidewatch in the last month?",
+      "category": "temporal",
+      "family": "f-tidewatch",
+      "answerability": "answerable",
+      "relevance": {
+        "n-tidewatch-pellmoor": 2,
+        "n-tidewatch-launch": 1,
+        "n-tidewatch-retro": 1
+      },
+      "dateSemantics": "the last month = the 30 days before now"
+    },
+    {
+      "id": "q031",
+      "text": "How much do harbour offices pay for Tidewatch?",
+      "category": "unanswerable",
+      "family": "f-tidewatch",
+      "answerability": "unanswerable",
+      "relevance": {},
+      "dateSemantics": null
+    },
+    {
+      "id": "q037",
+      "text": "how do I get rid of bindweed",
+      "category": "answerable",
+      "family": "f-allotment",
+      "answerability": "answerable",
+      "relevance": {
+        "n-allotment-plot": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q038",
+      "text": "What did my plot neighbour suggest for the weeds?",
+      "category": "paraphrase",
+      "family": "f-allotment",
+      "answerability": "answerable",
+      "relevance": {
+        "n-allotment-plot": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q039",
+      "text": "How much is the allotment rent each year?",
+      "category": "unanswerable",
+      "family": "f-allotment",
+      "answerability": "unanswerable",
+      "relevance": {},
+      "dateSemantics": null
+    },
+    {
+      "id": "q045",
+      "text": "What was my time in the Saltreach 10k?",
+      "category": "answerable",
+      "family": "f-running",
+      "answerability": "answerable",
+      "relevance": {
+        "n-run-10k": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q046",
+      "text": "what did the physiotherapist diagnose",
+      "category": "paraphrase",
+      "family": "f-running",
+      "answerability": "answerable",
+      "relevance": {
+        "n-run-knee": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q047",
+      "text": "What did Tomasz say about my knee?",
+      "category": "overlap-trap",
+      "family": "f-running",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-run-10k": 1
+      },
+      "dateSemantics": null,
+      "comment": "Tomasz and the knee share a note, but Tomasz only boasts about the race."
+    },
+    {
+      "id": "q048",
+      "text": "What was my time in the Pellmoor half marathon?",
+      "category": "unanswerable",
+      "family": "f-running",
+      "answerability": "unanswerable",
+      "relevance": {},
+      "dateSemantics": null
+    },
+    {
+      "id": "q049",
+      "text": "What did Hettie think of the ending of The Salt Orchard?",
+      "category": "answerable",
+      "family": "f-bookclub",
+      "answerability": "answerable",
+      "relevance": {
+        "n-bookclub-orchard": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q050",
+      "text": "Is Hettie going to sell her boat?",
+      "category": "overlap-trap",
+      "family": "f-bookclub",
+      "answerability": "answerable",
+      "relevance": {
+        "n-hettie-dinner": 2,
+        "n-bookclub-host": 1
+      },
+      "dateSemantics": null,
+      "comment": "The book club note debates the sale; the later dinner note settles it."
+    },
+    {
+      "id": "q051",
+      "text": "Which book did the club read in May?",
+      "category": "unanswerable",
+      "family": "f-bookclub",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-bookclub-orchard": 1
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q052",
+      "text": "What did we talk about at book club?",
+      "category": "ambiguous",
+      "family": "f-bookclub",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-bookclub-orchard": 2,
+        "n-bookclub-host": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q057",
+      "text": "what did Inés tell me to cut from the speech",
+      "category": "answerable",
+      "family": "f-wedding",
+      "answerability": "answerable",
+      "relevance": {
+        "n-speech-draft": 2
+      },
+      "dateSemantics": null,
+      "comment": "Inés tokenises to nothing in the current tokenizer (non-ASCII)."
+    },
+    {
+      "id": "q058",
+      "text": "Who was the bride at my friend's wedding?",
+      "category": "paraphrase",
+      "family": "f-wedding",
+      "answerability": "answerable",
+      "relevance": {
+        "n-wedding-day": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q059",
+      "text": "Did Inés come to the wedding?",
+      "category": "overlap-trap",
+      "family": "f-wedding",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-speech-draft": 1,
+        "n-wedding-day": 1
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q060",
+      "text": "Where did Tomasz and Leni go on honeymoon?",
+      "category": "unanswerable",
+      "family": "f-wedding",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-wedding-day": 1
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q061",
+      "text": "why did the car fail its MOT",
+      "category": "answerable",
+      "family": "f-car",
+      "answerability": "answerable",
+      "relevance": {
+        "n-car-mot": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q062",
+      "text": "How do I commute now that I have no vehicle?",
+      "category": "paraphrase",
+      "family": "f-car",
+      "answerability": "answerable",
+      "relevance": {
+        "n-car-sold": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q063",
+      "text": "What happened to the car this year?",
+      "category": "temporal",
+      "family": "f-car",
+      "answerability": "answerable",
+      "relevance": {
+        "n-car-sold": 2,
+        "n-car-mot": 1
+      },
+      "dateSemantics": "this year = 2026"
+    },
+    {
+      "id": "q064",
+      "text": "What does the Kestrel office smell of?",
+      "category": "overlap-trap",
+      "family": "f-lantern",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-lantern-first-week": 1
+      },
+      "dateSemantics": null,
+      "comment": "Authentic irrelevant quote: the Lantern Labs office smells of rope, in a note that also names Kestrel."
+    },
+    {
+      "id": "q065",
+      "text": "What did my new boss ask me first?",
+      "category": "paraphrase",
+      "family": "f-lantern",
+      "answerability": "answerable",
+      "relevance": {
+        "n-lantern-first-week": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q066",
+      "text": "What is my job title at Lantern Labs?",
+      "category": "unanswerable",
+      "family": "f-lantern",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-lantern-first-week": 1
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q071",
+      "text": "What feedback did Priya give me in my review?",
+      "category": "answerable",
+      "family": "f-priya",
+      "answerability": "answerable",
+      "relevance": {
+        "n-priya-review": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q072",
+      "text": "what did my old manager want me to improve",
+      "category": "paraphrase",
+      "family": "f-priya",
+      "answerability": "answerable",
+      "relevance": {
+        "n-priya-review": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q073",
+      "text": "What did Ruth say in my review?",
+      "category": "overlap-trap",
+      "family": "f-priya",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-lantern-first-week": 1
+      },
+      "dateSemantics": null,
+      "comment": "Ruth is my Lantern manager; the only review in the corpus is Priya's."
+    },
+    {
+      "id": "q074",
+      "text": "What did my manager say to me?",
+      "category": "ambiguous",
+      "family": "f-priya",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-priya-review": 2,
+        "n-lantern-first-week": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q075",
+      "text": "Did Priya give me a pay rise?",
+      "category": "unanswerable",
+      "family": "f-priya",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-priya-review": 1
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q081",
+      "text": "what did I write today",
+      "category": "temporal",
+      "family": "f-recent",
+      "answerability": "answerable",
+      "relevance": {
+        "n-ferry-timetable": 2
+      },
+      "dateSemantics": "today = the calendar day of now"
+    },
+    {
+      "id": "q082",
+      "text": "What did I write yesterday?",
+      "category": "temporal",
+      "family": "f-recent",
+      "answerability": "answerable",
+      "relevance": {
+        "n-hettie-dinner": 2
+      },
+      "dateSemantics": "yesterday = the calendar day before now; notes from today are graded 0"
+    },
+    {
+      "id": "q083",
+      "text": "what did I write last week",
+      "category": "temporal",
+      "family": "f-recent",
+      "answerability": "answerable",
+      "relevance": {
+        "n-cottage-offer": 2,
+        "n-tidewatch-pellmoor": 2
+      },
+      "dateSemantics": "last week = the previous Monday to Sunday (2026-03-02 to 2026-03-08)"
+    },
+    {
+      "id": "q084",
+      "text": "what did I write today about the allotment",
+      "category": "temporal",
+      "family": "f-recent",
+      "answerability": "unanswerable",
+      "relevance": {},
+      "dateSemantics": "today = the calendar day of now",
+      "comment": "Nothing about the allotment was written today."
+    },
+    {
+      "id": "q085",
+      "text": "anything yesterday about Juno?",
+      "category": "temporal",
+      "family": "f-recent",
+      "answerability": "unanswerable",
+      "relevance": {},
+      "dateSemantics": "yesterday = the calendar day before now",
+      "comment": "Nothing about Juno was written yesterday."
+    },
+    {
+      "id": "q086",
+      "text": "What did I write about Hettie recently?",
+      "category": "temporal",
+      "family": "f-recent",
+      "answerability": "answerable",
+      "relevance": {
+        "n-hettie-dinner": 2
+      },
+      "dateSemantics": "recently = the 7 days before now"
+    },
+    {
+      "id": "q087",
+      "text": "what did I write this month",
+      "category": "temporal",
+      "family": "f-recent",
+      "answerability": "answerable",
+      "relevance": {
+        "n-ferry-timetable": 2,
+        "n-hettie-dinner": 2,
+        "n-boiler-2026": 2,
+        "n-cottage-offer": 2,
+        "n-tidewatch-pellmoor": 2
+      },
+      "dateSemantics": "this month = 2026-03-01 to now"
+    },
+    {
+      "id": "q088",
+      "text": "What did I write about my trip to Iceland?",
+      "category": "unanswerable",
+      "family": "f-recent",
+      "answerability": "unanswerable",
+      "relevance": {},
+      "dateSemantics": null
+    },
+    {
+      "id": "q089",
+      "text": "What time does the lido open on Sundays?",
+      "category": "unanswerable",
+      "family": "f-lido",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-lido-dawn": 1
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q090",
+      "text": "What did Femi say about my hands?",
+      "category": "overlap-trap",
+      "family": "f-lido",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-lido-dawn": 1
+      },
+      "dateSemantics": null,
+      "comment": "Femi and my hands share a sentence; Femi said nothing about them."
+    },
+    {
+      "id": "q091",
+      "text": "What was my favourite book this year?",
+      "category": "overlap-trap",
+      "family": "f-ai-summary",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-bookclub-orchard": 1
+      },
+      "dateSemantics": null,
+      "comment": "The only statement is in an ai-generated note that Ask must never quote."
+    },
+    {
+      "id": "q092",
+      "text": "What mindset did I adopt this year?",
+      "category": "unanswerable",
+      "family": "f-ai-summary",
+      "answerability": "unanswerable",
+      "relevance": {},
+      "dateSemantics": null,
+      "comment": "Only the excluded ai-generated note says this."
+    },
+    {
+      "id": "q096",
+      "text": "how much is my rent going up",
+      "category": "answerable",
+      "family": "f-rent",
+      "answerability": "answerable",
+      "relevance": {
+        "n-rent-rise": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q097",
+      "text": "How much did the Harbour Steps cottages sell for?",
+      "category": "overlap-trap",
+      "family": "f-rent",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-rent-rise": 1,
+        "n-cottage-viewing": 1
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q098",
+      "text": "Why is my landlady raising the rent?",
+      "category": "paraphrase",
+      "family": "f-rent",
+      "answerability": "answerable",
+      "relevance": {
+        "n-rent-rise": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q099",
+      "text": "What is Mrs. Fennimore's phone number?",
+      "category": "unanswerable",
+      "family": "f-rent",
+      "answerability": "unanswerable",
+      "relevance": {},
+      "dateSemantics": null
+    },
+    {
+      "id": "q103",
+      "text": "Who left soup on my doorstep when I had flu?",
+      "category": "answerable",
+      "family": "f-flu",
+      "answerability": "answerable",
+      "relevance": {
+        "n-flu": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q104",
+      "text": "who looked after me when I was ill",
+      "category": "paraphrase",
+      "family": "f-flu",
+      "answerability": "answerable",
+      "relevance": {
+        "n-flu": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q105",
+      "text": "What medicine did I take for the flu?",
+      "category": "unanswerable",
+      "family": "f-flu",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-flu": 1
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q106",
+      "text": "Was I ill at all this winter?",
+      "category": "temporal",
+      "family": "f-flu",
+      "answerability": "answerable",
+      "relevance": {
+        "n-flu": 2
+      },
+      "dateSemantics": "this winter = December 2025 to now"
+    },
+    {
+      "id": "q110",
+      "text": "What did Tomasz do?",
+      "category": "ambiguous",
+      "family": "f-people",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-odile-move": 2,
+        "n-run-10k": 2,
+        "n-wedding-day": 2,
+        "n-flu": 2,
+        "n-cottage-offer": 1,
+        "n-speech-draft": 1
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q111",
+      "text": "What happened at the harbour?",
+      "category": "ambiguous",
+      "family": "f-people",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-tidewatch-launch": 2,
+        "n-marlow-birthday": 2,
+        "n-tidewatch-pellmoor": 1,
+        "n-ferry-timetable": 1
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q112",
+      "text": "Where did I leave it?",
+      "category": "ambiguous",
+      "family": "f-people",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-parcel-kestrel": 1,
+        "n-lisbon-flight": 1
+      },
+      "dateSemantics": null,
+      "comment": "No referent: a parcel left next door, a pen lost on a flight."
+    },
+    {
+      "id": "q113",
+      "text": "What did Odile say?",
+      "category": "ambiguous",
+      "family": "f-people",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-cottage-offer": 2,
+        "n-odile-piano": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q118",
+      "text": "What did I add to get the quince jam to set?",
+      "category": "answerable",
+      "family": "f-jam",
+      "answerability": "answerable",
+      "relevance": {
+        "n-quince-jam": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q119",
+      "text": "Did Kestrel like the quince jam?",
+      "category": "overlap-trap",
+      "family": "f-jam",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-parcel-kestrel": 1,
+        "n-quince-jam": 1
+      },
+      "dateSemantics": null,
+      "comment": "I owe Kestrel a jar; whether she liked it is not recorded."
+    },
+    {
+      "id": "q120",
+      "text": "What did I make with the fruit?",
+      "category": "ambiguous",
+      "family": "f-jam",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-quince-jam": 2
+      },
+      "dateSemantics": null,
+      "comment": "Under-specified fruit; one candidate note."
+    }
+  ]
+}

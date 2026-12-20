@@ -1,0 +1,465 @@
+{
+  "schemaVersion": 1,
+  "partition": "heldout",
+  "licence": "Synthetic",
+  "author": "Glassbox maintainers (drafted with GitHub Copilot for this repository)",
+  "date": "2026-12-19",
+  "queries": [
+    {
+      "id": "q013",
+      "text": "What did Dr. Lattimore say about my cracked molar?",
+      "category": "answerable",
+      "family": "f-dentist",
+      "answerability": "answerable",
+      "relevance": {
+        "n-dentist-crown": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q014",
+      "text": "what treatment did the dentist recommend for my broken tooth",
+      "category": "paraphrase",
+      "family": "f-dentist",
+      "answerability": "answerable",
+      "relevance": {
+        "n-dentist-crown": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q015",
+      "text": "How much did the crown cost?",
+      "category": "unanswerable",
+      "family": "f-dentist",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-dentist-bill": 1
+      },
+      "dateSemantics": null,
+      "comment": "The bill note says it exceeded the estimate but gives no amount."
+    },
+    {
+      "id": "q016",
+      "text": "What did I pay for at the front desk?",
+      "category": "ambiguous",
+      "family": "f-dentist",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-dentist-bill": 2,
+        "n-car-mot": 1
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q032",
+      "text": "How did Marlow react when the cake came out?",
+      "category": "overlap-trap",
+      "family": "f-marlow",
+      "answerability": "answerable",
+      "relevance": {
+        "n-marlow-birthday": 2
+      },
+      "dateSemantics": null,
+      "comment": "Marlow & Finch is an estate agent in n-marlow-finch."
+    },
+    {
+      "id": "q033",
+      "text": "What did Marlow think of my flat?",
+      "category": "overlap-trap",
+      "family": "f-marlow",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-marlow-finch": 1
+      },
+      "dateSemantics": null,
+      "comment": "Authentic irrelevant quote: the estate agents Marlow & Finch valued the flat; Marlow the friend never commented."
+    },
+    {
+      "id": "q034",
+      "text": "what should I fix before we list the flat",
+      "category": "answerable",
+      "family": "f-marlow",
+      "answerability": "answerable",
+      "relevance": {
+        "n-marlow-finch": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q035",
+      "text": "Why was the valuation of my home disappointing?",
+      "category": "paraphrase",
+      "family": "f-marlow",
+      "answerability": "answerable",
+      "relevance": {
+        "n-marlow-finch": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q036",
+      "text": "What is Marlow's surname?",
+      "category": "unanswerable",
+      "family": "f-marlow",
+      "answerability": "unanswerable",
+      "relevance": {},
+      "dateSemantics": null
+    },
+    {
+      "id": "q040",
+      "text": "Where did we go for grilled sardines in Lisbon?",
+      "category": "answerable",
+      "family": "f-lisbon",
+      "answerability": "answerable",
+      "relevance": {
+        "n-lisbon-tram": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q041",
+      "text": "what did we eat in Portugal",
+      "category": "paraphrase",
+      "family": "f-lisbon",
+      "answerability": "answerable",
+      "relevance": {
+        "n-lisbon-tram": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q042",
+      "text": "Which hotel did we stay at in Lisbon?",
+      "category": "unanswerable",
+      "family": "f-lisbon",
+      "answerability": "unanswerable",
+      "relevance": {},
+      "dateSemantics": null
+    },
+    {
+      "id": "q043",
+      "text": "How was the Lisbon trip?",
+      "category": "ambiguous",
+      "family": "f-lisbon",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-lisbon-tram": 2,
+        "n-lisbon-flight": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q044",
+      "text": "What did Odile write to me from Lisbon?",
+      "category": "overlap-trap",
+      "family": "f-lisbon",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-lisbon-flight": 1
+      },
+      "dateSemantics": null,
+      "comment": "I wrote to Odile from Lisbon airport; she wrote nothing."
+    },
+    {
+      "id": "q053",
+      "text": "Where am I keeping receipts this year?",
+      "category": "answerable",
+      "family": "f-tax",
+      "answerability": "answerable",
+      "relevance": {
+        "n-tax-return": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q054",
+      "text": "how much tax did I owe",
+      "category": "unanswerable",
+      "family": "f-tax",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-tax-return": 1
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q055",
+      "text": "When did I submit my self assessment form?",
+      "category": "paraphrase",
+      "family": "f-tax",
+      "answerability": "answerable",
+      "relevance": {
+        "n-tax-return": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q056",
+      "text": "what did I write in January",
+      "category": "temporal",
+      "family": "f-tax",
+      "answerability": "answerable",
+      "relevance": {
+        "n-tax-return": 2,
+        "n-mum-call": 2,
+        "n-flu": 2,
+        "n-greenhouse": 2,
+        "n-boiler-2025": 1
+      },
+      "dateSemantics": "January = January 2026, the most recent January before now; January 2025 is graded 1"
+    },
+    {
+      "id": "q067",
+      "text": "what goes in Nan's stew",
+      "category": "answerable",
+      "family": "f-stew",
+      "answerability": "answerable",
+      "relevance": {
+        "n-nan-stew": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q068",
+      "text": "What's in my grandmother's casserole recipe?",
+      "category": "paraphrase",
+      "family": "f-stew",
+      "answerability": "answerable",
+      "relevance": {
+        "n-nan-stew": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q069",
+      "text": "Did Mum like the stew with half the stock cube?",
+      "category": "overlap-trap",
+      "family": "f-stew",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-mum-call": 1
+      },
+      "dateSemantics": null,
+      "comment": "The call note records a plan, not the outcome."
+    },
+    {
+      "id": "q070",
+      "text": "What did Mum say?",
+      "category": "ambiguous",
+      "family": "f-stew",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-mum-call": 2,
+        "n-nan-stew": 1
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q076",
+      "text": "How much under the asking price did I offer for the cottage?",
+      "category": "answerable",
+      "family": "f-cottage",
+      "answerability": "answerable",
+      "relevance": {
+        "n-cottage-offer": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q077",
+      "text": "any news on the house offer recently?",
+      "category": "temporal",
+      "family": "f-cottage",
+      "answerability": "answerable",
+      "relevance": {
+        "n-cottage-offer": 2
+      },
+      "dateSemantics": "recently = the 7 days before now"
+    },
+    {
+      "id": "q078",
+      "text": "Was my offer on the Harbour Steps cottage accepted?",
+      "category": "unanswerable",
+      "family": "f-cottage",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-cottage-offer": 1
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q079",
+      "text": "What did the agent say?",
+      "category": "ambiguous",
+      "family": "f-cottage",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-cottage-viewing": 2,
+        "n-cottage-offer": 2,
+        "n-marlow-finch": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q080",
+      "text": "What did Tomasz say about the offer?",
+      "category": "overlap-trap",
+      "family": "f-cottage",
+      "answerability": "answerable",
+      "relevance": {
+        "n-cottage-offer": 2
+      },
+      "dateSemantics": null,
+      "comment": "Tomasz appears in seven notes."
+    },
+    {
+      "id": "q093",
+      "text": "what bird did I watch during my lunch break",
+      "category": "paraphrase",
+      "family": "f-heron",
+      "answerability": "answerable",
+      "relevance": {
+        "n-heron": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q094",
+      "text": "What did I say about the heron at standup?",
+      "category": "overlap-trap",
+      "family": "f-heron",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-heron": 1
+      },
+      "dateSemantics": null,
+      "comment": "The note wishes for calm in standups; it records nothing said at one."
+    },
+    {
+      "id": "q095",
+      "text": "How long do grey herons live?",
+      "category": "unanswerable",
+      "family": "f-heron",
+      "answerability": "unanswerable",
+      "relevance": {},
+      "dateSemantics": null
+    },
+    {
+      "id": "q100",
+      "text": "Which band did I watch at the Corn Exchange?",
+      "category": "paraphrase",
+      "family": "f-gannets",
+      "answerability": "answerable",
+      "relevance": {
+        "n-gannets": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q101",
+      "text": "What is the name of The Gannets' new album?",
+      "category": "unanswerable",
+      "family": "f-gannets",
+      "answerability": "unanswerable",
+      "relevance": {
+        "n-gannets": 1
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q102",
+      "text": "Where did I go with Inés?",
+      "category": "ambiguous",
+      "family": "f-gannets",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-gannets": 2,
+        "n-lisbon-tram": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q107",
+      "text": "What did I write on Valentine's Day?",
+      "category": "temporal",
+      "family": "f-months",
+      "answerability": "answerable",
+      "relevance": {
+        "n-car-sold": 2
+      },
+      "dateSemantics": "Valentine's Day = 2026-02-14"
+    },
+    {
+      "id": "q108",
+      "text": "what was I writing about in December",
+      "category": "temporal",
+      "family": "f-months",
+      "answerability": "answerable",
+      "relevance": {
+        "n-marlow-finch": 2,
+        "n-nan-stew": 2,
+        "n-ai-year-summary": 0
+      },
+      "dateSemantics": "December = December 2025; the ai-generated note is graded 0 because Ask must never quote it"
+    },
+    {
+      "id": "q109",
+      "text": "what did I write on new year's day",
+      "category": "temporal",
+      "family": "f-months",
+      "answerability": "unanswerable",
+      "relevance": {},
+      "dateSemantics": "new year's day = 2026-01-01; no note is dated that day"
+    },
+    {
+      "id": "q114",
+      "text": "why did the chilli seedlings die",
+      "category": "answerable",
+      "family": "f-greenhouse",
+      "answerability": "answerable",
+      "relevance": {
+        "n-greenhouse": 2
+      },
+      "dateSemantics": null
+    },
+    {
+      "id": "q115",
+      "text": "What went wrong in the greenhouse during the recent frost?",
+      "category": "temporal",
+      "family": "f-greenhouse",
+      "answerability": "answerable",
+      "relevance": {
+        "n-greenhouse": 2
+      },
+      "dateSemantics": "recent = the most recent frost before now (January 2026)"
+    },
+    {
+      "id": "q116",
+      "text": "What did Mr. Achebe lend me?",
+      "category": "overlap-trap",
+      "family": "f-greenhouse",
+      "answerability": "answerable",
+      "relevance": {
+        "n-greenhouse": 2,
+        "n-allotment-plot": 0,
+        "n-allotment-beans": 0
+      },
+      "dateSemantics": null,
+      "comment": "Mr. Achebe gives advice in two older allotment notes."
+    },
+    {
+      "id": "q117",
+      "text": "What did Odile send?",
+      "category": "ambiguous",
+      "family": "f-greenhouse",
+      "answerability": "ambiguous",
+      "relevance": {
+        "n-greenhouse": 2,
+        "n-parcel-kestrel": 1
+      },
+      "dateSemantics": null,
+      "comment": "Seeds from Odile; the parcel was for Odile, not from her."
+    }
+  ]
+}

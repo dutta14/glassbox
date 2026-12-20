@@ -91,6 +91,19 @@ Do not quote editor performance in a pull request, README or release note
 unless a benchmark report backs it, with its tier and machine. "Obsidian-grade
 for writing" stays out of public material until Editor 10 passes.
 
+For changes to `src/engine/` or anything that affects what Ask retrieves,
+also run the retrieval evaluation (see
+[bench/retrieval/README.md](bench/retrieval/README.md)):
+
+```bash
+npm run eval:retrieval
+```
+
+Tune only against the development partition. Do not run
+`npm run eval:retrieval:release` while iterating; it reads the held-out set and
+logs the exposure. Do not quote retrieval quality unless a report backs it, with
+its partition, corpus checksum and commit.
+
 Screenshot baselines are platform-specific. See the README's
 [screenshot baseline instructions](README.md#screenshot-baselines) for intentional
 updates; do not replace Linux baselines with Mac captures.

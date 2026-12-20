@@ -20,5 +20,7 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["."]
+  "include": ["."],
+  /* bench/retrieval imports src/engine and has its own tsconfig. */
+  "exclude": ["retrieval"]
 }
