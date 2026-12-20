@@ -8,7 +8,8 @@ export const COPY = {
   help:
     'I can find passages in your notes that share your words. Try: "what did I write about postgres", ' +
     '"postgres recently", "what did I write last week", "show me #work notes", or "how many notes do I have". ' +
-    "Dates I understand: today, yesterday, this week, last week, this month, last month, recently, or a month and year. " +
+    "Dates I understand: today, yesterday, this week, last week, this month, last month, recently, a month and year, " +
+    "or years: in 2019, between 2019 and 2021, since 2019, before 2020. " +
     "I only quote what you wrote. If nothing matches, I will say so.",
 
   unknown:
@@ -261,4 +262,11 @@ export const COPY = {
   tooltipIntent: "The kind of question I thought you were asking.",
   tooltipTerms:
     "Your question after removing common words and reducing to word stems.",
+
+  /* The two Explore strings Ask shows. The rest of AI 04's copy lives in
+     exploreCopy.ts so it loads with the Explore chunk, not with every page. */
+  explore: {
+    offer: "See these passages across time",
+    paneLink: "Explore across time",
+  },
 } as const;

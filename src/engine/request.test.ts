@@ -296,3 +296,123 @@ describe("labels carry the year when it matters", () => {
     expect(describeInterval(r.date!)).toMatch(/2025/);
   });
 });
+
+describe("interpret: year phrases (AI 04)", () => {
+  it.each([
+    [
+      "notes on hiring between 2019 and 2021",
+      "2019-01-01",
+      "2022-01-01",
+      "2019–2021",
+    ],
+    ["hiring from 2019 to 2021", "2019-01-01", "2022-01-01", "2019–2021"],
+    ["hiring 2019-2021", "2019-01-01", "2022-01-01", "2019–2021"],
+    ["hiring in 2020", "2020-01-01", "2021-01-01", "2020"],
+    ["hiring during 2020", "2020-01-01", "2021-01-01", "2020"],
+    ["hiring before 2020", null, "2020-01-01", "before 2020"],
+  ])('reads "%s" as whole calendar years', (raw, from, to, label) => {
+    const r = interpret(raw, utc);
+    expect(r.topic).toBe(
+      raw.startsWith("notes") ? "notes on hiring" : "hiring",
+    );
+    expect(r.date).toMatchObject({
+      from: from && `${from}T00:00:00.000Z`,
+      to: `${to}T00:00:00.000Z`,
+      label,
+      source: "phrase",
+    });
+  });
+
+  it('reads "since 2019" from Jan 1, 2019 and "after 2019" from Jan 1, 2020, both to now', () => {
+    expect(interpret("hiring since 2019", utc).date).toMatchObject({
+      from: "2019-01-01T00:00:00.000Z",
+      to: "2026-03-14T12:00:00.001Z",
+    });
+    expect(interpret("hiring after 2019", utc).date).toMatchObject({
+      from: "2020-01-01T00:00:00.000Z",
+    });
+  });
+
+  it('keeps "the 2019 budget" as a topic, because the year follows no date word', () => {
+    const r = interpret("the 2019 budget", utc);
+    expect(r.date).toBeNull();
+    expect(r.dateProblem).toBeNull();
+    expect(r.topic).toBe("the 2019 budget");
+  });
+
+  it("reports a reversed year range as inverted and runs nothing", () => {
+    const r = interpret("hiring between 2021 and 2019", utc);
+    expect(r.date).toBeNull();
+    expect(r.dateProblem).toEqual({ phrase: "2021–2019", reason: "inverted" });
+  });
+
+  it.each([
+    ["write it in 5000 words", "write it in 5000 words"],
+    ["postgres in 2030", "postgres in 2030"],
+    ["hiring between 2019 and 2030", "hiring between 2019 and 2030"],
+  ])(
+    'keeps the number in "%s" as topic, because it is not a year that has begun',
+    (raw, topic) => {
+      const r = interpret(raw, utc);
+      expect(r.date).toBeNull();
+      expect(r.dateProblem).toBeNull();
+      expect(r.topic).toBe(topic);
+    },
+  );
+
+  it("reads the current local year as a year, from Jan 1 to now", () => {
+    expect(interpret("postgres in 2026", utc).date).toMatchObject({
+      from: "2026-01-01T00:00:00.000Z",
+      to: "2026-03-14T12:00:00.001Z",
+      label: "2026",
+    });
+  });
+
+  it("uses the clock's local year, so 2026 is not yet a year on Dec 31, 2025 in Los Angeles", () => {
+    const newYearUtc = {
+      now: new Date("2026-01-01T03:00:00.000Z"),
+      timeZone: "America/Los_Angeles",
+    };
+    expect(interpret("postgres in 2026", newYearUtc).topic).toBe(
+      "postgres in 2026",
+    );
+  });
+
+  it('still reads "last month" as the previous calendar month', () => {
+    expect(interpret("last month", utc).date).toMatchObject({
+      from: "2026-02-01T00:00:00.000Z",
+      to: "2026-03-01T00:00:00.000Z",
+    });
+  });
+});
+
+describe("interpret: tags named in prose (AI 04)", () => {
+  const vocabulary = { tags: new Set(["work"]) };
+
+  it('reads "in my work notes" as the work tag when the workspace has it', () => {
+    const r = interpret("hiring in my work notes", utc, undefined, vocabulary);
+    expect(r.tag).toBe("work");
+    expect(r.topic).toBe("hiring");
+  });
+
+  it('reads "tagged work" as the work tag', () => {
+    expect(
+      interpret("hiring tagged work", utc, undefined, vocabulary).tag,
+    ).toBe("work");
+  });
+
+  it("leaves the words in the topic when the workspace has no such tag", () => {
+    const r = interpret(
+      "hiring in my garden notes",
+      utc,
+      undefined,
+      vocabulary,
+    );
+    expect(r.tag).toBeNull();
+    expect(r.topic).toBe("hiring in my garden notes");
+  });
+
+  it("reads no prose tags without a vocabulary", () => {
+    expect(interpret("hiring in my work notes", utc).tag).toBeNull();
+  });
+});

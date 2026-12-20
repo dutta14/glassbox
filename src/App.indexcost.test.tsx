@@ -189,4 +189,20 @@ describe("the retrieval index is built only when it is read", () => {
        rather than once per keystroke or not at all. */
     expect(spy.builds).toBe(2);
   });
+
+  it("builds no index for Explore without a topic, then one on the first Apply that Ask reuses (AI 04)", async () => {
+    const user = userEvent.setup();
+    renderApp("/explore", threeNotes());
+    const topic = await screen.findByRole("textbox", { name: "Topic" });
+    expect(spy.builds).toBe(0);
+
+    await user.type(topic, "postgres");
+    await user.click(screen.getByRole("button", { name: "Apply filters" }));
+    await screen.findByRole("heading", { name: /postgres, across time/i });
+    expect(spy.builds).toBe(1);
+
+    await openAsk(user);
+    await ask(user, "what did I write about bread");
+    expect(spy.builds).toBe(1);
+  });
 });

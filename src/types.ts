@@ -78,8 +78,9 @@ export interface Trace {
  */
 export type CommandKind = "help" | "greeting" | "count" | "tag" | "none";
 
-/** Which of a note's dates a date question is measured against. */
-export type DateBasis = "created" | "updated";
+/** Which of a note's dates a date question is measured against. "updated"
+    is the Last modified date; "published" was added by AI 04. */
+export type DateBasis = "created" | "published" | "updated";
 
 export interface DateConstraint {
   basis: DateBasis;
@@ -112,6 +113,8 @@ export interface StructuredRequest {
   /** Words added by Search this meaning, as shown, before stemming. */
   contextTerms: string[];
   tag: string | null;
+  /** Every selected tag, matched any-of (AI 04). Absent: just `tag`. */
+  tags?: string[];
   /** Null means no date filter, and notes with unknown dates stay eligible. */
   date: DateConstraint | null;
   dateProblem: DateProblem | null;
@@ -166,6 +169,36 @@ export interface Answer {
   limitations?: string[];
   /** The applied date interval, for display. */
   interval?: string;
+  /** The Explore scope this question can be seen across time in (AI 04). */
+  explore?: ExploreScope;
+}
+
+/** One comparison period, as typed: inclusive "YYYY-MM-DD" days. */
+export interface ExplorePeriod {
+  from: string | null;
+  to: string | null;
+}
+
+/**
+ * Everything an Explore view was computed from (AI 04 D4). Plain data: it is
+ * the URL, and it is saved with an answer, so a saved scope reruns exactly.
+ */
+export interface ExploreScope {
+  topic: string;
+  /** "YYYY-MM-DD", inclusive. */
+  from: string | null;
+  /** "YYYY-MM-DD", inclusive as typed. */
+  to: string | null;
+  basis: DateBasis;
+  /** Sorted, unique. Matched any-of. */
+  tags: string[];
+  /** Book ids, sorted, unique. Matched any-of. */
+  collections: string[];
+  /** IANA. */
+  timeZone: string;
+  /** ISO of the clock captured when the scope was applied. */
+  capturedNow: string;
+  compare: { a: ExplorePeriod; b: ExplorePeriod } | null;
 }
 
 export interface ChatMessage {

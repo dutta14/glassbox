@@ -177,6 +177,33 @@ describe("envelope fields", () => {
     );
   });
 
+  it("records each front-matter date by its declared kind, leaving createdAt as it was (AI 04)", () => {
+    const note = noteFromEnvelope(
+      load(
+        "t.md",
+        "---\npublished: 2019-04-02\ncreated: 2018-01-05T09:30:00Z\nupdated: nope\n---\nx",
+      ),
+      "t",
+      "registry",
+      Date.UTC(2024, 0, 1),
+    );
+    expect(
+      note.source?.sourceDates?.map(({ type, precision }) => ({
+        type,
+        precision,
+      })),
+    ).toEqual([
+      { type: "published", precision: "day" },
+      { type: "created", precision: "instant" },
+    ]);
+    expect(note.createdAt.startsWith("2019-04-02")).toBe(true);
+  });
+
+  it("records no typed dates for a document without any", () => {
+    const note = noteFromEnvelope(load("u.md", "x"), "u", "registry", 0);
+    expect(note.source?.sourceDates).toBeUndefined();
+  });
+
   it("uses a declared id and records where it came from", () => {
     const envelope = load("i.md", "---\nid: abc\n---\nx");
     expect(envelope.declaredId).toBe("abc");

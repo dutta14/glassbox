@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useScrollFades } from "../hooks/useScrollFades";
-import type { ChatMessage as ChatMessageType, Note } from "../types";
-import { ChatMessage } from "./ChatMessage";
+import type {
+  ChatMessage as ChatMessageType,
+  ExploreScope,
+  Note,
+} from "../types";
+import { ChatMessage, ExploreLink } from "./ChatMessage";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import { AskScope, type ScopeChip } from "./AskScope";
 import { COPY } from "../engine/copy";
@@ -18,6 +22,8 @@ interface ChatPanelProps {
   onJumpToNote: (noteId: string) => void;
   /** Runs an example question within the scope the bar shows, like typing it. */
   onExamplePrompt: (text: string, scope: RequestScope) => void;
+  /** Opens Explore (AI 04). */
+  onExplore?: (scope: ExploreScope) => void;
   isFirstAssistantMessage: (id: string) => boolean;
 }
 
@@ -39,6 +45,7 @@ export const ChatPanel = ({
   onHelp,
   onJumpToNote,
   onExamplePrompt,
+  onExplore,
   isFirstAssistantMessage,
 }: ChatPanelProps) => {
   const logRef = useRef<HTMLOListElement>(null);
@@ -142,6 +149,23 @@ export const ChatPanel = ({
 
   const focusInput = useCallback(() => inputRef.current?.focus(), []);
 
+  /* The pane's own way into Explore: this pane's From and To, and whatever
+     is typed as the topic, read at the moment it is followed. */
+  const paneScope = (topic: string): ExploreScope => {
+    const clock = systemClock();
+    return {
+      topic: topic.trim(),
+      from: askScope.from,
+      to: askScope.to,
+      basis: "created",
+      tags: [],
+      collections: [],
+      timeZone: clock.timeZone,
+      capturedNow: clock.now.toISOString(),
+      compare: null,
+    };
+  };
+
   /* The date chip shows a From/To filter when one is set. Otherwise it shows
      the interval the last question's own date phrase resolved to, so the
      reader can see which dates "recently" meant. Removing that one puts the
@@ -223,6 +247,7 @@ export const ChatPanel = ({
                 onSearchAgain={searchAgain}
                 onSearchMeaning={searchMeaning}
                 onHelp={onHelp}
+                onExplore={onExplore}
                 defaultReasoningExpanded={
                   message.role === "assistant" &&
                   isFirstAssistantMessage(message.id)
@@ -249,6 +274,17 @@ export const ChatPanel = ({
           onFocusInput={focusInput}
           disabled={!hasNotes}
         />
+        {hasNotes && (
+          <ExploreLink
+            scope={paneScope("")}
+            onExplore={
+              onExplore &&
+              (() => onExplore(paneScope(inputRef.current?.getText() ?? "")))
+            }
+            className="chat__explore"
+            label={COPY.explore.paneLink}
+          />
+        )}
       </ChatInput>
     </section>
   );

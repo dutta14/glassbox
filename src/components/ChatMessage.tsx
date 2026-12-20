@@ -2,9 +2,11 @@ import type {
   Answer,
   CandidateDecision,
   ChatMessage as ChatMessageType,
+  ExploreScope,
   Note,
 } from "../types";
 import { COPY } from "../engine/copy";
+import { explorePath } from "../engine/exploreUrl";
 import { CandidateCard } from "./CandidateCard";
 import { ReasoningDisclosure } from "./ReasoningDisclosure";
 import { decisionsOf, kindOf, shownOf } from "../utils/answerView";
@@ -20,8 +22,36 @@ interface ChatMessageProps {
   /** Reruns a question with words from one passage added to its scope. */
   onSearchMeaning?: (raw: string, terms: string[]) => void;
   onHelp?: () => void;
+  /** Opens Explore on a scope. Without it the link still works as a link. */
+  onExplore?: (scope: ExploreScope) => void;
   defaultReasoningExpanded?: boolean;
 }
+
+/* Contract: specs/roadmap-architecture/ai-04-evidence-across-time.md (D5).
+   An offer, never a redirect: the answer above is Ask's own either way. */
+export const ExploreLink = ({
+  scope,
+  onExplore,
+  className,
+  label,
+}: {
+  scope: ExploreScope;
+  onExplore?: (scope: ExploreScope) => void;
+  className: string;
+  label: string;
+}) => (
+  <a
+    className={className}
+    href={`#${explorePath(scope)}`}
+    onClick={(event) => {
+      if (!onExplore) return;
+      event.preventDefault();
+      onExplore(scope);
+    }}
+  >
+    {label}
+  </a>
+);
 
 /* The card for a shown passage carries its recorded decision when there is
    one, so its meaning terms come with it. */
@@ -52,6 +82,7 @@ export const ChatMessage = ({
   onSearchAgain,
   onSearchMeaning,
   onHelp,
+  onExplore,
   defaultReasoningExpanded = false,
 }: ChatMessageProps) => {
   if (message.role === "user") {
@@ -106,6 +137,15 @@ export const ChatMessage = ({
         </ul>
       ) : (
         !clarifying && <p className="msg__text">{message.text}</p>
+      )}
+
+      {answer?.explore && (
+        <ExploreLink
+          scope={answer.explore}
+          onExplore={onExplore}
+          className="msg__explore"
+          label={COPY.explore.offer}
+        />
       )}
 
       {answer && kind !== "command" && (

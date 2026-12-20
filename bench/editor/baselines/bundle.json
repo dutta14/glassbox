@@ -133,6 +133,25 @@
           "gzipBytes": 15958
         }
       ]
+    },
+    {
+      "date": "2026-12-20T13:58:31.367Z",
+      "commit": "818f261",
+      "node": "v22.21.0",
+      "justification": "AI 04 (#42): explore a topic across time, typed dates, date phrases (+2,868 B, under 3 KB budget)",
+      "jsGzipBytes": 156170,
+      "cssGzipBytes": 16023,
+      "totalGzipBytes": 172193,
+      "files": [
+        {
+          "path": "assets/index-CFspBRyp.js",
+          "gzipBytes": 156170
+        },
+        {
+          "path": "assets/index-DR0SJkUv.css",
+          "gzipBytes": 16023
+        }
+      ]
     }
   ]
 }

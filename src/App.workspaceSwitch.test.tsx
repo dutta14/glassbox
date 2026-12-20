@@ -59,9 +59,9 @@ const remember = (
 
 const noteFile = (title: string) => `notes/${noteFilename(note("17", title))}`;
 
-const renderApp = () =>
+const renderApp = (at = "/") =>
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[at]}>
       <App />
     </MemoryRouter>,
   );
@@ -264,6 +264,37 @@ describe("switching between two independent workspaces", () => {
     expect(
       Object.keys(reading.snapshot()).some((p) => p.startsWith("chats/")),
     ).toBe(false);
+  });
+
+  /* Contract: specs/roadmap-architecture/ai-04-evidence-across-time.md (D6).
+     A scope names tags, collections and notes of one workspace, so a switch
+     leaves Explore rather than carrying it into the next folder. */
+  it("leaves Explore, with its topic, when switching to another workspace", async () => {
+    const user = userEvent.setup();
+    renderApp("/explore?topic=tide+tables&basis=created&tz=UTC");
+    expect(
+      await screen.findByRole("heading", {
+        name: "Tide tables, across time",
+        level: 1,
+      }),
+    ).toBeInTheDocument();
+
+    const panel = await openPanel(user);
+    await user.click(
+      within(panel).getByRole("button", { name: "Switch to Reading room" }),
+    );
+    expect(
+      await screen.findByRole("button", {
+        name: "Workspaces, Reading room open",
+      }),
+    ).toBeInTheDocument();
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("heading", { name: /across time/i, level: 1 }),
+      ).toBeNull(),
+    );
+    expect(screen.queryByRole("textbox", { name: "Topic" })).toBeNull();
   });
 
   it("lists a folder once when it is opened again, and tells two same-name folders apart with a hint", async () => {

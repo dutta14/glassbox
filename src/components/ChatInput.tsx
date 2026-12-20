@@ -15,6 +15,8 @@ export interface ChatInputHandle {
   /** Puts text in the box, focused, with the caret at the end. */
   restore: (text: string) => void;
   focus: () => void;
+  /** What is typed now, unsent. */
+  getText: () => string;
 }
 
 interface ChatInputProps {
@@ -47,6 +49,7 @@ export const ChatInput = ({
         textareaRef.current?.focus();
       },
       focus: () => textareaRef.current?.focus(),
+      getText: () => textareaRef.current?.value ?? "",
     }),
     [],
   );
