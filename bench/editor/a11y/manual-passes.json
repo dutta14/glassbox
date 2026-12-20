@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "about": "Manual screen-reader passes for the editor. Record tester, tool (OS + screen reader + browser version), ISO date and status (Pass or Fail). Never edit a row you did not test.",
+  "rows": [
+    {
+      "id": "a11y-sr-save",
+      "tester": null,
+      "tool": null,
+      "date": null,
+      "status": "Not tested"
+    },
+    {
+      "id": "a11y-sr-links",
+      "tester": null,
+      "tool": null,
+      "date": null,
+      "status": "Not tested"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bench fixture: slow editor</title>
+  </head>
+  <body>
+    <!-- A textarea that blocks the main thread for 80 ms on every input, well
+         past P1's 50 ms p95. The P1 harness must fail it. -->
+    <textarea aria-label="Note body" rows="30" cols="100"></textarea>
+    <script>
+      const BLOCK_MS = 80;
+      const field = document.querySelector("textarea");
+      const notes = JSON.parse(
+        localStorage.getItem("glassbox.notes.v1") || "[]",
+      );
+      field.value = notes[0] ? notes[0].body : "";
+      field.addEventListener("input", () => {
+        const until = performance.now() + BLOCK_MS;
+        while (performance.now() < until) {
+          // Busy-wait: a stand-in for an editor doing too much per keystroke.
+        }
+      });
+    </script>
+  </body>
+</html>

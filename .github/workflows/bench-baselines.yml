@@ -1,0 +1,69 @@
+# Records the editor benchmark's smoke-tier CI baseline on the same image the
+# CI bench job runs on, and commits it to the branch it was run on. Baselines
+# are append-only: if bench/editor/baselines/smoke-ci.json already exists this
+# records nothing. To replace it, delete it in its own reviewed commit first.
+#
+# Run it once on a branch:
+#   gh workflow run bench-baselines.yml --ref <branch>
+
+name: Record editor bench baseline
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  baseline:
+    # main only takes changes through a pull request, so never push there.
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    env:
+      TZ: UTC
+      # The repo's Husky hooks would otherwise run lint, typecheck and the
+      # unit suite around this commit and push, and a failure there would
+      # silently stop the baseline landing.
+      HUSKY: 0
+    steps:
+      - uses: actions/checkout@v7
+      - name: Stop if a CI baseline is already recorded
+        id: existing
+        run: |
+          if [ -e bench/editor/baselines/smoke-ci.json ]; then
+            echo "::notice::bench/editor/baselines/smoke-ci.json already exists. Baselines are append-only; delete it in a reviewed commit to record a new one."
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v7
+        if: steps.existing.outputs.present == 'false'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: steps.existing.outputs.present == 'false'
+        run: npm ci
+      - if: steps.existing.outputs.present == 'false'
+        run: npx playwright install --with-deps chromium
+      - if: steps.existing.outputs.present == 'false'
+        run: npm run build
+      - name: Record the smoke tier
+        if: steps.existing.outputs.present == 'false'
+        # --record refuses to overwrite. The smoke tier never judges absolute
+        # budgets, so its exit code is 0 unless a scenario could not run.
+        run: npm run bench:editor:smoke -- --browser chromium --record bench/editor/baselines/smoke-ci.json
+      - name: Commit the baseline
+        if: steps.existing.outputs.present == 'false'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bench/editor/baselines/smoke-ci.json bench/editor/baselines/smoke-ci.md
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+          else
+            git commit -m "bench: record editor smoke CI baseline"
+            git push
+            # A push made with GITHUB_TOKEN does not start CI, so the branch
+            # head has no checks until a new commit lands.
+            echo "::notice::Baseline pushed. Push an empty commit to start CI: git commit --allow-empty -m 'ci: rerun' && git push"
+          fi

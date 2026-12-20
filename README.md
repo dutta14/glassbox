@@ -48,12 +48,12 @@ Retrieval quality is measured, not asserted. A reproducible evaluation reports u
 
 The interesting part is the gate. Cosine similarity alone is not sufficient to decide whether an answer is trustworthy. Measured on a real three-note corpus:
 
-| Query | Score | Coverage | Correct action |
-|---|---|---|---|
-| why is my bread flat | 0.306 | 0.50 | answer |
-| quarterly revenue forecast | 0.339 | 0.33 | refuse |
+| Query                      | Score | Coverage | Correct action |
+| -------------------------- | ----- | -------- | -------------- |
+| why is my bread flat       | 0.306 | 0.50     | answer         |
+| quarterly revenue forecast | 0.339 | 0.33     | refuse         |
 
-The *wrong* result scores *higher* than the right one. No single cosine threshold separates them. The second query matched only one of three terms ("quarterly" stemming to "quarter", hitting an unrelated "next quarter") and that one strong match dragged the score up.
+The _wrong_ result scores _higher_ than the right one. No single cosine threshold separates them. The second query matched only one of three terms ("quarterly" stemming to "quarter", hitting an unrelated "next quarter") and that one strong match dragged the score up.
 
 So the gate is two-factor, and coverage is a hard requirement:
 
@@ -81,15 +81,15 @@ Links, headings and tags are indexed into a derived index kept in the browser, s
 
 Performance is a stated budget, verified against a fixture library by the writing-quality gate:
 
-| Budget | Target |
-|---|---|
-| Keystroke to paint in a 20,000-word note (p95) | 50 ms |
-| Open a 5,000-word note | 300 ms |
-| Usable 5,000-note workspace | 3 s (index complete in the background within 15 s) |
-| Incremental reindex after a save | 200 ms |
-| Palette keystroke to results | 100 ms |
-| Backlinks panel | 150 ms |
-| Editor bundle (gzip) | 300 KB |
+| Budget                                         | Target                                             |
+| ---------------------------------------------- | -------------------------------------------------- |
+| Keystroke to paint in a 20,000-word note (p95) | 50 ms                                              |
+| Open a 5,000-word note                         | 300 ms                                             |
+| Usable 5,000-note workspace                    | 3 s (index complete in the background within 15 s) |
+| Incremental reindex after a save               | 200 ms                                             |
+| Palette keystroke to results                   | 100 ms                                             |
+| Backlinks panel                                | 150 ms                                             |
+| Editor bundle (gzip)                           | 300 KB                                             |
 
 Deliberately out of scope: a plugin API, sync, mobile apps, a graph view, transclusion, block references and vim mode. Glassbox is for writing and finding, and leaves the rest to other tools.
 
@@ -141,21 +141,25 @@ npm install
 npm run dev
 ```
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | Dev server |
-| `npm run build` | `tsc -b` then Vite production build |
-| `npm run build:pages` | The same build with the `/glassbox/` base path used on GitHub Pages |
-| `npm run test` | Vitest in watch mode |
-| `npm run test:run` | Single unit test run |
-| `npm run test:coverage` | Unit tests with the coverage thresholds enforced |
-| `npm run test:storybook` | Every story and its play function, in real Chromium, with accessibility checks |
-| `npm run test:e2e` | Playwright end to end and screenshot tests |
-| `npm run storybook` | Storybook dev server on port 6006 |
-| `npm run lint` | Oxlint |
-| `npm run format` / `npm run format:check` | Prettier, write or verify |
-| `npm run typecheck` | `tsc -b` |
-| `npm run check` | Lint, format, typecheck and coverage together: what CI's fast gates run |
+| Command                                   | What it does                                                                                                                       |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                             | Dev server                                                                                                                         |
+| `npm run build`                           | `tsc -b` then Vite production build                                                                                                |
+| `npm run build:pages`                     | The same build with the `/glassbox/` base path used on GitHub Pages                                                                |
+| `npm run test`                            | Vitest in watch mode                                                                                                               |
+| `npm run test:run`                        | Single unit test run                                                                                                               |
+| `npm run test:coverage`                   | Unit tests with the coverage thresholds enforced                                                                                   |
+| `npm run test:storybook`                  | Every story and its play function, in real Chromium, with accessibility checks                                                     |
+| `npm run test:e2e`                        | Playwright end to end and screenshot tests                                                                                         |
+| `npm run storybook`                       | Storybook dev server on port 6006                                                                                                  |
+| `npm run bench:editor`                    | Editor benchmark, absolute tier: 5,000-note corpus, budgets P1 to P7, IME and accessibility matrices (needs `npm run build` first) |
+| `npm run bench:editor:smoke`              | Editor benchmark, smoke tier: small corpus, regression check only                                                                  |
+| `npm run bench:editor:validate`           | Proves the P1 harness fails a deliberately slow stub editor and passes a fast one                                                  |
+| `npm run bench:bundle`                    | Initial-route gzip size against `bench/editor/baselines/bundle.json`                                                               |
+| `npm run lint`                            | Oxlint                                                                                                                             |
+| `npm run format` / `npm run format:check` | Prettier, write or verify                                                                                                          |
+| `npm run typecheck`                       | `tsc -b`                                                                                                                           |
+| `npm run check`                           | Lint, format, typecheck and coverage together: what CI's fast gates run                                                            |
 
 `npm run build` is the real gate, not `tsc --noEmit`. The build runs `tsc -b` with `erasableSyntaxOnly`, which is stricter and rejects things like TypeScript constructor parameter properties.
 
@@ -186,15 +190,15 @@ The data-loss regression the code review caught (deleting a note while its write
 
 ## Quality gates and delivery
 
-Every pull request runs five jobs in `.github/workflows/ci.yml`, and a push to `main` only publishes if all five pass.
+Every pull request runs five gating jobs in `.github/workflows/ci.yml`, and a push to `main` only publishes if all five pass. A sixth, `bench`, runs the editor benchmark's bundle check and smoke tier; it is informational, not a required check.
 
-| Job | Gate |
-|---|---|
-| `check` | `npm audit` (high severity), Prettier, Oxlint, `tsc -b` |
-| `unit` | Vitest with coverage thresholds (statements 85, branches 78, functions 85, lines 87) |
-| `storybook` | Story play functions and axe accessibility checks in Chromium, then a Storybook build |
-| `e2e` | Playwright specs and screenshot comparisons |
-| `build` | A `/glassbox/` Pages build, booted in a browser to prove every asset resolves under that path |
+| Job         | Gate                                                                                          |
+| ----------- | --------------------------------------------------------------------------------------------- |
+| `check`     | `npm audit` (high severity), Prettier, Oxlint, `tsc -b`                                       |
+| `unit`      | Vitest with coverage thresholds (statements 85, branches 78, functions 85, lines 87)          |
+| `storybook` | Story play functions and axe accessibility checks in Chromium, then a Storybook build         |
+| `e2e`       | Playwright specs and screenshot comparisons                                                   |
+| `build`     | A `/glassbox/` Pages build, booted in a browser to prove every asset resolves under that path |
 
 Lint is a ratchet. Oxlint is allowed 30 existing warnings (`--max-warnings 30` in `package.json`) and no new ones, so lower the number as they are fixed. It went from 26 to 30 only because oxlint 1.91 started flagging four more places in code that was already there; raise it for a linter upgrade like that and never for new code.
 
@@ -222,6 +226,12 @@ For quick local iteration, `npm run test:e2e:update` rewrites the `*-darwin.png`
 ### Stories
 
 Stories sit beside their component as `*.stories.tsx`. A story's `play` function runs as a test, and an accessibility violation fails it. A rule is only waived per story, with a comment saying why.
+
+### Editor benchmark
+
+`bench/editor/` measures the writing experience against the editor lane's budgets (P1 to P7), scripts seven IME scenarios and checks editor accessibility, all against the production build in a real browser. Read [bench/editor/README.md](bench/editor/README.md) for how to run it and read a report. Baselines in `bench/editor/baselines/` are append-only.
+
+Public claims about editor quality follow the honest-claims rule: "Obsidian-grade for writing" may appear only after Editor 10 passes, with corpus, machine and budgets attached. Until then quote a measured number with its tier and machine, for example "p95 keystroke latency of N ms on the reference machine". Anything a report marks Not measured is not a claim.
 
 ## Known limitations
 

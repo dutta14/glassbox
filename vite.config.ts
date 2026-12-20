@@ -12,6 +12,9 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",
     css: false,
+    // Unit tests for the app and for the editor benchmark's pure logic. The
+    // benchmark's browser validation has its own config (vitest.bench.config.ts).
+    include: ["src/**/*.test.{ts,tsx}", "bench/**/*.test.ts"],
     // Playwright owns e2e/. Without this vitest tries to run those specs in
     // jsdom, where @playwright/test has no runner to attach to.
     exclude: [
@@ -19,6 +22,7 @@ export default defineConfig({
       "**/dist/**",
       "**/storybook-static/**",
       "e2e/**",
+      "bench/editor/validation/**",
     ],
     coverage: {
       provider: "v8",

@@ -95,6 +95,38 @@ jobs:
             test-results/
           retention-days: 7
 
+  bench:
+    name: bench
+    # The editor benchmark's smoke tier (bench/editor/README.md). Informational:
+    # not a required check and not a dependency of deploy, because a shared
+    # runner can only catch regressions, never prove an absolute budget.
+    # Pinned to the image the CI baseline (bench/editor/baselines/smoke-ci.json)
+    # is recorded on by the bench-baselines workflow.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - id: build
+        run: npm run build
+      - name: Initial-route size against the recorded baseline (P7)
+        run: npm run bench:bundle
+      # Runs even when the size check failed, so one failure does not hide the
+      # other; either failing step still fails the job.
+      - name: Smoke tier, compared with the CI baseline
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npm run bench:editor:smoke -- --compare --browser chromium
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bench-editor-smoke
+          path: bench/editor/results/
+          retention-days: 14
+
   build:
     name: build
     runs-on: ubuntu-latest

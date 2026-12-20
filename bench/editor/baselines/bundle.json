@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "date": "2026-12-19T23:15:34.306Z",
+      "commit": "e639bf6",
+      "node": "v22.21.0",
+      "justification": "Initial baseline: textarea editor, Editor 01",
+      "jsGzipBytes": 138573,
+      "cssGzipBytes": 15235,
+      "totalGzipBytes": 153808,
+      "files": [
+        {
+          "path": "assets/index-UgwzFW7X.css",
+          "gzipBytes": 15235
+        },
+        {
+          "path": "assets/index-rg1zUNg5.js",
+          "gzipBytes": 138573
+        }
+      ]
+    },
+    {
+      "date": "2026-12-20T03:38:30.268Z",
+      "commit": "8733a40",
+      "node": "v22.21.0",
+      "justification": "Correction: entry 1 was built from a local node_modules that had drifted from package-lock.json; this entry is from a clean npm ci build at the same commit and matches CI (ubuntu-24.04). Record bundle baselines only from npm ci builds.",
+      "jsGzipBytes": 138641,
+      "cssGzipBytes": 15235,
+      "totalGzipBytes": 153876,
+      "files": [
+        {
+          "path": "assets/index-B2Xp5dcH.js",
+          "gzipBytes": 138641
+        },
+        {
+          "path": "assets/index-UgwzFW7X.css",
+          "gzipBytes": 15235
+        }
+      ]
+    }
+  ]
+}
