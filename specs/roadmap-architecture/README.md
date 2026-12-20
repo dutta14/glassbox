@@ -11,7 +11,8 @@ Every milestone that needs design decisions beyond its spec gets `<lane>-NN-<slu
 | Document | Governs | Status |
 | --- | --- | --- |
 | [`notes-01-workspace-adoption.md`](./notes-01-workspace-adoption.md) | Notes 01 (issue #29): workspace boundary, discovery, backup, journalled adoption, scoped stores, save status. Code: `src/workspace/`. | Being built. |
-| [`editor-01-quality-bar.md`](./editor-01-quality-bar.md) | Editor 01 (issue #51): benchmark harness, seeded corpus, budgets P1-P7, IME and accessibility matrices, baselines, claims rule. Code: `bench/editor/`. | Being built. |
+| [`editor-01-quality-bar.md`](./editor-01-quality-bar.md) | Editor 01 (issue #51): benchmark harness, seeded corpus, budgets P1-P7, IME and accessibility matrices, baselines, claims rule. Code: `bench/editor/`. | Delivered (PR #80, #81). |
+| [`ai-02-retrieval-evaluation.md`](./ai-02-retrieval-evaluation.md) | AI 02 (issue #40): retrieval evaluation, synthetic fixtures, dev/held-out partitions, metrics, failure taxonomy, gate. Code: `bench/retrieval/`. | Being built. |
 | [`editor-lane-contract.md`](./editor-lane-contract.md) | The ten Editor and linking specs: bar, shared budgets, prerequisites, format. | Current. |
 | [`creative-lane-contract.md`](./creative-lane-contract.md) | The ten Creative practice specs: design stance, prerequisites, budgets, format. | Current. |
 | [`mockup-brief.md`](./mockup-brief.md) | How the Editor and Creative UI proposals were drawn. | Historical. |
